@@ -141,15 +141,15 @@
   <ItemGroup>
     <ClCompile Include="DeviceInterface\FTInterface.cpp" />
     <ClCompile Include="DeviceInterface\Port.cpp" />
-    <ClCompile Include="DeviceInterface\PortWin.cpp" />
-    <ClCompile Include="DeviceInterface\SCCIWrapper.cpp" />
+    <ClCompile Include="DeviceInterface\FTPort.cpp" />
+    <ClCompile Include="DeviceInterface\SPFMPort.cpp" />
     <ClCompile Include="DeviceInterface\SPFMUart.cpp" />
     <ClCompile Include="FitomIFTest.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="DeviceInterface\FTInterface.h" />
     <ClInclude Include="DeviceInterface\Port.h" />
-    <ClInclude Include="DeviceInterface\SCCIWrapper.h" />
+    <ClInclude Include="DeviceInterface\SPFMPort.h" />
     <ClInclude Include="DeviceInterface\SPFMUart.h" />
     <ClInclude Include="FTDI\ftd2xx.h" />
     <ClInclude Include="FTDI\libMPSSE_spi.h" />

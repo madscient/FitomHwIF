@@ -1,6 +1,5 @@
 #include "SPFMUart.h"
 
-
 CSPFMUart::CSPFMUart(const char* param) : port(nullptr)
 {
 	port = new boost::asio::serial_port(io, param);
@@ -20,34 +19,26 @@ CSPFMUart::~CSPFMUart()
 
 int CSPFMUart::Init()
 {
-	int ret = -1;
-	uint8_t command;
-	command = 0xff;	//Inquiry
-	port->write_some(boost::asio::const_buffer((const void*)&command, sizeof(uint8_t)));
-	io.run();
-
-	serialPutchar(hUart, 0xff);	//Inqury
-	while (!serialDataAvail(hUart));
-	res[0] = serialGetchar(hUart);
-	res[1] = serialGetchar(hUart);
-	if (res[0] == 'L' && res[1] == 'T') {
-		serialPutchar(hUart, 0xfe);	//Reset
-		while (!serialDataAvail(hUart));
-		res[0] = serialGetchar(hUart);
-		res[1] = serialGetchar(hUart);
-		if (res[0] == 'O' && res[1] == 'K') {
-			ret = 0;
+	boost::asio::write(*port, boost::asio::buffer("\0xff"));
+	boost::asio::streambuf response;
+	boost::asio::read_until(*port, response, "LT");
+	if (std::string((const char*)response.data().data(), response.size()) == "LT") {
+		boost::asio::write(*port, boost::asio::buffer("\0xfe"));
+		boost::asio::read_until(*port, response, "OK");
+		if (std::string((const char*)response.data().data(), response.size()) == "OK") {
+			return 0;
 		}
 	}
-	return ret;
+	return -1;
 }
 
 void CSPFMUart::write(int sl, int addr, int data)
 {
-	serialPutchar(hUart, sl);
-	serialPutchar(hUart, addr);
-	serialPutchar(hUart, data);
-	serialFlush(hUart);
+	uint8_t buf[3];
+	buf[0] = (uint8_t)sl;
+	buf[1] = (uint8_t)addr;
+	buf[2] = (uint8_t)data;
+	boost::asio::write(*port, boost::asio::buffer(buf, 3));
 }
 
 int CSPFMUart::read(int sl, int addr)
