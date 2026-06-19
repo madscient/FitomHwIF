@@ -1,4 +1,5 @@
 #include "SPFMPort.h"
+#include <boost/format.hpp>
 
 void CSPFMPort::write(uint16_t addr, uint16_t data)
 {
@@ -15,3 +16,25 @@ void CSPFMPort::writeRaw(uint16_t addr, uint16_t data)
     }
 }
 
+void CSPFMPort::reset()
+{
+    if (parent != nullptr) {
+        parent->reset();
+    }
+}
+
+std::string CSPFMPort::GetDesc()
+{
+    if (parent != nullptr) {
+        return (boost::format("%1%: Slot%2%") % parent->GetDesc() % slot).str();
+    }
+    return std::string();
+}
+
+std::string CSPFMPort::GetInterfaceDesc()
+{
+    if (parent != nullptr) {
+        return parent->GetDesc();
+    }
+    return std::string();
+}
