@@ -106,5 +106,69 @@ add_executable(re1_example example.cpp)
 target_link_libraries(re1_example PRIVATE
     RE1Controller RE4Controller SPFMController FTDIDeviceInfo)
 
+# ─── nlohmann/json (git submodule) ──────────────────────────────────────────
+# extern/nlohmann_json/ に submodule として追加すること:
+#   git submodule add https://github.com/nlohmann/json extern/nlohmann_json
+#   git submodule update --init
+set(NLOHMANN_JSON_SUBMODULE "${CMAKE_CURRENT_SOURCE_DIR}/extern/nlohmann_json")
+if(EXISTS "${NLOHMANN_JSON_SUBMODULE}/CMakeLists.txt")
+    # submodule 版: ヘッダオンリーターゲット nlohmann_json::nlohmann_json を生成
+    set(JSON_BuildTests OFF CACHE BOOL "" FORCE)
+    set(JSON_Install    OFF CACHE BOOL "" FORCE)
+    add_subdirectory("${NLOHMANN_JSON_SUBMODULE}" nlohmann_json EXCLUDE_FROM_ALL)
+    set(_NLOHMANN_FOUND TRUE)
+    message(STATUS "nlohmann/json found (submodule)")
+else()
+    # フォールバック: システムインストール版
+    find_package(nlohmann_json CONFIG QUIET)
+    if(nlohmann_json_FOUND)
+        set(_NLOHMANN_FOUND TRUE)
+        message(STATUS "nlohmann/json found (system)")
+    else()
+        set(_NLOHMANN_FOUND FALSE)
+        message(STATUS "nlohmann/json not found — "
+                       "git submodule add https://github.com/nlohmann/json extern/nlohmann_json")
+    endif()
+endif()
+
+# ─── fitom_hw — FITOM_X HW I/F プラグイン DLL ───────────────────────────────
+# IHWPlugin.h を実装した共有ライブラリ。
+#
+# plugin_sdk/include/fitom/ に IHWPlugin.h を配置している場合は
+# FITOM_SDK_INCLUDE_DIR に SDK のインクルードルートを指定すること:
+#   cmake -B build -DFITOM_SDK_INCLUDE_DIR=path/to/plugin_sdk/include
+#
+# 未指定の場合は CMAKE_CURRENT_SOURCE_DIR (IHWPlugin.h をソースと同じ場所に置いた場合) を使う。
+set(FITOM_SDK_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}"
+    CACHE PATH "FITOM plugin_sdk/include ディレクトリ")
+
+if(_NLOHMANN_FOUND)
+    add_library(fitom_hw SHARED src/HWPluginImpl.cpp)
+
+    target_compile_definitions(fitom_hw PRIVATE FITOM_HW_PLUGIN_EXPORTS)
+
+    target_include_directories(fitom_hw PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}   # HWControllerBase.hpp 等
+        ${FITOM_SDK_INCLUDE_DIR}      # IHWPlugin.h
+    )
+
+    target_link_libraries(fitom_hw PRIVATE
+        RE1Controller
+        RE4Controller
+        SPFMController
+        FTDIDeviceInfo
+        Boost::system
+        nlohmann_json::nlohmann_json
+    )
+
+    if(MSVC)
+        target_compile_options(fitom_hw PRIVATE /utf-8)
+        target_compile_definitions(fitom_hw PRIVATE _WIN32_WINNT=0x0601)
+    endif()
+
+    # Windows: vcpkg が依存 DLL を自動コピー (VCPKG_APPLOCAL_DEPS=ON)
+    message(STATUS "fitom_hw ターゲットを生成します")
+endif() # _NLOHMANN_FOUND
+
 # ─── Windows 固有: DLL のコピー ─────────────────────────────────────────────
 # vcpkg の VCPKG_APPLOCAL_DEPS が ftdi1.dll / libusb-1.0.dll を自動コピーする
