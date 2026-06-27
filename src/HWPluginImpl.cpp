@@ -14,7 +14,7 @@
 #include "RE1Controller.hpp"
 #include "RE4Controller.hpp"
 #include "FTDIDeviceInfo.hpp"
-#include "IHWPlugin.h"
+#include "fitom/IHWPlugin.h"
 
 #include <nlohmann/json.hpp>
 
@@ -49,19 +49,17 @@ struct WriteCmd {
 
 struct HWDeviceOpaque {
     std::unique_ptr<hw::HWControllerBase> ctrl;
-    std::mutex                            mtx;          ///< Write/WriteBlock の排他
-    uint8_t                               slot;         ///< 固定スロット番号
-    int                                   clock;        ///< マスタークロック Hz
-    int                                   pan;          ///< パノラマ (0=Stereo 1=L 2=R)
+    std::mutex                            mtx;              ///< Write/WriteBlock の排他
+    uint8_t                               slot;             ///< 固定スロット番号
+    int                                   clock;            ///< マスタークロック Hz
+    int                                   pan;              ///< パノラマ (0=Stereo 1=L 2=R)
+    uint32_t                              sample_rate;      ///< サンプルレート Hz (遅延計算用)
     std::atomic<uint32_t>                 delay_samples{0}; ///< SetDelaySamples で設定
 
     // ── 遅延送出スレッド ──────────────────────────────────────────────────
     // delay_samples > 0 のとき有効。
-    // FITOM のオーディオコールバックが sample_pos を進めるたびに
-    // fire_sample <= sample_pos のコマンドを送出する。
-    //
-    // 簡易実装: 実際のサンプルクロック代わりに wall-clock を使用。
-    // 高精度が必要な場合は FITOM コアから sample_pos を受け取る設計にすること。
+    // wall-clock から累積サンプル位置を推算し、
+    // fire_sample <= sample_pos のコマンドを順次 USB 転送する。
     std::atomic<uint64_t>                 sample_pos{0};
     std::mutex                            queue_mtx;
     std::deque<WriteCmd>                  write_queue;
@@ -69,8 +67,8 @@ struct HWDeviceOpaque {
     std::atomic<bool>                     flush_running{false};
 
     HWDeviceOpaque(std::unique_ptr<hw::HWControllerBase> c,
-                   uint8_t s, int clk, int p)
-        : ctrl(std::move(c)), slot(s), clock(clk), pan(p) {}
+                   uint8_t s, int clk, int p, uint32_t sr)
+        : ctrl(std::move(c)), slot(s), clock(clk), pan(p), sample_rate(sr) {}
 
     ~HWDeviceOpaque() {
         stopFlushThread();
@@ -79,11 +77,22 @@ struct HWDeviceOpaque {
     void startFlushThread() {
         flush_running = true;
         flush_thread = std::thread([this] {
+            using Clock    = std::chrono::steady_clock;
+            using Microsec = std::chrono::microseconds;
+            const auto t0  = Clock::now();
+            const uint32_t sr = sample_rate > 0 ? sample_rate : 44100u;
+
             while (flush_running) {
+                // wall-clock から累積サンプル位置を推算して更新
+                const auto elapsed_us =
+                    std::chrono::duration_cast<Microsec>(Clock::now() - t0).count();
+                sample_pos.store(
+                    static_cast<uint64_t>(elapsed_us) * sr / 1'000'000ULL);
                 flushQueue();
-                std::this_thread::sleep_for(std::chrono::microseconds(100));
+                std::this_thread::sleep_for(Microsec(100));
             }
             // 終了前に残留コマンドを全送出
+            sample_pos.store(UINT64_MAX);
             flushQueue();
         });
     }
@@ -142,7 +151,15 @@ extern "C" FITOM_HWP_API const char* FITOM_HWP_CALL HWPlugin_GetName() {
 // HWPlugin_Enumerate
 // ─────────────────────────────────────────────────────────────────────────────
 
-extern "C" FITOM_HWP_API const char* FITOM_HWP_CALL HWPlugin_Enumerate() {
+// ─────────────────────────────────────────────────────────────────────────────
+// HWPlugin_Enumerate
+// ─────────────────────────────────────────────────────────────────────────────
+
+// SPFM スキャンはポートへの接続試行を伴うため時間がかかる。
+// call_once でキャッシュし、2回目以降はスキャンをスキップする。
+// 再スキャンが必要な場合は DLL を再ロードすること。
+
+static std::string buildEnumerateJson() {
     json arr = json::array();
 
     // ── FTDI デバイス (RE1 / RE4) ──────────────────────────────────────────
@@ -186,9 +203,16 @@ extern "C" FITOM_HWP_API const char* FITOM_HWP_CALL HWPlugin_Enumerate() {
         } catch (...) {}
     }
 
-    std::string s = arr.dump();
-    char* buf = new char[s.size() + 1];
-    std::memcpy(buf, s.c_str(), s.size() + 1);
+    return arr.dump();
+}
+
+static std::once_flag g_enum_once;
+static std::string    g_enum_cache;
+
+extern "C" FITOM_HWP_API const char* FITOM_HWP_CALL HWPlugin_Enumerate() {
+    std::call_once(g_enum_once, [] { g_enum_cache = buildEnumerateJson(); });
+    char* buf = new char[g_enum_cache.size() + 1];
+    std::memcpy(buf, g_enum_cache.c_str(), g_enum_cache.size() + 1);
     return buf;
 }
 
@@ -212,13 +236,14 @@ HWPlugin_Open(const char* params_json, HWHandle* out_handle) {
     if (!p.contains("type") || !p["type"].is_string())
         return HW_ERR_INVALID_ARG;
 
-    const std::string type  = p["type"].get<std::string>();
-    const std::string serial= p.value("serial", "");
-    const std::string port  = p.value("port",   "");
-    const int         index = p.value("index",  0);
-    const uint8_t     slot  = static_cast<uint8_t>(p.value("slot",  0));
-    const int         clock = p.value("clock",  0);
-    const int         pan   = p.value("pan",    0);
+    const std::string type        = p["type"].get<std::string>();
+    const std::string serial      = p.value("serial",       "");
+    const std::string port        = p.value("port",         "");
+    const int         index       = p.value("index",         0);
+    const uint8_t     slot        = static_cast<uint8_t>(p.value("slot",  0));
+    const int         clock       = p.value("clock",         0);
+    const int         pan         = p.value("pan",           0);
+    const uint32_t    sample_rate = p.value("sample_rate", 44100u);
 
     std::unique_ptr<hw::HWControllerBase> ctrl;
     try {
@@ -248,8 +273,7 @@ HWPlugin_Open(const char* params_json, HWHandle* out_handle) {
     } catch (const hw::HWError&) { return HW_ERR_OPEN_FAILED; }
     catch (...)                   { return HW_ERR_OPEN_FAILED; }
 
-    *out_handle = new HWDeviceOpaque(std::move(ctrl), slot, clock, pan);
-    // delay_samples > 0 で設定されたとき用にスレッドを起動しておく
+    *out_handle = new HWDeviceOpaque(std::move(ctrl), slot, clock, pan, sample_rate);
     (*out_handle)->startFlushThread();
     return HW_OK;
 }

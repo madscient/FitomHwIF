@@ -78,19 +78,19 @@ message(STATUS "Boost ${Boost_VERSION} found")
 # ─── ヘッダオンリーライブラリ: RE1Controller ────────────────────────────────
 add_library(RE1Controller INTERFACE)
 target_include_directories(RE1Controller INTERFACE
-    ${CMAKE_CURRENT_SOURCE_DIR})
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(RE1Controller INTERFACE libftdi1::ftdi1)
 
 # ─── ヘッダオンリーライブラリ: RE4Controller ─────────────────────────────
 add_library(RE4Controller INTERFACE)
 target_include_directories(RE4Controller INTERFACE
-    ${CMAKE_CURRENT_SOURCE_DIR})
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(RE4Controller INTERFACE libftdi1::ftdi1)
 
 # ─── ヘッダオンリーライブラリ: SPFMController ───────────────────────────────
 add_library(SPFMController INTERFACE)
 target_include_directories(SPFMController INTERFACE
-    ${CMAKE_CURRENT_SOURCE_DIR})
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(SPFMController INTERFACE Boost::system)
 
 # ─── ヘッダオンリーライブラリ: FTDIDeviceInfo ───────────────────────────────
@@ -98,11 +98,11 @@ target_link_libraries(SPFMController INTERFACE Boost::system)
 # ファイルが表示され、インクルードパスが正しく通る
 add_library(FTDIDeviceInfo INTERFACE)
 target_include_directories(FTDIDeviceInfo INTERFACE
-    ${CMAKE_CURRENT_SOURCE_DIR})
+    ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(FTDIDeviceInfo INTERFACE libftdi1::ftdi1)
 
 # ─── サンプル実行ファイル ───────────────────────────────────────────────────
-add_executable(fitomhwif_example example.cpp)
+add_executable(fitomhwif_example examples/example.cpp)
 target_link_libraries(fitomhwif_example PRIVATE
     RE1Controller RE4Controller SPFMController FTDIDeviceInfo)
 
@@ -139,7 +139,7 @@ endif()
 #   cmake -B build -DFITOM_SDK_INCLUDE_DIR=path/to/plugin_sdk/include
 #
 # 未指定の場合は CMAKE_CURRENT_SOURCE_DIR (IHWPlugin.h をソースと同じ場所に置いた場合) を使う。
-set(FITOM_SDK_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}"
+set(FITOM_SDK_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/plugin_sdk/include"
     CACHE PATH "FITOM plugin_sdk/include ディレクトリ")
 
 if(_NLOHMANN_FOUND)
@@ -148,8 +148,8 @@ if(_NLOHMANN_FOUND)
     target_compile_definitions(fitom_hw PRIVATE FITOM_HW_PLUGIN_EXPORTS)
 
     target_include_directories(fitom_hw PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}   # HWControllerBase.hpp 等
-        ${FITOM_SDK_INCLUDE_DIR}      # IHWPlugin.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/include   # HWControllerBase.hpp 等
+        ${FITOM_SDK_INCLUDE_DIR}              # IHWPlugin.h
     )
 
     target_link_libraries(fitom_hw PRIVATE
