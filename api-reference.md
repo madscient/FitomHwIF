@@ -1,0 +1,359 @@
+# FitomHwIF API リファレンス
+
+---
+
+## C++ コントローラ API (`include/`)
+
+### 名前空間 `hw`
+
+すべてのクラス・関数・定数は `hw` 名前空間に属する。
+
+---
+
+### `hw::HWError`
+
+**ヘッダ:** `HWControllerBase.hpp`
+
+すべてのコントローラが送出する例外クラス。`std::runtime_error` を継承する。
+
+```cpp
+try {
+    ctrl.open();
+} catch (const hw::HWError& e) {
+    std::cerr << e.what() << "\n";
+}
+```
+
+---
+
+### `hw::HWControllerBase`
+
+**ヘッダ:** `HWControllerBase.hpp`
+
+全コントローラの共通基底クラス。コピー不可。
+
+#### メンバ関数
+
+```cpp
+virtual void write(uint8_t slot, uint8_t addr, uint8_t data,
+                   uint8_t a_high = 0) = 0;
+```
+指定スロットの指定アドレスにデータを書き込む。
+
+| 引数 | 型 | 説明 |
+|---|---|---|
+| `slot` | `uint8_t` | スロット番号 (0–3)。RE1/RE4 は /EXSEL0-3、SPFM は CS に対応 |
+| `addr` | `uint8_t` | レジスタアドレス (下位 4bit 有効、0x00–0x0F) |
+| `data` | `uint8_t` | 書き込みデータ |
+| `a_high` | `uint8_t` | 拡張アドレスビット。RE1/RE4 では無視される。SPFMTower: bit0=A1, bit1=A2。SPFMLight: bit1=A1, bit2=A2, bit3=A3 |
+
+```cpp
+virtual void reset(unsigned int pulseUs = 10u) = 0;
+```
+デバイスをリセットする。RE1/RE4 は GPIO パルス方式。SPFM 系はソフトウェアコマンド方式のため `pulseUs` は無視される。
+
+```cpp
+[[nodiscard]] virtual bool isOpen() const noexcept = 0;
+```
+デバイスが使用可能状態かを返す。
+
+```cpp
+virtual void writeBlock(uint8_t slot, uint8_t startAddr,
+                        const uint8_t* data, std::size_t len);
+```
+`write()` を繰り返す共通実装。アドレスは `startAddr` から順にインクリメントされ、下位 4bit でマスクされる。
+
+---
+
+### `hw::RE1Controller`
+
+**ヘッダ:** `RE1Controller.hpp`  
+**依存:** libftdi1  
+**対象ハードウェア:** RE1MB00GS / RE1EXT400 (FT245R)
+
+`HWControllerBase` を継承。コピー不可、ムーブ可。
+
+#### バスプロトコル
+
+FT245R の D0-D7 を経由する 2 フェーズ転送。
+
+- フェーズ 1: コントロールバイト → 74HC574 (IC2/IC3) がラッチ
+  - bit7-4: /EXSEL3-0 (アクティブ Low、選択スロットのみ 0)
+  - bit3-0: A3-A0
+- フェーズ 2: データバイト → D7-D0
+
+#### メンバ関数
+
+```cpp
+RE1Controller();
+```
+コンテキストを初期化する。デバイスはまだオープンしない。
+
+```cpp
+void open(int vid = 0x0403, int pid = 0x6001);
+```
+VID/PID でデバイスをオープンする。同種デバイスが 1 台のみの場合に使用する。
+
+```cpp
+void openBySerial(const std::string& serial,
+                  int vid = 0x0403, int pid = 0x6001);
+```
+シリアル番号でデバイスを識別してオープンする。複数台接続時の推奨手段。`serial` は EEPROM に書き込まれたシリアル番号文字列。
+
+```cpp
+void openByIndex(unsigned int index,
+                 int vid = 0x0403, int pid = 0x6001);
+```
+接続順インデックス (0始まり) でオープンする。シリアル番号未設定時に使用する。接続順は USB 抜き差しで変わる点に注意。
+
+```cpp
+void openByBusAddr(uint8_t bus, uint8_t addr);
+```
+USB バス番号とデバイスアドレスでオープンする。`hw::ftdiEnumerate()` で確認した値を使用する。物理ポートを固定して運用する場合に適している。
+
+```cpp
+void close() noexcept;
+```
+デバイスをクローズする。デストラクタでも自動的に呼ばれる。
+
+---
+
+### `hw::RE4Controller`
+
+**ヘッダ:** `RE4Controller.hpp`  
+**依存:** libftdi1  
+**対象ハードウェア:** RE4 (FT2232H)
+
+`HWControllerBase` を継承。コピー不可、ムーブ可。
+
+#### ピン接続
+
+| チャンネル | モード | 信号 |
+|---|---|---|
+| Channel B | `BITMODE_MCU` (HBE) | BD0-BD3: A0-A3、BD4-BD7: スロットID (アクティブ Low) |
+| Channel A | `BITMODE_BITBANG` | AD0-AD7: D0-D7、AC0: /RESET (アクティブ Low) |
+
+#### メンバ関数
+
+`RE1Controller` と同一のシグネチャで `open()` / `openBySerial()` / `openByIndex()` / `openByBusAddr()` / `close()` を提供する。デフォルト VID/PID は `0x0403` / `0x6010`。
+
+---
+
+### `hw::SPFMBase`
+
+**ヘッダ:** `SPFMController.hpp`  
+**依存:** Boost.Asio
+
+`HWControllerBase` を継承した SPFM 系共通基底クラス。直接インスタンス化しない。
+
+`isOpen()` はシリアルポートの open 状態を返す。
+
+---
+
+### `hw::SPFMTower`
+
+**ヘッダ:** `SPFMController.hpp`  
+**対象ハードウェア:** SPFM FM の塔 (通常版 625000 bps / 高速版 1500000 bps)
+
+```cpp
+explicit SPFMTower(const std::string& portName);
+```
+自動ボーレート判別 (625000 → 1500000 bps の順) でオープンし初期化する。
+
+```cpp
+SPFMTower(const std::string& portName, uint32_t baud);
+```
+ボーレートを明示してオープンする。`baud` は `625000` または `1500000`。
+
+```cpp
+void write(uint8_t slot, uint8_t addr, uint8_t data, uint8_t a_high = 0) override;
+```
+`slot` には `SPFM_TOWER_DEVICE1` / `SPFM_TOWER_DEVICE2` / `SPFM_TOWER_DEVICE3` を指定する。`a_high` の bit0=A1, bit1=A2 (OPNA 拡張 FM 部アクセス時に使用)。
+
+```cpp
+void reset(unsigned int pulseUs = 10u) override;  // pulseUs 無視
+void nop();                                         // NOP コマンド送信 (高速版のみ有効)
+```
+
+#### スロット定数
+
+```cpp
+hw::SPFM_TOWER_DEVICE1  // = 0x60  CS1選択
+hw::SPFM_TOWER_DEVICE2  // = 0x50  CS2選択
+hw::SPFM_TOWER_DEVICE3  // = 0x30  CS3選択
+```
+
+---
+
+### `hw::SPFMLight`
+
+**ヘッダ:** `SPFMController.hpp`  
+**対象ハードウェア:** SPFM Light FM の台 (1500000 bps)
+
+```cpp
+explicit SPFMLight(const std::string& portName);
+```
+1500000 bps で接続し、インターフェース確認 (`"LT"` 応答) とリセットを行う。
+
+```cpp
+void write(uint8_t slot, uint8_t addr, uint8_t data, uint8_t a_high = 0) override;
+```
+`slot` は 0 または 1。`a_high` の bit1=A1, bit2=A2, bit3=A3 (bit0=A0 は強制 0)。
+
+```cpp
+void reset(unsigned int pulseUs = 10u) override;  // pulseUs 無視
+void nop();
+void writeSN76489(uint8_t data);  // SN76489 (DCSG) への書き込み
+```
+
+---
+
+### `hw::spfmAutoDetect()`
+
+**ヘッダ:** `SPFMController.hpp`
+
+```cpp
+std::unique_ptr<hw::HWControllerBase> spfmAutoDetect(const std::string& portName);
+```
+
+指定ポートを SPFMLight → SPFMTower の順で試み、接続できたほうのインスタンスを返す。両方失敗した場合は `hw::HWError` を送出する。
+
+---
+
+### `hw::FTDIDeviceInfo` と `hw::ftdiEnumerate()`
+
+**ヘッダ:** `FTDIDeviceInfo.hpp`  
+**依存:** libftdi1、libusb-1.0
+
+```cpp
+struct FTDIDeviceInfo {
+    int         vid;
+    int         pid;
+    std::string manufacturer;
+    std::string description;
+    std::string serial;    // EEPROM 未設定の場合は空
+    uint8_t     usbBus;
+    uint8_t     usbAddr;
+};
+
+std::vector<FTDIDeviceInfo> ftdiEnumerate(int vid = 0, int pid = 0);
+void ftdiPrintDevices(const std::vector<FTDIDeviceInfo>& devices);
+```
+
+接続中の FTDI デバイスを列挙する。`vid` / `pid` で絞り込める (0 = すべて)。`ftdiPrintDevices()` はデバッグ用の標準出力への一覧表示。
+
+**使用例:**
+```cpp
+#include "FTDIDeviceInfo.hpp"
+
+auto devices = hw::ftdiEnumerate();
+hw::ftdiPrintDevices(devices);
+// [0] 0403:6001  Bus=001 Addr=003  FT245R USB FIFO     serial="ABCD1234"
+// [1] 0403:6010  Bus=001 Addr=005  FT2232H MiniModule  serial="EFGH5678"
+
+hw::RE1Controller re1;
+re1.openBySerial(devices[0].serial);
+```
+
+---
+
+## IHWPlugin C API (`plugin_sdk/include/fitom/IHWPlugin.h`)
+
+FITOM_X コアが `fitom_hw.dll` / `libfitom_hw.so` を通じて呼び出す C API。
+
+### 型定義
+
+```c
+typedef enum HWResult {
+    HW_OK              =  0,
+    HW_ERR_NOT_FOUND   = -1,
+    HW_ERR_OPEN_FAILED = -2,
+    HW_ERR_IO          = -3,
+    HW_ERR_INVALID_ARG = -4,
+} HWResult;
+
+typedef struct HWDeviceOpaque* HWHandle;
+```
+
+### プラグイン情報
+
+```c
+const char* HWPlugin_GetName();
+```
+プラグイン名 `"FitomIFTest"` を返す。
+
+### デバイス列挙
+
+```c
+const char* HWPlugin_Enumerate();
+void        HWPlugin_FreeString(const char* str);
+```
+
+`HWPlugin_Enumerate()` は接続デバイスの JSON 配列文字列を返す。呼び出し元は `HWPlugin_FreeString()` で解放すること。結果は DLL 内部でキャッシュされ、2 回目以降の呼び出しは即座に返る (`std::call_once`)。
+
+**返却フォーマット:**
+```json
+[
+  { "type": "RE1",        "serial": "ABCD1234", "index": 0 },
+  { "type": "RE4",        "serial": "EFGH5678", "index": 0 },
+  { "type": "SPFM_TOWER", "port":   "COM4",     "index": 0 },
+  { "type": "SPFM_LIGHT", "port":   "COM6",     "index": 0 }
+]
+```
+
+### デバイス開閉
+
+```c
+HWResult HWPlugin_Open(const char* params_json, HWHandle* out_handle);
+void     HWPlugin_Close(HWHandle handle);
+```
+
+`HWPlugin_Open()` は `params_json` を解析してデバイスを開き、`out_handle` にハンドルを書き込む。`HWPlugin_Close()` はハンドルを解放する。`params_json` のフォーマットは [プロファイルリファレンス](profile-reference.md) を参照。
+
+### I/O
+
+```c
+HWResult HWPlugin_Write(HWHandle handle, uint16_t addr, uint8_t data);
+HWResult HWPlugin_WriteBlock(HWHandle handle, uint8_t startAddr,
+                              const uint8_t* data, size_t len);
+HWResult HWPlugin_Reset(HWHandle handle, unsigned int pulse_us);
+```
+
+`HWPlugin_Write()` / `HWPlugin_WriteBlock()` はスレッドセーフ。MIDI 処理スレッドから並行して呼ばれる。
+
+**アドレス変換規則:**
+
+```
+addr 上位 8bit (addr >> 8)   → a_high (SPFM 拡張アドレス / OPL3 Array1 等)
+addr 下位 8bit (addr & 0xFF) → チップレジスタアドレス
+```
+
+### メタ情報
+
+```c
+int    HWPlugin_GetClock(HWHandle handle);          // マスタークロック [Hz]
+int    HWPlugin_GetPanpot(HWHandle handle);          // パノラマ設定値
+bool   HWPlugin_IsOpen(HWHandle handle);             // 使用可能状態か
+```
+
+### レイテンシ同期
+
+```c
+uint32_t HWPlugin_GetLatencySamples(HWHandle handle);
+void     HWPlugin_SetDelaySamples(HWHandle handle, uint32_t delay_samples);
+```
+
+物理チップ実装では `HWPlugin_GetLatencySamples()` は常に `0` を返す。`HWPlugin_SetDelaySamples()` で遅延量 (サンプル数) を設定すると、以降の `HWPlugin_Write()` がその分だけキューイングされて送出される。`delay_samples == 0` の場合は即時送出 (遅延なし)。
+
+---
+
+## インクルード順序の注意 (Windows)
+
+Boost.Asio は `winsock2.h` を使用するため、`windows.h` より前にインクルードしなければならない。
+
+```cpp
+// 正しい順序
+#include "SPFMController.hpp"   // boost/asio → winsock2.h を先に確保
+#include "RE1Controller.hpp"
+#include "RE4Controller.hpp"
+```
