@@ -308,7 +308,7 @@ HWResult HWPlugin_Open(const char* params_json, HWHandle* out_handle);
 void     HWPlugin_Close(HWHandle handle);
 ```
 
-`HWPlugin_Open()` は `params_json` を解析してデバイスを開き、`out_handle` にハンドルを書き込む。`HWPlugin_Close()` はハンドルを解放する。`params_json` のフォーマットは [プロファイルリファレンス](profile-reference.md) を参照。
+`HWPlugin_Open()` は `params_json` を解析し、プロファイルに定義されたスロットを特定してハンドルを返す。エンジン本体は `PluginRegistry` が管理するため、Open/Close の繰り返しは安全。`params_json` のフォーマットは [プロファイルリファレンス](profile-reference.md) を参照。
 
 ### I/O
 

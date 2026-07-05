@@ -1,9 +1,44 @@
 # FitomHwIF
 
-FITOM_X ハードウェアインターフェースプラグインライブラリ。
+FITOM_X ハードウェアインターフェースプラグインライブラリ。  
 RE1MB00GS (FT245R)、RE4 (FT2232H)、SPFM FM の塔、SPFM Light FM の台を
 `hw::HWControllerBase` クラス階層で統一的に制御し、
 FITOM_X コアが要求する `IHWPlugin` C API を実装した共有ライブラリ (`fitom_hw.dll` / `.so`) をビルドする。
+
+---
+
+## アーキテクチャ
+
+```
+FITOM core
+  └── HWPort (IPort アダプター)
+        └── IHWPlugin C API  ← fitom_hw.dll（このライブラリ）
+              ├── PluginRegistry  (static singleton, DLL ロード時確定・以後不変)
+              │     ├── InterfaceInstance [RE1: serial=ABCD1234]
+              │     │     ├── hw::RE1Controller
+              │     │     ├── SlotInfo[0]  OPN  slot=0
+              │     │     └── SlotInfo[1]  OPNA slot=1
+              │     ├── InterfaceInstance [RE4: serial=EFGH5678]
+              │     │     ├── hw::RE4Controller
+              │     │     └── SlotInfo[0]  OPM  slot=0
+              │     ├── InterfaceInstance [SPFM_TOWER: port=COM4]
+              │     │     ├── hw::SPFMTower
+              │     │     ├── SlotInfo[0]  OPM  slot=0
+              │     │     └── SlotInfo[1]  OPNA slot=1
+              │     └── InterfaceInstance [SPFM_LIGHT: port=COM6]
+              │           ├── hw::SPFMLight
+              │           └── SlotInfo[0]  OPL2 slot=0
+              └── HWPlugin_Open → HWDeviceOpaque (InterfaceInstance + SlotInfo への参照)
+```
+
+### スレッドモデル
+
+| スレッド | 操作 | ロック |
+|---|---|---|
+| MIDI 処理スレッド | `HWPlugin_Write` → `InterfaceInstance::writeDelayed` | `InterfaceInstance::mtx` |
+| 遅延送出スレッド | `InterfaceInstance::flushQueue` → `ctrl->write` | `queue_mtx` + `mtx` |
+
+遅延送出スレッドはインターフェースごとに独立するため、異なるインターフェースへの Write は並行実行される。
 
 ---
 
@@ -26,6 +61,7 @@ FitomHwIF/
 │   └── example.cpp                 # 使用例
 ├── extern/
 │   └── nlohmann_json/              # git submodule
+├── fitom_hw_profile.example.json   # プロファイルサンプル
 ├── CMakeLists.txt
 ├── CMakePresets.json
 └── vcpkg.json
@@ -39,7 +75,7 @@ FitomHwIF/
 |---|---|---|
 | libftdi1 | RE1 / RE4 の USB 通信 | vcpkg / apt / brew |
 | Boost.Asio | SPFM 系のシリアル通信 | vcpkg / apt / brew |
-| nlohmann/json | DLL の JSON パラメータ解析 | git submodule |
+| nlohmann/json | プロファイル・JSON パラメータ解析 | git submodule (`extern/nlohmann_json`) |
 
 ---
 
@@ -60,31 +96,27 @@ git submodule update --init
 ### 2. Windows (Visual Studio 2022)
 
 ```powershell
-# プリセットを使う場合
-cmake --preset windows-vcpkg
-cmake --build --preset windows-vcpkg
-
-# 直接指定する場合
 cmake -B build -G "Visual Studio 17 2022" `
       -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake
 cmake --build build
 ```
 
+プリセットを使う場合:
+
+```powershell
+cmake --preset windows-vcpkg
+cmake --build --preset windows-vcpkg
+```
+
 ### 3. Linux
 
 ```bash
-# vcpkg 経由
-cmake --preset linux-vcpkg
-cmake --build --preset linux-vcpkg
-
-# apt 経由 (libftdi1-dev / libboost-dev インストール済みの場合)
+# apt 経由
 cmake --preset linux-system
 cmake --build --preset linux-system
 ```
 
 ### 4. FITOM_X SDK の場所を指定する場合
-
-`plugin_sdk/` が別リポジトリにある場合は `FITOM_SDK_INCLUDE_DIR` を指定する。
 
 ```bash
 cmake -B build -DFITOM_SDK_INCLUDE_DIR=/path/to/fitom_x/plugin_sdk/include
@@ -95,14 +127,32 @@ cmake -B build -DFITOM_SDK_INCLUDE_DIR=/path/to/fitom_x/plugin_sdk/include
 | ターゲット | 成果物 | 説明 |
 |---|---|---|
 | `fitom_hw` | `fitom_hw.dll` / `libfitom_hw.so` | FITOM_X ロード対象の HW I/F プラグイン |
-| `fitomhwif_example` | `fitomhwif_example.exe` / `.out` | 動作確認用サンプル実行ファイル |
+| `fitomhwif_example` | `fitomhwif_example.exe` | 動作確認用サンプル |
 
 ---
 
 ## FITOM_X への組み込み
 
-ビルドした `fitom_hw.dll` (Windows) または `libfitom_hw.so` (Linux) を
-FITOM_X の設定ファイルで指定する。
+### 1. プロファイルを配置する
+
+`fitom_hw_profile.example.json` をコピーして `fitom_hw_profile.json` として編集し、
+`fitom_hw.dll` と同じディレクトリに置く。
+
+```json
+{
+  "interfaces": [
+    {
+      "type":   "RE1",
+      "serial": "ABCD1234",
+      "slots": [
+        { "slot": 0, "chip": "OPNA", "clock": 7987200, "pan": 0 }
+      ]
+    }
+  ]
+}
+```
+
+### 2. fitom.conf.json を設定する
 
 ```json
 "hw_plugin": {
@@ -110,36 +160,42 @@ FITOM_X の設定ファイルで指定する。
 }
 ```
 
-デバイスの接続設定はプロファイルの `devices` セクションに記述する。
+### 3. プロファイルからデバイスを開く
+
+FITOM コアは `HWPlugin_Enumerate()` でスロット一覧を取得し、
+`HWPlugin_Open()` で各スロットをオープンする。
+
+```json
+{ "type": "RE1", "serial": "ABCD1234", "slot": 0 }
+```
+
 詳細は [プロファイルリファレンス](docs/profile-reference.md) を参照。
+
+---
+
+## FitomEmuIF との互換性
+
+本ライブラリは [FitomEmuIF](https://github.com/your-org/FitomEmuIF) と同一の
+`IHWPlugin` C API を実装する。FITOM コアからは区別なく扱える。
+
+| | FitomHwIF | FitomEmuIF |
+|---|---|---|
+| 対象 | 物理チップ (RE1 / RE4 / SPFM) | FM エンジンエミュレーター |
+| プロファイル | `fitom_hw_profile.json` | `fmhwif_profile.json` |
+| `Enumerate` | インターフェース+スロット情報 | エンジン+チップ情報 |
+| レイテンシ | `GetLatencySamples` = 0 | `GetLatencySamples` = `buffer_frames` |
+| `SetDelaySamples` | 遅延キューで補正 | no-op |
 
 ---
 
 ## 対応ハードウェア
 
-| クラス | ハードウェア | インターフェース |
-|---|---|---|
-| `hw::RE1Controller` | RE1MB00GS / RE1EXT400 | USB (FT245R / libftdi1) |
-| `hw::RE4Controller` | RE4 | USB (FT2232H HBE / libftdi1) |
-| `hw::SPFMTower` | SPFM FM の塔 (通常版 / 高速版) | VCP シリアル 625000 / 1500000 bps |
-| `hw::SPFMLight` | SPFM Light FM の台 | VCP シリアル 1500000 bps |
-
----
-
-## クラス階層
-
-```
-hw::HWControllerBase          (include/HWControllerBase.hpp)
-│  純粋仮想: write() / reset() / isOpen()
-│  共通実装: writeBlock()
-│  共通例外: hw::HWError
-│
-├── hw::RE1Controller          (include/RE1Controller.hpp)
-├── hw::RE4Controller          (include/RE4Controller.hpp)
-└── hw::SPFMBase               (include/SPFMController.hpp)
-      ├── hw::SPFMTower
-      └── hw::SPFMLight
-```
+| クラス | ハードウェア | インターフェース | スロット数 |
+|---|---|---|---|
+| `hw::RE1Controller` | RE1MB00GS / RE1EXT400 | USB (FT245R) | 最大 4 (EXSEL0–3) |
+| `hw::RE4Controller` | RE4 | USB (FT2232H HBE) | 最大 4 |
+| `hw::SPFMTower` | SPFM FM の塔 | VCP シリアル | 最大 3 (CS1–CS3) |
+| `hw::SPFMLight` | SPFM Light FM の台 | VCP シリアル | 最大 2 (slot 0–1) |
 
 ---
 
