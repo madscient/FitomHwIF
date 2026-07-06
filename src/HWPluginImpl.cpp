@@ -4,22 +4,27 @@
  *
  * ─── アーキテクチャ ──────────────────────────────────────────────────────────
  *
- *  [DLL ロード時]  ← 構成はここで確定。FITOM とのリンク中は不変。
- *    PluginRegistry::instance() が fitom_hw_profile.json を読み込み、
- *    InterfaceInstance 群 (RE1Controller / RE4Controller / SPFM*) を生成する。
- *    各インターフェースは slot 定義を持つ。
+ *  [DLL ロード時]
+ *    PluginRegistry の static インスタンスが作成されるが初期化は行わない。
+ *    プロファイル未設定状態では Write/Reset/Open 等の操作系関数はすべて失敗を返す。
+ *    GetName / Enumerate / FreeString / IsOpen / GetClock 等の照会系は安全に動作する。
+ *
+ *  [HWPlugin_Open が初めて呼ばれたとき]
+ *    PluginRegistry::ensureInitialized() がプロファイルを読み込み、
+ *    InterfaceInstance 群を生成してコントローラをオープンする。
+ *    以後の Open 呼び出しでは再初期化しない。
  *
  *  [HWPlugin_Enumerate]
- *    全インターフェース・全スロットを JSON 配列で返す。
- *    結果は call_once でキャッシュ済み。
+ *    初期化済みなら全インターフェース情報を JSON 配列で返す（仕様書フォーマット準拠）。
+ *    未初期化なら空配列 [] を返す。
  *
  *  [HWPlugin_Open]
- *    params_json の (type, serial/port, slot) でスロットを特定し、
- *    HWDeviceOpaque (InterfaceInstance + SlotInfo への参照) を返す。
- *    エンジン本体は PluginRegistry が管理するため Open/Close の繰り返しは安全。
+ *    params_json の (type, serial/port, index, slot) でスロットを特定し、
+ *    HWDeviceOpaque を返す。sample_rate フィールドでコントローラの遅延計算レートを設定。
  *
  *  [HWPlugin_Write / HWPlugin_WriteBlock]
  *    スレッドセーフ。InterfaceInstance の mutex で USB バス排他。
+ *    SetDelaySamples で delay > 0 の場合はキューイングして遅延送出する。
  *
  * ─── プロファイル JSON (fitom_hw_profile.json) ────────────────────────────
  *
@@ -28,7 +33,6 @@
  *      {
  *        "type":   "RE1",
  *        "serial": "ABCD1234",
- *        "sample_rate": 44100,
  *        "slots": [
  *          { "slot": 0, "chip": "OPN",  "clock": 3993600, "pan": 0 },
  *          { "slot": 1, "chip": "OPNA", "clock": 7987200, "pan": 0 }
@@ -37,10 +41,8 @@
  *      {
  *        "type": "SPFM_TOWER",
  *        "port": "COM4",
- *        "sample_rate": 44100,
  *        "slots": [
- *          { "slot": 0, "chip": "OPM",  "clock": 3579545, "pan": 0 },
- *          { "slot": 1, "chip": "OPNA", "clock": 7987200, "pan": 0 }
+ *          { "slot": 0, "chip": "OPM",  "clock": 3579545, "pan": 0 }
  *        ]
  *      }
  *    ]
@@ -72,13 +74,13 @@
 #include <optional>
 #include <string>
 #include <thread>
+#include <unordered_map>
 #include <vector>
 
 using json = nlohmann::json;
 namespace fs = std::filesystem;
 
 // ─── DLL 自身のパス取得 ──────────────────────────────────────────────────────
-// FitomEmuIF と同じパターンでプラットフォーム別に実装する
 
 #if defined(_WIN32)
 #  ifndef WIN32_LEAN_AND_MEAN
@@ -115,11 +117,11 @@ static std::string dll_dir() {
 // ─────────────────────────────────────────────────────────────────────────────
 
 struct SlotInfo {
-    uint8_t     slot_no  = 0;       ///< 物理スロット番号 (0–3)
-    std::string chip;               ///< チップ種別文字列 (例: "OPM", "OPNA", "OPL2")
-    int         clock    = 0;       ///< マスタークロック Hz
-    int         panpot   = 0;       ///< 0=Stereo, 1=L, 2=R
-    bool        in_use   = false;   ///< HWPlugin_Open でロック中
+    uint8_t     slot_no = 0;    ///< 物理スロット番号 (0–3)
+    std::string chip;           ///< チップ種別文字列 ("OPM", "OPNA", "OPL2" 等)
+    int         clock   = 0;    ///< マスタークロック Hz
+    int         panpot  = 0;    ///< 0=Stereo, 1=L, 2=R
+    bool        in_use  = false;
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -138,18 +140,20 @@ struct WriteCmd {
 // ─────────────────────────────────────────────────────────────────────────────
 
 struct InterfaceInstance {
-    std::string if_type;    ///< "RE1" / "RE4" / "SPFM_TOWER" / "SPFM_LIGHT"
-    std::string serial;     ///< RE1/RE4 用
-    std::string port;       ///< SPFM 用
-    int         index = 0;  ///< 同種インターフェースの通し番号
+    std::string if_type;     ///< "RE1" / "RE4" / "SPFM_TOWER" / "SPFM_LIGHT"
+    std::string serial;      ///< RE1/RE4 用
+    std::string port;        ///< SPFM 用
+    int         index = 0;   ///< 同種インターフェースの通し番号
 
     std::unique_ptr<hw::HWControllerBase> ctrl;
-    std::mutex                            mtx;          ///< Write の排他
+    std::mutex                            mtx; ///< write 排他
 
     std::vector<SlotInfo> slots;
 
     // ── 遅延送出 ─────────────────────────────────────────────────────────
-    uint32_t              sample_rate = 44100;
+    // sample_rate は HWPlugin_Open の params_json から設定される。
+    // Open ごとに異なる sample_rate で開けるよう、最後に設定された値を使う。
+    uint32_t              sample_rate{44100};
     std::atomic<uint32_t> delay_samples{0};
     std::atomic<uint64_t> sample_pos{0};
 
@@ -169,9 +173,9 @@ struct InterfaceInstance {
             using Clock    = std::chrono::steady_clock;
             using Microsec = std::chrono::microseconds;
             const auto t0 = Clock::now();
-            const uint32_t sr = sample_rate > 0 ? sample_rate : 44100u;
 
             while (flush_running) {
+                const uint32_t sr = sample_rate > 0 ? sample_rate : 44100u;
                 const auto elapsed_us =
                     std::chrono::duration_cast<Microsec>(Clock::now() - t0).count();
                 sample_pos.store(
@@ -225,17 +229,46 @@ struct InterfaceInstance {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
-// PluginRegistry: DLL ロード時に一度だけ構築、以後不変
+// PluginRegistry: オンデマンド初期化、以後不変
+//
+// DLL ロード時はコンストラクタで初期化しない。
+// HWPlugin_Open が初めて呼ばれた時点で ensureInitialized() を通じて
+// プロファイルを読み込み InterfaceInstance 群を生成する。
 // ─────────────────────────────────────────────────────────────────────────────
 
 struct PluginRegistry {
+    enum class State { Uninitialized, Initialized, Failed };
+
     std::vector<std::unique_ptr<InterfaceInstance>> interfaces;
-    bool        initialized = false;
-    std::string init_error;
+    std::atomic<State> state{State::Uninitialized};
+    std::mutex         init_mtx;   ///< 初回初期化の排他
+    std::string        init_error;
 
     static PluginRegistry& instance() {
-        static PluginRegistry reg;
+        static PluginRegistry reg; // コンストラクタで初期化しない
         return reg;
+    }
+
+    // 初期化済みかどうか (照会系関数から使用)
+    bool isInitialized() const noexcept {
+        return state.load() == State::Initialized;
+    }
+
+    // 操作系関数から呼ぶ。未初期化なら今すぐプロファイルを読み込む。
+    // 戻り値: true = 初期化成功 (または既に初期化済み)
+    bool ensureInitialized() {
+        State s = state.load();
+        if (s == State::Initialized) return true;
+        if (s == State::Failed)      return false;
+
+        std::lock_guard<std::mutex> lk(init_mtx);
+        // ダブルチェック
+        s = state.load();
+        if (s == State::Initialized) return true;
+        if (s == State::Failed)      return false;
+
+        load();
+        return state.load() == State::Initialized;
     }
 
     static std::optional<fs::path> find_profile() {
@@ -255,12 +288,14 @@ struct PluginRegistry {
     }
 
 private:
-    PluginRegistry() { load(); }
+    PluginRegistry() = default; // DLL ロード時は何もしない
 
     void load() {
         auto profile_path = find_profile();
         if (!profile_path) {
-            initialized = true; // プロファイルなし = 空構成
+            // プロファイルなし = 空構成で使用不可
+            init_error = "fitom_hw_profile.json が見つかりません";
+            state.store(State::Failed);
             return;
         }
         try {
@@ -274,10 +309,10 @@ private:
             for (auto& if_json : root.at("interfaces"))
                 load_interface(if_json, type_index_counter);
 
-            initialized = true;
+            state.store(State::Initialized);
         } catch (const std::exception& e) {
-            init_error  = e.what();
-            initialized = false;
+            init_error = e.what();
+            state.store(State::Failed);
         }
     }
 
@@ -287,16 +322,14 @@ private:
         std::string if_type = if_json.at("type").get<std::string>();
 
         auto inst = std::make_unique<InterfaceInstance>();
-        inst->if_type     = if_type;
-        inst->serial      = if_json.value("serial", "");
-        inst->port        = if_json.value("port",   "");
-        inst->sample_rate = if_json.value("sample_rate", 44100u);
+        inst->if_type = if_type;
+        inst->serial  = if_json.value("serial", "");
+        inst->port    = if_json.value("port",   "");
 
-        // 同種インターフェースの通し番号 (プロファイルに index 記載がある場合はそちら優先)
-        if (if_json.contains("index"))
-            inst->index = if_json["index"].get<int>();
-        else
-            inst->index = type_index_counter[if_type]++;
+        // 同種インターフェースの通し番号 (省略時は出現順で自動採番)
+        inst->index = if_json.contains("index")
+            ? if_json["index"].get<int>()
+            : type_index_counter[if_type]++;
 
         // コントローラを生成してオープン
         if (if_type == "RE1") {
@@ -347,8 +380,8 @@ private:
 // ─────────────────────────────────────────────────────────────────────────────
 
 struct HWDeviceOpaque {
-    InterfaceInstance* iface    = nullptr;
-    SlotInfo*          slot     = nullptr;
+    InterfaceInstance* iface        = nullptr;
+    SlotInfo*          slot         = nullptr;
     int                pan_override = -1; ///< -1 = プロファイル値を使う
 };
 
@@ -357,53 +390,47 @@ static int effective_panpot(const HWDeviceOpaque* dev) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Enumerate キャッシュ
-// ─────────────────────────────────────────────────────────────────────────────
-
-static std::once_flag g_enum_once;
-static std::string    g_enum_cache;
-
-static void build_enumerate_json() {
-    json arr = json::array();
-    auto& reg = PluginRegistry::instance();
-    if (!reg.initialized) {
-        g_enum_cache = arr.dump();
-        return;
-    }
-    for (auto& iface : reg.interfaces) {
-        for (auto& slot : iface->slots) {
-            json e;
-            e["type"]  = iface->if_type;
-            e["index"] = iface->index;
-            // RE1/RE4 はシリアル番号、SPFM 系はポートで識別
-            if (!iface->serial.empty()) e["serial"] = iface->serial;
-            if (!iface->port.empty())   e["port"]   = iface->port;
-            e["slot"]  = slot.slot_no;
-            e["chip"]  = slot.chip;
-            e["clock"] = slot.clock;
-            e["pan"]   = slot.panpot;
-            arr.push_back(std::move(e));
-        }
-    }
-    g_enum_cache = arr.dump();
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
 // IHWPlugin エクスポート
 // ─────────────────────────────────────────────────────────────────────────────
 
 extern "C" {
+
+// ── プラグイン情報 ────────────────────────────────────────────────────────────
+// 常に成功 (未初期化でも安全)
 
 FITOM_HWP_API const char* FITOM_HWP_CALL HWPlugin_GetName() {
     return "FitomHwIF";
 }
 
 // ── デバイス列挙 ─────────────────────────────────────────────────────────────
+// 初期化済みならインターフェース一覧を返す。
+// 未初期化・初期化失敗の場合は空配列 [] を返す。
+// 仕様書フォーマット準拠: インターフェース単位の列挙（スロット詳細は含めない）。
+//
+// 返却例:
+//   [
+//     { "type": "RE1",        "serial": "ABCD1234", "index": 0 },
+//     { "type": "SPFM_TOWER", "port":   "COM4",     "index": 0 }
+//   ]
 
 FITOM_HWP_API const char* FITOM_HWP_CALL HWPlugin_Enumerate() {
-    std::call_once(g_enum_once, build_enumerate_json);
-    char* buf = new char[g_enum_cache.size() + 1];
-    std::memcpy(buf, g_enum_cache.c_str(), g_enum_cache.size() + 1);
+    json arr = json::array();
+    auto& reg = PluginRegistry::instance();
+
+    if (reg.isInitialized()) {
+        for (auto& iface : reg.interfaces) {
+            json e;
+            e["type"]  = iface->if_type;
+            e["index"] = iface->index;
+            if (!iface->serial.empty()) e["serial"] = iface->serial;
+            if (!iface->port.empty())   e["port"]   = iface->port;
+            arr.push_back(std::move(e));
+        }
+    }
+
+    std::string s = arr.dump();
+    char* buf = new char[s.size() + 1];
+    std::memcpy(buf, s.c_str(), s.size() + 1);
     return buf;
 }
 
@@ -412,15 +439,19 @@ FITOM_HWP_API void FITOM_HWP_CALL HWPlugin_FreeString(const char* str) {
 }
 
 // ── デバイスオープン ─────────────────────────────────────────────────────────
+// プロファイルが未設定の場合、この時点で初めてプロファイルの読み込みを試みる。
+// プロファイルが見つからない・読み込み失敗の場合は HW_ERR_OPEN_FAILED を返す。
 //
 // params_json フォーマット:
 //   {
-//     "type":   "RE1",          // 必須
-//     "serial": "ABCD1234",     // RE1/RE4: シリアル番号 (省略時 index で識別)
-//     "port":   "COM4",         // SPFM 系: ポート名 (必須)
-//     "index":  0,              // 同種インターフェースの通し番号 (省略時 0)
-//     "slot":   0,              // スロット番号 (必須)
-//     "pan":    0               // パノラマ上書き (省略時はプロファイル値)
+//     "type":        "RE1",        // 必須
+//     "serial":      "ABCD1234",   // RE1/RE4: シリアル番号 (省略時 index で識別)
+//     "port":        "COM4",       // SPFM 系: ポート名 (省略時 index で識別)
+//     "index":       0,            // 同種インターフェースの通し番号 (省略時 0)
+//     "slot":        0,            // 必須: スロット番号
+//     "clock":       3579545,      // チップクロック Hz (省略時 0 = プロファイル値)
+//     "pan":         0,            // パノラマ上書き (省略時プロファイル値)
+//     "sample_rate": 44100         // 遅延キュー用サンプルレート (省略時 44100)
 //   }
 
 FITOM_HWP_API HWResult FITOM_HWP_CALL HWPlugin_Open(
@@ -429,8 +460,9 @@ FITOM_HWP_API HWResult FITOM_HWP_CALL HWPlugin_Open(
     if (!params_json || !out_handle) return HW_ERR_INVALID_ARG;
     *out_handle = nullptr;
 
-    auto& reg = PluginRegistry::instance();
-    if (!reg.initialized) return HW_ERR_OPEN_FAILED;
+    // プロファイル未設定ならここで初期化を試みる
+    if (!PluginRegistry::instance().ensureInitialized())
+        return HW_ERR_OPEN_FAILED;
 
     json p;
     try { p = json::parse(params_json); }
@@ -439,13 +471,15 @@ FITOM_HWP_API HWResult FITOM_HWP_CALL HWPlugin_Open(
     if (!p.contains("type") || !p["type"].is_string()) return HW_ERR_INVALID_ARG;
     if (!p.contains("slot"))                            return HW_ERR_INVALID_ARG;
 
-    const std::string want_type   = p["type"].get<std::string>();
-    const std::string want_serial = p.value("serial", "");
-    const std::string want_port   = p.value("port",   "");
-    const int         want_index  = p.value("index",  0);
-    const uint8_t     want_slot   = static_cast<uint8_t>(p["slot"].get<int>());
+    const std::string want_type    = p["type"].get<std::string>();
+    const std::string want_serial  = p.value("serial",      "");
+    const std::string want_port    = p.value("port",        "");
+    const int         want_index   = p.value("index",        0);
+    const uint8_t     want_slot    = static_cast<uint8_t>(p["slot"].get<int>());
     const int         pan_override = p.contains("pan") ? p["pan"].get<int>() : -1;
+    const uint32_t    sample_rate  = p.value("sample_rate", 44100u);
 
+    auto& reg = PluginRegistry::instance();
     for (auto& iface : reg.interfaces) {
         if (iface->if_type != want_type) continue;
 
@@ -466,6 +500,10 @@ FITOM_HWP_API HWResult FITOM_HWP_CALL HWPlugin_Open(
             if (slot.in_use) return HW_ERR_OPEN_FAILED;
 
             slot.in_use = true;
+
+            // params_json の sample_rate をコントローラに設定
+            iface->sample_rate = sample_rate;
+
             auto* dev = new HWDeviceOpaque();
             dev->iface        = iface.get();
             dev->slot         = &slot;
@@ -473,7 +511,7 @@ FITOM_HWP_API HWResult FITOM_HWP_CALL HWPlugin_Open(
             *out_handle = dev;
             return HW_OK;
         }
-        return HW_ERR_NOT_FOUND; // インターフェースはあるがスロットなし
+        return HW_ERR_NOT_FOUND; // インターフェースはあるがスロット番号不一致
     }
     return HW_ERR_NOT_FOUND;
 }
@@ -485,6 +523,7 @@ FITOM_HWP_API void FITOM_HWP_CALL HWPlugin_Close(HWHandle handle) {
 }
 
 // ── I/O ──────────────────────────────────────────────────────────────────────
+// 未初期化の場合 handle == nullptr になるため、nullptr チェックで自然に弾かれる。
 
 FITOM_HWP_API HWResult FITOM_HWP_CALL HWPlugin_Write(
     HWHandle handle, uint16_t addr, uint8_t data)
@@ -509,13 +548,13 @@ FITOM_HWP_API HWResult FITOM_HWP_CALL HWPlugin_Reset(
     HWHandle handle, unsigned int pulse_us)
 {
     if (!handle) return HW_ERR_INVALID_ARG;
-    try {
-        handle->iface->ctrl->reset(pulse_us);
-    } catch (...) { return HW_ERR_IO; }
+    try { handle->iface->ctrl->reset(pulse_us); }
+    catch (...) { return HW_ERR_IO; }
     return HW_OK;
 }
 
 // ── メタ情報 ─────────────────────────────────────────────────────────────────
+// nullptr ハンドルに対してはデフォルト値を返す (クラッシュしない)。
 
 FITOM_HWP_API int FITOM_HWP_CALL HWPlugin_GetClock(HWHandle handle) {
     return handle ? handle->slot->clock : 0;
@@ -531,11 +570,14 @@ FITOM_HWP_API bool FITOM_HWP_CALL HWPlugin_IsOpen(HWHandle handle) {
 
 // ── レイテンシ同期 ────────────────────────────────────────────────────────────
 
+// 物理チップは即時デバイスなのでレイテンシは 0
 FITOM_HWP_API uint32_t FITOM_HWP_CALL HWPlugin_GetLatencySamples(HWHandle handle) {
     (void)handle;
-    return 0; // 物理チップは即時デバイス
+    return 0;
 }
 
+// FITOM コアから基準遅延量を受け取る。
+// 0 より大きければ以降の Write はキューに積んで遅延送出する。
 FITOM_HWP_API void FITOM_HWP_CALL HWPlugin_SetDelaySamples(
     HWHandle handle, uint32_t delay_samples)
 {
