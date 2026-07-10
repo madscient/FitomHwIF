@@ -75,11 +75,25 @@ public:
     }
 
     /**
-     * @brief シリアル番号で開く (同種デバイスが複数台の場合の推奨手段)
+     * @brief デスクリプション文字列で開く (推奨: EEPROMに書き込んだ製品名で識別)
      *
-     * @param serial  EEPROMに書き込まれたシリアル番号文字列
-     * @param vid     Vendor ID
-     * @param pid     Product ID
+     * ftdi_usb_open_desc は description に前方一致でマッチする。
+     *
+     * @param description  EEPROMに書き込まれたデスクリプション文字列
+     * @param vid          Vendor ID
+     * @param pid          Product ID
+     */
+    void openByDescription(const std::string& description,
+                           int vid = RE1_VID, int pid = RE1_PID) {
+        if (isOpen_) return;
+        // serial=nullptr はワイルドカード
+        if (ftdi_usb_open_desc(ctx_, vid, pid, description.c_str(), nullptr) < 0)
+            throw HWError("RE1Controller: description=\"" + description + "\" not found: " + errStr());
+        initAfterOpen();
+    }
+
+    /**
+     * @brief シリアル番号で開く
      */
     void openBySerial(const std::string& serial,
                       int vid = RE1_VID, int pid = RE1_PID) {

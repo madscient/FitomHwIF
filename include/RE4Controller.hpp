@@ -81,13 +81,21 @@ public:
     }
 
     /**
-     * @brief シリアル番号で開く (同種デバイスが複数台の場合の推奨手段)
+     * @brief デスクリプション文字列で開く (推奨: EEPROMに書き込んだ製品名で識別)
      *
-     * FT2232H の Channel A/B は同一シリアル番号を持つ。
-     * シリアル番号末尾に "A"/"B" が自動付加される場合があるが、
-     * ftdi_usb_open_desc は前方一致でマッチするため末尾なしで指定可能。
+     * FT2232H の Channel A/B は同一デスクリプションを持つ。
+     * ftdi_usb_open_desc は前方一致でマッチするため部分文字列指定も可能。
      *
-     * @param serial  EEPROMに書き込まれたシリアル番号
+     * @param description  EEPROMに書き込まれたデスクリプション文字列
+     */
+    void openByDescription(const std::string& description,
+                           int vid = RE4_VID, int pid = RE4_PID) {
+        if (isOpen_) return;
+        openChannels(vid, pid, nullptr, description.c_str(), 0, 0, false);
+    }
+
+    /**
+     * @brief シリアル番号で開く
      */
     void openBySerial(const std::string& serial,
                       int vid = RE4_VID, int pid = RE4_PID) {
