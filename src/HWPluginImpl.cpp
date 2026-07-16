@@ -727,4 +727,24 @@ FITOM_HWP_API void FITOM_HWP_CALL HWPlugin_SetDelaySamples(
     handle->iface->delay_samples.store(delay_samples);
 }
 
+// ── プラグイン全体のシャットダウン ───────────────────────────────────────────
+// 物理チップ (fitom_hw) には RtAudio のようなオーディオストリームはないが、
+// 各 InterfaceInstance が遅延送出スレッドを持つ。
+// HWPlugin_Shutdown はすべての遅延送出スレッドを同期的に停止・join することで、
+// DllMain/DLL_PROCESS_DETACH 内での join が不要になる (デッドロック回避)。
+// FITOM_X は GetProcAddress/dlsym でこの関数を探し、見つかれば呼ぶ。
+
+FITOM_HWP_API void FITOM_HWP_CALL HWPlugin_Shutdown()
+{
+    auto& reg = PluginRegistry::instance();
+    // 初期化済みでなければ何もしない (スレッドは存在しない)
+    if (!reg.isInitialized()) return;
+
+    // 全インターフェースの遅延送出スレッドを同期的に停止・join する。
+    // stopFlushThread() は flush_running = false → thread.join() を行う。
+    for (auto& iface : reg.interfaces) {
+        iface->stopFlushThread();
+    }
+}
+
 } // extern "C"

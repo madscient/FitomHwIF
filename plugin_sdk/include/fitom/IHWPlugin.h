@@ -105,6 +105,15 @@ FITOM_HWP_API uint32_t FITOM_HWP_CALL HWPlugin_GetLatencySamples(HWHandle handle
 FITOM_HWP_API void FITOM_HWP_CALL HWPlugin_SetDelaySamples(
     HWHandle handle, uint32_t delay_samples);
 
+// ─── プラグイン全体のシャットダウン ─────────────────────────────────────────
+// HWPlugin_Shutdown (2026年7月新設、任意実装だが強く推奨):
+//   プラグイン全体を安全に停止する。プロセス終了前に FITOM_X が一度だけ呼ぶ。
+//   この関数が戻った時点で、内部のバックグラウンドスレッド (遅延送出スレッド等)
+//   が完全に停止・join 済みの状態になっていること。
+//   DllMain / DLL_PROCESS_DETACH の外から呼ばれるため、ロック・join を安全に行える。
+//   FITOM_X は GetProcAddress/dlsym でこの関数を探し、未実装なら何もしない。
+FITOM_HWP_API void FITOM_HWP_CALL HWPlugin_Shutdown();
+
 #ifdef __cplusplus
 }
 #endif

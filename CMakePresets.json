@@ -2,11 +2,25 @@
   "version": 3,
   "configurePresets": [
     {
-      "name": "windows-vcpkg",
-      "displayName": "Windows (vcpkg)",
-      "description": "Visual Studio 2022 + vcpkg。build/ に出力。",
+      "name": "windows-vs2022",
+      "displayName": "Windows (Visual Studio 2022)",
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" },
       "generator": "Visual Studio 17 2022",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": {
+        "CMAKE_TOOLCHAIN_FILE": {
+          "type": "FILEPATH",
+          "value": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
+        },
+        "VCPKG_APPLOCAL_DEPS":           { "type": "BOOL", "value": "ON" },
+        "X_VCPKG_APPLOCAL_DEPS_INSTALL": { "type": "BOOL", "value": "ON" }
+      }
+    },
+    {
+      "name": "windows-vs2026",
+      "displayName": "Windows (Visual Studio 2026)",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" },
+      "generator": "Visual Studio 18 2026",
       "binaryDir": "${sourceDir}/build",
       "cacheVariables": {
         "CMAKE_TOOLCHAIN_FILE": {
@@ -41,8 +55,9 @@
     }
   ],
   "buildPresets": [
-    { "name": "windows-vcpkg", "configurePreset": "windows-vcpkg" },
-    { "name": "linux-vcpkg",   "configurePreset": "linux-vcpkg"   },
-    { "name": "linux-system",  "configurePreset": "linux-system"  }
+    { "name": "windows-vs2022", "configurePreset": "windows-vs2022" },
+    { "name": "windows-vs2026", "configurePreset": "windows-vs2026" },
+    { "name": "linux-vcpkg",    "configurePreset": "linux-vcpkg"   },
+    { "name": "linux-system",   "configurePreset": "linux-system"  }
   ]
 }

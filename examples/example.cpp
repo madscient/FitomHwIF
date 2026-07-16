@@ -16,7 +16,6 @@
 #include "SPFMController.hpp"   // boost/asio → winsock2.h を先に確保
 #include "RE1Controller.hpp"
 #include "RE4Controller.hpp"
-#include "FTDIDeviceInfo.hpp"
 
 #include <iostream>
 #include <memory>
@@ -91,7 +90,7 @@ void exampleRE4() {
 }
 
 void exampleSPFMLight() {
-    hw::SPFMLight light("COM6");        // Linux: "/dev/ttyUSB1"
+    hw::SPFMLight light("COM4");        // Linux: "/dev/ttyUSB1"
     runDevice(light, "SPFMLight");
 
     // SPFMLight 固有メソッド
@@ -100,7 +99,7 @@ void exampleSPFMLight() {
 }
 
 void exampleSPFMTower() {
-    hw::SPFMTower tower("COM4");        // Linux: "/dev/ttyUSB0"
+    hw::SPFMTower tower("COM3");        // Linux: "/dev/ttyUSB0"
     runDevice(tower, "SPFMTower");
 
     // SPFMTower 固有: a_high で A1/A2 を指定
@@ -115,8 +114,6 @@ void exampleAutoDetect() {
 // ─────────────────────────────────────────────────────────────────────────────
 
 int main() {
-    auto devices = hw::ftdiEnumerate();
-    hw::ftdiPrintDevices(devices);
     auto run = [](auto fn, const char* label) {
         try { fn(); }
         catch (const hw::HWError& e) {
