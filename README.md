@@ -13,7 +13,7 @@ FITOM_X コアが要求する `IHWPlugin` C API を実装した共有ライブ�
 FITOM core
   └── HWPort (IPort アダプター)
         └── IHWPlugin C API  ← fitom_hw.dll（このライブラリ）
-              ├── PluginRegistry  (static singleton, DLL ロード時確定・以後不変)
+              ├── PluginRegistry  (static singleton, HWPlugin_Open 初回呼び出し時にオンデマンド初期化・以後不変)
               │     ├── InterfaceInstance [RE1: serial=ABCD1234]
               │     │     ├── hw::RE1Controller
               │     │     ├── SlotInfo[0]  OPN  slot=0
@@ -51,7 +51,8 @@ FitomHwIF/
 │   ├── RE1Controller.hpp           # FT245R (RE1MB00GS) コントローラ
 │   ├── RE4Controller.hpp           # FT2232H HBE (RE4) コントローラ
 │   ├── SPFMController.hpp          # SPFM Tower / SPFM Light コントローラ
-│   └── FTDIDeviceInfo.hpp          # FTDIデバイス列挙ユーティリティ
+│   ├── FTDIDeviceInfo.hpp          # FTDIデバイス列挙ユーティリティ
+│   └── AdpcmLoader.hpp             # ADPCM メモリローダー (PCM カタログ連携)
 ├── plugin_sdk/
 │   └── include/fitom/
 │       └── IHWPlugin.h             # FITOM_X 提供 C API ヘッダ
@@ -61,6 +62,7 @@ FitomHwIF/
 │   └── example.cpp                 # 使用例
 ├── extern/
 │   └── nlohmann_json/              # git submodule
+├── docs/                           # 本ドキュメント一式
 ├── fitom_hw_profile.example.json   # プロファイルサンプル
 ├── CMakeLists.txt
 ├── CMakePresets.json
@@ -104,8 +106,8 @@ cmake --build build
 プリセットを使う場合:
 
 ```powershell
-cmake --preset windows-vcpkg
-cmake --build --preset windows-vcpkg
+cmake --preset windows-vs2022
+cmake --build --preset windows-vs2022
 ```
 
 ### 3. Linux
@@ -140,6 +142,7 @@ cmake -B build -DFITOM_SDK_INCLUDE_DIR=/path/to/fitom_x/plugin_sdk/include
 
 ```json
 {
+  "pcm_catalog": "samples/pcm_image_catalog.json",
   "interfaces": [
     {
       "type":   "RE1",
@@ -151,6 +154,8 @@ cmake -B build -DFITOM_SDK_INCLUDE_DIR=/path/to/fitom_x/plugin_sdk/include
   ]
 }
 ```
+
+`pcm_catalog` は ADPCM を持つチップ (OPNA / Y8950 / OPNB 等) にサンプルメモリイメージを転送するための PCM カタログファイル (`pcm_image_catalog.schema.json` 準拠) へのパス。省略可 (ADPCM 転送が不要な構成では不要)。詳細は [プロファイルリファレンス](docs/profile-reference.md#pcm-カタログとの連携) を参照。
 
 ### 2. fitom.conf.json を設定する
 

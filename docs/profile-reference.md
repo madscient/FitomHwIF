@@ -9,9 +9,10 @@
 
 | 優先度 | 場所 |
 |---|---|
-| 1 | 環境変数 `FITOM_HW_PROFILE` で指定したパス |
-| 2 | `fitom_hw.dll` と同じディレクトリの `fitom_hw_profile.json` |
-| 3 | カレントディレクトリの `fitom_hw_profile.json` |
+| 1 | `HWPlugin_Open` の `params_json["profile"]` で指定したパス (初回のみ参照) |
+| 2 | 環境変数 `FITOM_HW_PROFILE` で指定したパス |
+| 3 | `fitom_hw.dll` と同じディレクトリの `fitom_hw_profile.json` |
+| 4 | カレントディレクトリの `fitom_hw_profile.json` |
 
 プロファイルが見つからない場合は `HWPlugin_Open` が `HW_ERR_OPEN_FAILED` を返す。
 `HWPlugin_Enumerate` は空配列 `[]` を返す。
@@ -22,6 +23,7 @@
 
 ```jsonc
 {
+  "pcm_catalog": "samples/pcm_image_catalog.json",  // PCM カタログへのパス (省略可)
   "interfaces": [
     {
       "type":        "RE1",          // 必須
@@ -33,17 +35,26 @@
           "slot":  0,
           "chip":  "OPNA",
           "clock": 7987200,
-          "pan":   0,
-          "adpcm": {                // ADPCM 設定 (省略可)
-            "type": "OPNA",
-            "file": "pcm/opna_pcm.bin"
-          }
+          "pan":   0
+          // adpcm_type 省略時は chip="OPNA" から自動推定
+          // → pcm_catalog の "ADPCM-B" エントリを OPNA 方式でロード
         }
       ]
     }
   ]
 }
 ```
+
+---
+
+## トップレベルフィールド
+
+| フィールド | 型 | 省略 | 説明 |
+|---|---|---|---|
+| `pcm_catalog` | string | 省略可 | PCM カタログファイル (`pcm_image_catalog.schema.json` 準拠) へのパス。プロファイルファイルからの相対パス、または絶対パス |
+| `interfaces` | array | **必須** | インターフェース定義の配列 |
+
+`pcm_catalog` を省略した場合、ADPCM を持つチップのスロットが定義されていても ADPCM 転送は一切行われない (エラーにはならない)。
 
 ---
 
@@ -87,7 +98,7 @@ index で識別 → openByIndex()
 | `chip` | string | **必須** | チップ種別文字列 (`OPNA` / `OPM` / `OPL2` / `OPNB` / `Y8950` 等) |
 | `clock` | number | 省略時 `0` | マスタークロック [Hz] |
 | `pan` | number | 省略時 `0` | `0`=Stereo, `1`=L only, `2`=R only |
-| `adpcm` | object | 省略可 | ADPCM メモリロード設定 |
+| `adpcm_type` | string | 省略可 | PCM カタログとの照合方式を明示指定する (下記「PCM カタログとの連携」を参照)。省略時は `chip` から自動推定 |
 
 ### SPFM Tower の slot 番号と CS ピンの対応
 
@@ -99,48 +110,70 @@ index で識別 → openByIndex()
 
 ---
 
-## `adpcm` フィールド
+## PCM カタログとの連携
 
-ADPCM メモリを持つチップに対して、プロファイル読み込み時にダンプイメージを転送する設定。省略した場合は ADPCM 転送を行わない。
+ADPCM メモリを持つチップ (OPNA / Y8950 / OPNB / OPNBB) に対しては、
+プロファイル読み込み時 (`HWPlugin_Open` 初回呼び出しの初期化フェーズ) に、
+`pcm_catalog` が指すカタログファイルからダンプイメージを検索して自動的に転送する。
+**スロットごとにファイルパスを直接指定する仕組みはない** — カタログ経由の間接参照のみ。
 
-| フィールド | 型 | 省略 | 説明 |
-|---|---|---|---|
-| `type` | string | **必須** | ADPCMロード方式。下表参照 |
-| `file` | string | **必須** | PCM ダンプイメージファイルのパス。プロファイルファイルからの相対パス、または絶対パス |
+### 全体の流れ
 
-### `adpcm.type` の値
+```
+fitom_hw_profile.json
+  "pcm_catalog": "samples/pcm_image_catalog.json" ──┐
+                                                      ▼
+                                        pcm_image_catalog.json ("images" キー)
+                                          "ADPCM-B":      "opna_pcm.bin"
+                                          "OPNB_ADPCM-B": "ym2610b_adpcmb.bin"
+                                          "ADPCM-A":      "ym2610b_adpcma.bin"
+                                                      ▲
+  slots[].chip (+ 省略可 adpcm_type) ─────────────────┘
+    → カタログキーと adpcm_type (ロード方式) を決定
+```
 
-| 値 | 対象チップ | ロード方式 | アドレス単位 | 境界 |
-|---|---|---|---|---|
-| `"OPNA"` | YM2608 (OPNA) | チップ直接書き込み (レジスタ経由) | bit (÷32) | 256Kbit (32KB) ごと |
-| `"Y8950"` | Y8950 (YM3801) | チップ直接書き込み (レジスタ経由) | bit (÷32) | 256Kbit (32KB) ごと |
-| `"OPNB_A"` | YM2610 ADPCM-A | SPFM コンテナ経由 (mode=1) | byte (256B アライン) | 1MB ごと |
-| `"OPNB_B"` | YM2610 ADPCM-B | SPFM コンテナ経由 (mode=0) | byte (256B アライン) | なし |
+カタログに該当キーが存在しないチップ/スロットの ADPCM ロードはスキップされる (エラーにならない)。ロード自体に失敗した場合も警告扱いで、インターフェースは引き続き使用可能。
 
-### ロードのタイミング
+### PCM カタログファイル (`pcm_catalog` が指すファイル) の形式
 
-ADPCM データはコントローラのオープン直後 (`HWPlugin_Open` の初回呼び出し時の初期化フェーズ) に転送される。転送失敗は警告扱いでインターフェース自体は引き続き使用可能。
+FITOM_X 本体が定義する `pcm_image_catalog.schema.json` に準拠する。FITOM_X 本体はこのファイルを解釈せず、hwif プラグイン (本ライブラリ) 側の管轄となる。
 
-### ファイルフォーマット
+```jsonc
+{
+  "images": {
+    "ADPCM-A":      "samples/ym2610b_adpcma.bin",   // OPNB/OPNBB の ADPCM-A
+    "ADPCM-B":      "samples/opna_adpcmb.bin",       // OPNA / Y8950 の ADPCM-B
+    "OPNB_ADPCM-B": "samples/ym2610b_adpcmb.bin"     // OPNB/OPNBB の ADPCM-B (アドレッシング境界が異なるため別イメージ)
+  }
+}
+```
 
-各チップのメモリダンプイメージ（生バイナリ）を想定している。プログラム 0 として連続して書き込まれる。ファイルサイズ以外に制約はなく、チップの境界処理（256Kbit / 1MB）はローダーが自動的に行う。
+各値は生バイナリのメモリダンプイメージへのパス (カタログファイルからの相対パス、または絶対パス)。プログラム 0 として連続して書き込まれる。ファイルサイズ以外に制約はなく、チップごとの境界処理 (256Kbit / 1MB) はローダーが自動的に行う。
+
+### `chip` / `adpcm_type` → カタログキー → ロード方式 の対応
+
+| `chip` | `adpcm_type` | カタログキー | ロード方式 | アドレス単位 | 境界 |
+|---|---|---|---|---|---|
+| `OPNA` | 省略時 `OPNA` に自動推定 | `ADPCM-B` | チップ直接書き込み (レジスタ経由) | bit (÷32) | 256Kbit (32KB) ごと |
+| `Y8950` | 省略時 `Y8950` に自動推定 | `ADPCM-B` | チップ直接書き込み (レジスタ経由) | bit (÷32) | 256Kbit (32KB) ごと |
+| `OPNB` / `OPNBB` | `OPNB_A` (**要明示**) | `ADPCM-A` | SPFM コンテナ経由 (mode=1) | byte (256B アライン) | 1MB ごと |
+| `OPNB` / `OPNBB` | `OPNB_B` (**要明示**) | `OPNB_ADPCM-B` | SPFM コンテナ経由 (mode=0) | byte (256B アライン) | なし |
+
+OPNB/OPNBB は ADPCM-A (最大 6ch) と ADPCM-B (1ch) を独立して持つため、それぞれ別スロットとして定義し `adpcm_type` で明示的に使い分ける (自動推定では `OPNB_A` が選ばれる)。`OPNB_ADPCM-B` は `ADPCM-B` とメモリのアドレッシング境界が異なるため、カタログ内で別エントリとして管理する。
 
 ### OPNB の構成例
 
-YM2610 は ADPCM-A (最大 6ch) と ADPCM-B (1ch) を独立して持つ。それぞれ別スロットとして定義する。
-
 ```json
 {
-  "type": "SPFM_TOWER",
-  "port": "COM4",
-  "slots": [
+  "pcm_catalog": "samples/pcm_image_catalog.json",
+  "interfaces": [
     {
-      "slot": 0, "chip": "OPNB", "clock": 8000000, "pan": 0,
-      "adpcm": { "type": "OPNB_A", "file": "pcm/opnb_adpcma.bin" }
-    },
-    {
-      "slot": 1, "chip": "OPNB", "clock": 8000000, "pan": 0,
-      "adpcm": { "type": "OPNB_B", "file": "pcm/opnb_adpcmb.bin" }
+      "type": "SPFM_TOWER",
+      "port": "COM4",
+      "slots": [
+        { "slot": 0, "chip": "OPNB", "clock": 8000000, "pan": 0, "adpcm_type": "OPNB_A" },
+        { "slot": 1, "chip": "OPNB", "clock": 8000000, "pan": 0, "adpcm_type": "OPNB_B" }
+      ]
     }
   ]
 }

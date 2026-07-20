@@ -220,6 +220,49 @@ std::unique_ptr<hw::HWControllerBase> spfmAutoDetect(const std::string& portName
 
 ---
 
+### ADPCM メモリローダー (`AdpcmLoader.hpp`)
+
+**ヘッダ:** `AdpcmLoader.hpp`  
+**依存:** `HWControllerBase.hpp` のみ
+
+チップ種別ごとの ADPCM メモリ書き込みユーティリティ。プラグイン層 (`HWPluginImpl.cpp` の `PcmCatalog`/`load_adpcm_for_slot`) から利用され、PCM カタログの各エントリをチップに転送する際の下請けとして働く。詳細なプロファイル連携は [プロファイルリファレンス](profile-reference.md#pcm-カタログとの連携) を参照。
+
+```cpp
+struct AdpcmVoice {
+    uint32_t staddr = 0; // チップアドレス空間上の開始アドレス
+    uint32_t length = 0; // 確保ブロックサイズ (バイト or ビット単位はチップ依存)
+};
+```
+ロード先チップ内のアドレス管理用エントリ。`prog` 番目のボイスがどこに配置されたかを記録し、次の `prog` の開始アドレス算出に使う。現在はカタログ側が prog=0 の 1 エントリのみを使用する。
+
+```cpp
+struct ChipAdpcmRegmap {
+    static constexpr ChipAdpcmRegmap opna();
+    static constexpr ChipAdpcmRegmap y8950();
+};
+```
+OPNA (YM2608) / Y8950 (YM3801) のチップ内蔵 ADPCM-B メモリ書き込みに使うレジスタアドレス一式。
+
+```cpp
+void loadAdpcmDelta(HWControllerBase& ctrl, uint8_t slot_no,
+                     const ChipAdpcmRegmap& regmap,
+                     std::vector<AdpcmVoice>& voices, int prog,
+                     const uint8_t* data, size_t length);
+```
+OPNA / Y8950 の ADPCM-B メモリへレジスタ経由で直接書き込む。PCM カタログの `"ADPCM-B"` エントリに対応 (`adpcm_type` = `"OPNA"` / `"Y8950"`)。アドレス単位は bit (÷32)、256Kbit (32KB) 境界ごとに新しい境界へ揃える。
+
+```cpp
+void loadAdpcmOpnbB(HWControllerBase& ctrl, uint8_t slot_no,
+                     std::vector<AdpcmVoice>& voices, int prog,
+                     const uint8_t* data, size_t length);
+void loadAdpcmOpnbA(HWControllerBase& ctrl, uint8_t slot_no,
+                     std::vector<AdpcmVoice>& voices, int prog,
+                     const uint8_t* data, size_t length);
+```
+OPNB/OPNBB (YM2610/YM2610B) の ADPCM-B / ADPCM-A メモリへ、SPFM コンテナ特殊コマンド (`writeRaw` 0x200–0x204 相当、`a_high=0x02`) 経由で書き込む。PCM カタログの `"OPNB_ADPCM-B"` / `"ADPCM-A"` エントリに対応 (`adpcm_type` = `"OPNB_B"` / `"OPNB_A"`)。256byte アライン。`loadAdpcmOpnbA` のみ 1MB 境界チェックを行う。
+
+---
+
 ### `hw::FTDIDeviceInfo` と `hw::ftdiEnumerate()`
 
 **ヘッダ:** `FTDIDeviceInfo.hpp`  
@@ -280,7 +323,7 @@ typedef struct HWDeviceOpaque* HWHandle;
 ```c
 const char* HWPlugin_GetName();
 ```
-プラグイン名 `"FitomIFTest"` を返す。
+プラグイン名 `"FitomHwIF"` を返す。初期化状態に関わらず常に成功する。
 
 ### デバイス列挙
 
@@ -289,17 +332,18 @@ const char* HWPlugin_Enumerate();
 void        HWPlugin_FreeString(const char* str);
 ```
 
-`HWPlugin_Enumerate()` は接続デバイスの JSON 配列文字列を返す。呼び出し元は `HWPlugin_FreeString()` で解放すること。結果は DLL 内部でキャッシュされ、2 回目以降の呼び出しは即座に返る (`std::call_once`)。
+`HWPlugin_Enumerate()` はプロファイルに定義済みのインターフェース一覧を JSON 配列文字列で返す。呼び出し元は `HWPlugin_FreeString()` で解放すること。**プラグイン未初期化の場合は初期化を試みず、空配列 `[]` を返す** (初期化は `HWPlugin_Open` の初回呼び出し時のみ行われる)。
 
 **返却フォーマット:**
 ```json
 [
-  { "type": "RE1",        "serial": "ABCD1234", "index": 0 },
-  { "type": "RE4",        "serial": "EFGH5678", "index": 0 },
+  { "type": "RE1",        "description": "RE1MB00GS", "index": 0 },
+  { "type": "RE4",        "description": "RE4-A",     "index": 0 },
   { "type": "SPFM_TOWER", "port":   "COM4",     "index": 0 },
   { "type": "SPFM_LIGHT", "port":   "COM6",     "index": 0 }
 ]
 ```
+`description` / `serial` のどちらかが設定されていればそれを付加する (`description` 優先)。SPFM 系は常に `port` を付加する。
 
 ### デバイス開閉
 
