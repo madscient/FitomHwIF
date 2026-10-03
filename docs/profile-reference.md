@@ -4,18 +4,21 @@
 
 ## プロファイルファイルの配置
 
-`fitom_hw.dll` / `libfitom_hw.so` は **`HWPlugin_Open` が初めて呼ばれた時点**で
-以下の順でプロファイルを探す。
+`fitom_hw.dll` / `libfitom_hw.so` は **`HWPlugin_Init` が呼ばれた時点**でプロファイルを読み込む。
+
+`HWPlugin_Init` の `profile_path` にパスを指定した場合は、そのパスだけを見る
+(そこに無ければ初期化は失敗し、下記の探索は行わない)。
+
+`profile_path` が `nullptr` または空文字の場合は、以下の順でプロファイルを探す。
 
 | 優先度 | 場所 |
 |---|---|
-| 1 | `HWPlugin_Open` の `params_json["profile"]` で指定したパス (初回のみ参照) |
-| 2 | 環境変数 `FITOM_HW_PROFILE` で指定したパス |
-| 3 | `fitom_hw.dll` と同じディレクトリの `fitom_hw_profile.json` |
-| 4 | カレントディレクトリの `fitom_hw_profile.json` |
+| 1 | 環境変数 `FITOM_HW_PROFILE` で指定したパス |
+| 2 | `fitom_hw.dll` と同じディレクトリの `fitom_hw_profile.json` |
+| 3 | カレントディレクトリの `fitom_hw_profile.json` |
 
-プロファイルが見つからない場合は `HWPlugin_Open` が `HW_ERR_OPEN_FAILED` を返す。
-`HWPlugin_Enumerate` は空配列 `[]` を返す。
+プロファイルが見つからない場合は `HWPlugin_Init` が `HW_ERR_INVALID_ARG` を返す。
+初期化に成功するまで、`HWPlugin_Open` は `HW_ERR_OPEN_FAILED` を、`HWPlugin_Enumerate` は `nullptr` を返す。
 
 ---
 
@@ -113,7 +116,7 @@ index で識別 → openByIndex()
 ## PCM カタログとの連携
 
 ADPCM メモリを持つチップ (OPNA / Y8950 / OPNB / OPNBB) に対しては、
-プロファイル読み込み時 (`HWPlugin_Open` 初回呼び出しの初期化フェーズ) に、
+プロファイル読み込み時 (`HWPlugin_Init`) に、
 `pcm_catalog` が指すカタログファイルからダンプイメージを検索して自動的に転送する。
 **スロットごとにファイルパスを直接指定する仕組みはない** — カタログ経由の間接参照のみ。
 
@@ -233,6 +236,6 @@ description / serial のどちらかが設定されていればそれを返す�
 |---|---|---|
 | `HW_OK` | `0` | 成功 |
 | `HW_ERR_NOT_FOUND` | `-1` | 指定の `(type, 識別子, slot)` がプロファイルに存在しない |
-| `HW_ERR_OPEN_FAILED` | `-2` | 初期化失敗、またはスロットが既にオープン済み |
+| `HW_ERR_OPEN_FAILED` | `-2` | `HWPlugin_Init`: デバイスをオープンできない、または初期化済み。`HWPlugin_Open`: 未初期化、またはスロットが既にオープン済み |
 | `HW_ERR_IO` | `-3` | I/O エラー |
-| `HW_ERR_INVALID_ARG` | `-4` | `params_json` 不正 (`type`/`slot` 欠落、JSON 解析失敗等) |
+| `HW_ERR_INVALID_ARG` | `-4` | `HWPlugin_Init`: プロファイルが見つからない、または内容が不正。`HWPlugin_Open`: `params_json` 不正 (`type`/`slot` 欠落、JSON 解析失敗等) |

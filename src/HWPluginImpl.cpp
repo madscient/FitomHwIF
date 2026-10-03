@@ -6,16 +6,16 @@
  *
  *  [DLL ロード時]
  *    PluginRegistry の static インスタンスが作成されるが初期化は行わない。
- *    プロファイル未設定状態では Write/Reset/Open 等の操作系関数はすべて失敗を返す。
+ *    HWPlugin_Init が成功するまで、Write/Reset/Open 等の操作系関数はすべて失敗を返す。
  *
- *  [HWPlugin_Open が初めて呼ばれたとき (ensureInitialized)]
+ *  [HWPlugin_Init]  ← FITOM が DLL ロード後、他の関数より前に呼ぶ
  *    fitom_hw_profile.json を読み込み、InterfaceInstance 群を生成・オープンする。
  *    その後、スロット定義と PCM カタログを照合し、必要な ADPCM データを転送する。
  *
  * ─── PCM カタログとの連携 ───────────────────────────────────────────────────
  *
- *  FITOM_X 本体から HWPlugin_Open に渡される params_json に
- *  "profile" フィールドとしてプラグイン固有設定ファイルのパスが渡される。
+ *  FITOM_X 本体からは、HWPlugin_Init の profile_path として
+ *  プラグイン固有設定ファイルのパスが渡される。
  *
  *  プラグイン固有設定ファイル (fitom_hw_profile.json) には
  *  "pcm_catalog" キーで PCM カタログファイルへのパスを記述する:
@@ -63,10 +63,11 @@
  *  }
  *
  * ─── プロファイルパス解決 ─────────────────────────────────────────────────
- *  1. HWPlugin_Open の params_json["profile"] で指定したパス
- *  2. 環境変数 FITOM_HW_PROFILE
- *  3. fitom_hw.dll と同じディレクトリの fitom_hw_profile.json
- *  4. カレントディレクトリの fitom_hw_profile.json
+ *  HWPlugin_Init の profile_path が指定されていれば、そのパスだけを見る。
+ *  nullptr または空文字のときは、次の順で探す。
+ *  1. 環境変数 FITOM_HW_PROFILE
+ *  2. fitom_hw.dll と同じディレクトリの fitom_hw_profile.json
+ *  3. カレントディレクトリの fitom_hw_profile.json
  */
 
 // Windows: boost/asio.hpp (winsock2.h) を windows.h より先にインクルード
@@ -355,16 +356,16 @@ static void load_adpcm_for_slot(InterfaceInstance& iface, SlotInfo& slot,
 // PluginRegistry
 // ─────────────────────────────────────────────────────────────────────────────
 
+// HWPlugin_Init の戻り値で、プロファイルの不備とデバイスを開けなかった場合を区別するための型。
+struct DeviceOpenError : hw::HWError {
+    using hw::HWError::HWError;
+};
+
 struct PluginRegistry {
-    enum class State { Uninitialized, Initialized, Failed };
-
     std::vector<std::unique_ptr<InterfaceInstance>> interfaces;
-    std::atomic<State> state{State::Uninitialized};
-    std::mutex         init_mtx;
-    std::string        init_error;
-
-    // HWPlugin_Open の params_json["profile"] から渡されたパス (初回のみ使用)
-    std::string profile_path_from_params;
+    std::atomic<bool> initialized{false};
+    std::mutex        init_mtx;
+    std::string       init_error;
 
     static PluginRegistry& instance() {
         static PluginRegistry reg;
@@ -372,40 +373,47 @@ struct PluginRegistry {
     }
 
     bool isInitialized() const noexcept {
-        return state.load() == State::Initialized;
+        return initialized.load();
     }
 
-    bool ensureInitialized() {
-        State s = state.load();
-        if (s == State::Initialized) return true;
-        if (s == State::Failed)      return false;
-
+    HWResult init(const char* profile_path) {
         std::lock_guard<std::mutex> lk(init_mtx);
-        s = state.load();
-        if (s == State::Initialized) return true;
-        if (s == State::Failed)      return false;
+        if (initialized.load()) return HW_ERR_OPEN_FAILED;
 
-        load();
-        return state.load() == State::Initialized;
+        try {
+            auto path = find_profile(profile_path);
+            if (!path)
+                throw std::runtime_error("fitom_hw_profile.json が見つかりません");
+            load(*path);
+        } catch (const DeviceOpenError& e) {
+            return fail(e.what(), HW_ERR_OPEN_FAILED);
+        } catch (const std::exception& e) {
+            return fail(e.what(), HW_ERR_INVALID_ARG);
+        }
+
+        initialized.store(true);
+        return HW_OK;
     }
 
-    static std::optional<fs::path> find_profile(const std::string& hint) {
-        // 1. params_json["profile"] からのヒント
-        if (!hint.empty()) {
-            fs::path p(hint);
+    static std::optional<fs::path> find_profile(const char* profile_path) {
+        // 指定されたパスが無いときに既定の場所へ落とすと、意図しないプロファイルで
+        // 起動してしまうので、指定があればそのパスだけを見る。
+        if (profile_path && profile_path[0] != '\0') {
+            fs::path p(profile_path);
             if (fs::exists(p)) return p;
+            return std::nullopt;
         }
-        // 2. 環境変数
+        // 1. 環境変数
         if (const char* env = std::getenv("FITOM_HW_PROFILE")) {
             fs::path p(env);
             if (fs::exists(p)) return p;
         }
-        // 3. DLL と同じディレクトリ
+        // 2. DLL と同じディレクトリ
         {
             fs::path p = fs::path(dll_dir()) / "fitom_hw_profile.json";
             if (fs::exists(p)) return p;
         }
-        // 4. カレントディレクトリ
+        // 3. カレントディレクトリ
         {
             fs::path p = fs::current_path() / "fitom_hw_profile.json";
             if (fs::exists(p)) return p;
@@ -416,41 +424,36 @@ struct PluginRegistry {
 private:
     PluginRegistry() = default;
 
-    void load() {
-        auto profile_path = find_profile(profile_path_from_params);
-        if (!profile_path) {
-            init_error = "fitom_hw_profile.json が見つかりません";
-            state.store(State::Failed);
-            return;
+    // Init に失敗した直後に DLL がアンロードされても遅延送出スレッドが残らないよう、
+    // 途中まで開いたインターフェースをここで閉じる。
+    HWResult fail(const char* what, HWResult code) {
+        interfaces.clear();
+        init_error = what;
+        return code;
+    }
+
+    void load(const fs::path& profile_path) {
+        const fs::path profile_dir = profile_path.parent_path();
+
+        std::ifstream ifs(profile_path);
+        if (!ifs)
+            throw std::runtime_error("cannot open: " + profile_path.string());
+
+        json root = json::parse(ifs, nullptr, true, true);
+
+        // ── PCM カタログの読み込み ───────────────────────────────────────────
+        // "pcm_catalog" キーにカタログファイルパスを指定する
+        std::optional<PcmCatalog> catalog;
+        if (root.contains("pcm_catalog")) {
+            fs::path cat_path = fs::path(root["pcm_catalog"].get<std::string>());
+            if (cat_path.is_relative()) cat_path = profile_dir / cat_path;
+            catalog = PcmCatalog::load(cat_path);
         }
-        try {
-            const fs::path profile_dir = profile_path->parent_path();
 
-            std::ifstream ifs(*profile_path);
-            if (!ifs)
-                throw std::runtime_error("cannot open: " + profile_path->string());
-
-            json root = json::parse(ifs, nullptr, true, true);
-
-            // ── PCM カタログの読み込み ───────────────────────────────────────
-            // "pcm_catalog" キーにカタログファイルパスを指定する
-            std::optional<PcmCatalog> catalog;
-            if (root.contains("pcm_catalog")) {
-                fs::path cat_path = fs::path(root["pcm_catalog"].get<std::string>());
-                if (cat_path.is_relative()) cat_path = profile_dir / cat_path;
-                catalog = PcmCatalog::load(cat_path);
-            }
-
-            // ── インターフェースの構築 ───────────────────────────────────────
-            std::unordered_map<std::string, int> type_index_counter;
-            for (auto& if_json : root.at("interfaces"))
-                load_interface(if_json, type_index_counter, catalog);
-
-            state.store(State::Initialized);
-        } catch (const std::exception& e) {
-            init_error = e.what();
-            state.store(State::Failed);
-        }
+        // ── インターフェースの構築 ───────────────────────────────────────────
+        std::unordered_map<std::string, int> type_index_counter;
+        for (auto& if_json : root.at("interfaces"))
+            load_interface(if_json, type_index_counter, catalog);
     }
 
     void load_interface(const json& if_json,
@@ -468,39 +471,44 @@ private:
             ? if_json["index"].get<int>()
             : type_index_counter[if_type]++;
 
-        // ── コントローラ生成・オープン (識別優先順: description > serial > index) ──
-        if (if_type == "RE1") {
-            auto ctrl = std::make_unique<hw::RE1Controller>();
-            if (!inst->description.empty())
-                ctrl->openByDescription(inst->description);
-            else if (!inst->serial.empty())
-                ctrl->openBySerial(inst->serial);
-            else
-                ctrl->openByIndex(static_cast<unsigned>(inst->index));
-            inst->ctrl = std::move(ctrl);
-
-        } else if (if_type == "RE4") {
-            auto ctrl = std::make_unique<hw::RE4Controller>();
-            if (!inst->description.empty())
-                ctrl->openByDescription(inst->description);
-            else if (!inst->serial.empty())
-                ctrl->openBySerial(inst->serial);
-            else
-                ctrl->openByIndex(static_cast<unsigned>(inst->index));
-            inst->ctrl = std::move(ctrl);
-
-        } else if (if_type == "SPFM_TOWER") {
-            if (inst->port.empty())
-                throw std::runtime_error("SPFM_TOWER: port is required");
-            inst->ctrl = std::make_unique<hw::SPFMTower>(inst->port);
-
-        } else if (if_type == "SPFM_LIGHT") {
-            if (inst->port.empty())
-                throw std::runtime_error("SPFM_LIGHT: port is required");
-            inst->ctrl = std::make_unique<hw::SPFMLight>(inst->port);
-
-        } else {
+        const bool is_spfm = (if_type == "SPFM_TOWER" || if_type == "SPFM_LIGHT");
+        if (if_type != "RE1" && if_type != "RE4" && !is_spfm)
             throw std::runtime_error("unknown interface type: " + if_type);
+        if (is_spfm && inst->port.empty())
+            throw std::runtime_error(if_type + ": port is required");
+
+        // ── コントローラ生成・オープン (識別優先順: description > serial > index) ──
+        // コントローラは HWError 以外 (Boost.Asio の例外等) も投げるので、ここから出る
+        // 例外はまとめてデバイスを開けなかったものとして扱う。
+        try {
+            if (if_type == "RE1") {
+                auto ctrl = std::make_unique<hw::RE1Controller>();
+                if (!inst->description.empty())
+                    ctrl->openByDescription(inst->description);
+                else if (!inst->serial.empty())
+                    ctrl->openBySerial(inst->serial);
+                else
+                    ctrl->openByIndex(static_cast<unsigned>(inst->index));
+                inst->ctrl = std::move(ctrl);
+
+            } else if (if_type == "RE4") {
+                auto ctrl = std::make_unique<hw::RE4Controller>();
+                if (!inst->description.empty())
+                    ctrl->openByDescription(inst->description);
+                else if (!inst->serial.empty())
+                    ctrl->openBySerial(inst->serial);
+                else
+                    ctrl->openByIndex(static_cast<unsigned>(inst->index));
+                inst->ctrl = std::move(ctrl);
+
+            } else if (if_type == "SPFM_TOWER") {
+                inst->ctrl = std::make_unique<hw::SPFMTower>(inst->port);
+
+            } else {
+                inst->ctrl = std::make_unique<hw::SPFMLight>(inst->port);
+            }
+        } catch (const std::exception& e) {
+            throw DeviceOpenError(e.what());
         }
 
         // ── スロット定義の読み込み ───────────────────────────────────────────
@@ -555,22 +563,28 @@ FITOM_HWP_API const char* FITOM_HWP_CALL HWPlugin_GetName() {
     return "FitomHwIF";
 }
 
+// ── 初期化 ───────────────────────────────────────────────────────────────────
+
+FITOM_HWP_API HWResult FITOM_HWP_CALL HWPlugin_Init(const char* profile_path) {
+    try { return PluginRegistry::instance().init(profile_path); }
+    catch (...) { return HW_ERR_OPEN_FAILED; }
+}
+
 // ── デバイス列挙 ─────────────────────────────────────────────────────────────
 
 FITOM_HWP_API const char* FITOM_HWP_CALL HWPlugin_Enumerate() {
-    json arr = json::array();
     auto& reg = PluginRegistry::instance();
+    if (!reg.isInitialized()) return nullptr;
 
-    if (reg.isInitialized()) {
-        for (auto& iface : reg.interfaces) {
-            json e;
-            e["type"]  = iface->if_type;
-            e["index"] = iface->index;
-            if (!iface->description.empty()) e["description"] = iface->description;
-            else if (!iface->serial.empty()) e["serial"]      = iface->serial;
-            if (!iface->port.empty())        e["port"]        = iface->port;
-            arr.push_back(std::move(e));
-        }
+    json arr = json::array();
+    for (auto& iface : reg.interfaces) {
+        json e;
+        e["type"]  = iface->if_type;
+        e["index"] = iface->index;
+        if (!iface->description.empty()) e["description"] = iface->description;
+        else if (!iface->serial.empty()) e["serial"]      = iface->serial;
+        if (!iface->port.empty())        e["port"]        = iface->port;
+        arr.push_back(std::move(e));
     }
 
     std::string s = arr.dump();
@@ -594,8 +608,7 @@ FITOM_HWP_API void FITOM_HWP_CALL HWPlugin_FreeString(const char* str) {
 //     "slot":        0,            // 必須
 //     "clock":       7987200,
 //     "pan":         0,
-//     "sample_rate": 44100,
-//     "profile":     "/path/to/fitom_hw_profile.json"  // 初回のみ参照
+//     "sample_rate": 44100
 //   }
 
 FITOM_HWP_API HWResult FITOM_HWP_CALL HWPlugin_Open(
@@ -611,17 +624,8 @@ FITOM_HWP_API HWResult FITOM_HWP_CALL HWPlugin_Open(
     if (!p.contains("type") || !p["type"].is_string()) return HW_ERR_INVALID_ARG;
     if (!p.contains("slot"))                            return HW_ERR_INVALID_ARG;
 
-    // "profile" フィールドがあれば初期化ヒントとして保存 (初回のみ有効)
     auto& reg = PluginRegistry::instance();
-    {
-        std::lock_guard<std::mutex> lk(reg.init_mtx);
-        if (reg.state.load() == PluginRegistry::State::Uninitialized) {
-            if (p.contains("profile"))
-                reg.profile_path_from_params = p["profile"].get<std::string>();
-        }
-    }
-
-    if (!reg.ensureInitialized()) return HW_ERR_OPEN_FAILED;
+    if (!reg.isInitialized()) return HW_ERR_OPEN_FAILED;
 
     const std::string want_type  = p["type"].get<std::string>();
     const std::string want_desc  = p.value("description", "");
@@ -725,6 +729,32 @@ FITOM_HWP_API void FITOM_HWP_CALL HWPlugin_SetDelaySamples(
 {
     if (!handle) return;
     handle->iface->delay_samples.store(delay_samples);
+}
+
+// ── 部位ごとのゲイン ─────────────────────────────────────────────────────────
+// このプラグインが扱うインターフェースには、ゲインを調整できるものが無い
+// (部位のミックスはボード上の回路で決まる)。どのデバイスも部位 0 個として答える。
+
+FITOM_HWP_API uint32_t FITOM_HWP_CALL HWPlugin_GetPartCount(HWHandle) {
+    return 0;
+}
+
+FITOM_HWP_API const char* FITOM_HWP_CALL HWPlugin_GetPartName(HWHandle, uint32_t) {
+    return nullptr;
+}
+
+// 部位が無いので、どの名前も「デバイスが持たない部位」にあたる。
+
+FITOM_HWP_API HWResult FITOM_HWP_CALL HWPlugin_SetPartGain(
+    HWHandle, const char*, float, float)
+{
+    return HW_ERR_INVALID_ARG;
+}
+
+FITOM_HWP_API HWResult FITOM_HWP_CALL HWPlugin_GetPartGain(
+    HWHandle, const char*, float*, float*)
+{
+    return HW_ERR_INVALID_ARG;
 }
 
 // ── プラグイン全体のシャットダウン ───────────────────────────────────────────

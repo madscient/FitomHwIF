@@ -325,6 +325,22 @@ const char* HWPlugin_GetName();
 ```
 プラグイン名 `"FitomHwIF"` を返す。初期化状態に関わらず常に成功する。
 
+### 初期化
+
+```c
+HWResult HWPlugin_Init(const char* profile_path);
+```
+
+プロファイルを読み込み、定義されたインターフェースをすべてオープンする。DLL のロード後、他の関数より前に 1 回呼ぶ。`profile_path` に `nullptr` または空文字を渡すと、既定の場所からプロファイルを探す (探索順は [プロファイルリファレンス](profile-reference.md) を参照)。
+
+| 戻り値 | 条件 |
+|---|---|
+| `HW_OK` | 初期化に成功した |
+| `HW_ERR_INVALID_ARG` | プロファイルが見つからない、または内容が不正 (`pcm_catalog` が指すカタログを読めない場合を含む) |
+| `HW_ERR_OPEN_FAILED` | デバイスをオープンできなかった。または初期化済みの状態で再度呼んだ |
+
+失敗した場合は未初期化の状態に戻る。原因を取り除いてから再度呼び出せる。
+
 ### デバイス列挙
 
 ```c
@@ -332,7 +348,7 @@ const char* HWPlugin_Enumerate();
 void        HWPlugin_FreeString(const char* str);
 ```
 
-`HWPlugin_Enumerate()` はプロファイルに定義済みのインターフェース一覧を JSON 配列文字列で返す。呼び出し元は `HWPlugin_FreeString()` で解放すること。**プラグイン未初期化の場合は初期化を試みず、空配列 `[]` を返す** (初期化は `HWPlugin_Open` の初回呼び出し時のみ行われる)。
+`HWPlugin_Enumerate()` はプロファイルに定義済みのインターフェース一覧を JSON 配列文字列で返す。呼び出し元は `HWPlugin_FreeString()` で解放すること。**`HWPlugin_Init` が成功する前に呼ぶと `nullptr` を返す。**
 
 **返却フォーマット:**
 ```json
@@ -352,7 +368,7 @@ HWResult HWPlugin_Open(const char* params_json, HWHandle* out_handle);
 void     HWPlugin_Close(HWHandle handle);
 ```
 
-`HWPlugin_Open()` は `params_json` を解析し、プロファイルに定義されたスロットを特定してハンドルを返す。エンジン本体は `PluginRegistry` が管理するため、Open/Close の繰り返しは安全。`params_json` のフォーマットは [プロファイルリファレンス](profile-reference.md) を参照。
+`HWPlugin_Open()` は `params_json` を解析し、プロファイルに定義されたスロットを特定してハンドルを返す。エンジン本体は `PluginRegistry` が管理するため、Open/Close の繰り返しは安全。`params_json` のフォーマットは [プロファイルリファレンス](profile-reference.md) を参照。`HWPlugin_Init` が成功する前に呼ぶと `HW_ERR_OPEN_FAILED` を返す。
 
 ### I/O
 
@@ -388,6 +404,30 @@ void     HWPlugin_SetDelaySamples(HWHandle handle, uint32_t delay_samples);
 ```
 
 物理チップ実装では `HWPlugin_GetLatencySamples()` は常に `0` を返す。`HWPlugin_SetDelaySamples()` で遅延量 (サンプル数) を設定すると、以降の `HWPlugin_Write()` がその分だけキューイングされて送出される。`delay_samples == 0` の場合は即時送出 (遅延なし)。
+
+### 部位ごとのゲイン
+
+```c
+uint32_t    HWPlugin_GetPartCount(HWHandle handle);
+const char* HWPlugin_GetPartName(HWHandle handle, uint32_t index);
+HWResult    HWPlugin_SetPartGain(HWHandle handle, const char* part,
+                                 float gain_l, float gain_r);
+HWResult    HWPlugin_GetPartGain(HWHandle handle, const char* part,
+                                 float* out_gain_l, float* out_gain_r);
+```
+
+チップが別々の端子から出す出力 (OPNA の FM と SSG 等) を部位と呼び、そのゲインを調整するための関数群。`IHWPlugin` の任意関数で、4 関数を組でエクスポートする。
+
+このプラグインが扱うインターフェースには、ゲインを調整できるものが無い (部位のミックスはボード上の回路で決まる)。そのため、どのデバイスも部位を持たないものとして答える。
+
+| 関数 | 戻り値 |
+|---|---|
+| `HWPlugin_GetPartCount` | 常に `0` |
+| `HWPlugin_GetPartName` | 常に `nullptr` |
+| `HWPlugin_SetPartGain` | 常に `HW_ERR_INVALID_ARG` |
+| `HWPlugin_GetPartGain` | 常に `HW_ERR_INVALID_ARG` (`out_gain_l` / `out_gain_r` には書き込まない) |
+
+初期化状態とハンドルの値に関わらず、同じ値を返す。
 
 ---
 

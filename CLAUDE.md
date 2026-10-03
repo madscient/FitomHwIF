@@ -113,15 +113,15 @@ hw::HWControllerBase          (純粋仮想: write / reset / isOpen, 共通実�
 
 ## HWPluginImpl.cpp アーキテクチャ
 
-### 初期化フロー (オンデマンド、DLL ロード時は何もしない)
+### 初期化フロー (HWPlugin_Init で明示的に行う。DLL ロード時は何もしない)
 
 ```
-HWPlugin_Open() 初回呼び出し
-  └── PluginRegistry::ensureInitialized()
+HWPlugin_Init(profile_path)
+  └── PluginRegistry::init()
+        ├── find_profile() — fitom_hw_profile.json を探す
+        │     profile_path の指定あり: そのパスだけを見る (無ければ失敗)
+        │     nullptr / 空文字: $FITOM_HW_PROFILE > DLL同ディレクトリ > カレントディレクトリ
         └── PluginRegistry::load()
-              ├── fitom_hw_profile.json を探して読み込む
-              │     優先順: params_json["profile"] > $FITOM_HW_PROFILE
-              │              > DLL同ディレクトリ > カレントディレクトリ
               ├── "pcm_catalog" キーが あれば PcmCatalog::load()
               └── interfaces[] をループ
                     ├── InterfaceInstance 生成・コントローラオープン
@@ -131,13 +131,26 @@ HWPlugin_Open() 初回呼び出し
                     └── startFlushThread() — 遅延送出スレッド起動
 ```
 
+`HWPlugin_Init` の戻り値:
+
+| 戻り値 | 条件 |
+|---|---|
+| `HW_OK` | 初期化に成功した |
+| `HW_ERR_INVALID_ARG` | プロファイルが見つからない、または内容が不正 (`pcm_catalog` を読めない場合を含む) |
+| `HW_ERR_OPEN_FAILED` | コントローラをオープンできなかった (`DeviceOpenError`)。または初期化済みの状態で再度呼んだ |
+
+失敗したときは `interfaces` を空にして未初期化の状態に戻す (再度呼び出せる)。
+失敗した `Init` の直後に DLL がアンロードされても、遅延送出スレッドが残らないようにするため。
+
 ### 初期化状態と関数動作
 
-| 状態 | `GetName` | `Enumerate` | `Open` | `Write`/`Reset` |
-|---|---|---|---|---|
-| 未初期化 | ✅ 常に成功 | ✅ 空配列 `[]` | ⚡ 初期化を試みる | ❌ null handle → `HW_ERR_INVALID_ARG` |
-| 初期化成功 | ✅ | ✅ 一覧 | ✅ | ✅ |
-| 初期化失敗 | ✅ | ✅ `[]` | ❌ `HW_ERR_OPEN_FAILED` | ❌ |
+| 状態 | `GetName` | `Init` | `Enumerate` | `Open` | `Write`/`Reset` |
+|---|---|---|---|---|---|
+| 未初期化 (`Init` 失敗後を含む) | ✅ 常に成功 | ⚡ 初期化を試みる | ❌ `nullptr` | ❌ `HW_ERR_OPEN_FAILED` | ❌ null handle → `HW_ERR_INVALID_ARG` |
+| 初期化成功 | ✅ | ❌ `HW_ERR_OPEN_FAILED` | ✅ 一覧 | ✅ | ✅ |
+
+部位ゲインの 4 関数 (`GetPartCount` / `GetPartName` / `SetPartGain` / `GetPartGain`) は、
+初期化状態とハンドルの値に関わらず「部位は無い」と答える。
 
 ### スレッドモデル
 
@@ -165,6 +178,9 @@ DLL_PROCESS_DETACH 外から呼ばれるため join が安全に行える。
 // 情報
 const char* HWPlugin_GetName();
 
+// 初期化 (DLL ロード後、他の関数より前に呼ぶ。profile_path が nullptr / 空文字なら既定の探索)
+HWResult HWPlugin_Init(const char* profile_path);
+
 // 列挙 (呼び出し元が HWPlugin_FreeString で解放)
 const char* HWPlugin_Enumerate();
 void        HWPlugin_FreeString(const char* str);
@@ -187,6 +203,15 @@ bool HWPlugin_IsOpen(HWHandle);
 // レイテンシ同期
 uint32_t HWPlugin_GetLatencySamples(HWHandle);  // 物理チップは常に 0
 void     HWPlugin_SetDelaySamples(HWHandle, uint32_t delay_samples);
+
+// 部位ごとのゲイン (任意実装、4 関数を組でエクスポートする)
+// このプラグインはどのデバイスにも「部位は無い」と答える
+uint32_t    HWPlugin_GetPartCount(HWHandle);                  // 常に 0
+const char* HWPlugin_GetPartName(HWHandle, uint32_t index);   // 常に nullptr
+HWResult    HWPlugin_SetPartGain(HWHandle, const char* part,
+                                 float gain_l, float gain_r); // 常に HW_ERR_INVALID_ARG
+HWResult    HWPlugin_GetPartGain(HWHandle, const char* part,
+                                 float* out_gain_l, float* out_gain_r); // 同上
 
 // シャットダウン (任意実装、GetProcAddress/dlsym で探して呼ぶ)
 void HWPlugin_Shutdown();
@@ -234,12 +259,11 @@ void HWPlugin_Shutdown();
 {
   "type": "RE1", "description": "RE1MB00GS",
   "slot": 0, "clock": 7987200, "pan": 0,
-  "sample_rate": 44100,
-  "profile": "/path/to/fitom_hw_profile.json"
+  "sample_rate": 44100
 }
 ```
 
-`profile` フィールドは初回 `HWPlugin_Open` 時のみ参照される。
+プロファイルのパスは `HWPlugin_Init` の `profile_path` で受け取る。`params_json` では受け取らない。
 
 ---
 
@@ -263,7 +287,19 @@ void HWPlugin_Shutdown();
   実機確認後に修正が必要。
 - ADPCM 転送失敗は現在 `catch (...) {}` で無視している。
   ロギング機構が用意されたらここで出力する。
-- `HWPlugin_Enumerate` の SPFM スキャン機能は現在 `PluginRegistry` ベースに変更済みのため、
-  プロファイル未設定時は空配列を返す（旧実装のような COM ポートスキャンは行わない）。
+- `HWPlugin_Enumerate` はプロファイルに定義されたインターフェースだけを返す
+  （COM ポートのスキャンは行わない）。
+- 初期化まわりで、実機が無いため確かめていないもの (未検証):
+  - 実機をつないだ状態での `HWPlugin_Init` の成功 (コントローラのオープン、ADPCM 転送、
+    遅延送出スレッドの起動)
+  - `HWPlugin_Init` が途中で失敗したとき、先にオープンしたインターフェースが閉じること
+    (1 台目が開けて 2 台目が開けない構成が要る)
+  - FITOM_X からのロード (FITOM_X のローダーが探すシンボルが DLL に揃っていることまでは確認済み)
+  - Linux でのビルド
 - `adpcm_voices` テーブルは現在 prog=0 の 1 エントリのみ使用している（ダンプイメージ全体を
   prog=0 として連続書き込み）。複数 prog への分割ロードは未実装。
+- 部位ごとのゲイン (`HWPlugin_GetPartCount` ほか 3 関数) は、どのデバイスにも「部位は無い」と
+  答える固定実装。前提 (利用者の指定): このプラグインが扱うインターフェースに、ゲインを
+  調整できるものが無いこと。調整できるインターフェースを追加するときは、スロットごとの
+  部位の一覧と、設定したゲインを `HWPlugin_Close` で既定値に戻す処理が要る
+  (`IHWPlugin.h` の規定)。

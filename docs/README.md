@@ -13,7 +13,7 @@ FITOM_X コアが要求する `IHWPlugin` C API を実装した共有ライブ�
 FITOM core
   └── HWPort (IPort アダプター)
         └── IHWPlugin C API  ← fitom_hw.dll（このライブラリ）
-              ├── PluginRegistry  (static singleton, HWPlugin_Open 初回呼び出し時にオンデマンド初期化・以後不変)
+              ├── PluginRegistry  (static singleton, HWPlugin_Init で初期化・以後不変)
               │     ├── InterfaceInstance [RE1: serial=ABCD1234]
               │     │     ├── hw::RE1Controller
               │     │     ├── SlotInfo[0]  OPN  slot=0
@@ -167,8 +167,8 @@ cmake -B build -DFITOM_SDK_INCLUDE_DIR=/path/to/fitom_x/plugin_sdk/include
 
 ### 3. プロファイルからデバイスを開く
 
-FITOM コアは `HWPlugin_Enumerate()` でスロット一覧を取得し、
-`HWPlugin_Open()` で各スロットをオープンする。
+FITOM コアは `HWPlugin_Init()` でプロファイルを読み込ませたあと、
+`HWPlugin_Enumerate()` でスロット一覧を取得し、`HWPlugin_Open()` で各スロットをオープンする。
 
 ```json
 { "type": "RE1", "serial": "ABCD1234", "slot": 0 }
@@ -190,6 +190,7 @@ FITOM コアは `HWPlugin_Enumerate()` でスロット一覧を取得し、
 | `Enumerate` | インターフェース+スロット情報 | エンジン+チップ情報 |
 | レイテンシ | `GetLatencySamples` = 0 | `GetLatencySamples` = `buffer_frames` |
 | `SetDelaySamples` | 遅延キューで補正 | no-op |
+| 部位ごとのゲイン | 調整できる部位なし (`GetPartCount` = 0) | FM エンジンが持つ部位を調整できる |
 
 ---
 

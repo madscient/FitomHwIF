@@ -61,6 +61,36 @@ extern "C" {
 // プラグイン名を返す ("FitomIFTest", "DummyHW" 等)
 FITOM_HWP_API const char* FITOM_HWP_CALL HWPlugin_GetName();
 
+// ─── 初期化 ──────────────────────────────────────────────────────────────────
+// プラグインを初期化する。FITOM は DLL ロード後、他の関数を呼ぶ前に必ず呼ぶこと。
+// profile_path: プラグイン固有の設定ファイルパス。nullptr または空文字でデフォルト探索。
+// 戻り値: HW_OK = 成功、HW_ERR_INVALID_ARG = プロファイル解析失敗、
+//         HW_ERR_OPEN_FAILED = デバイス/ストリーム起動失敗
+// 初期化前に他の関数を呼んだ場合の動作は未定義（実装は失敗を返すこと）。
+FITOM_HWP_API HWResult FITOM_HWP_CALL HWPlugin_Init(const char* profile_path);
+
+// プラグイン全体を安全に停止する(2026年7月新設、任意実装)。
+// HWPlugin_Init成功後、プロセス終了前にFITOM_X側が一度だけ呼ぶ。
+// オーディオストリーム等、プラグインが内部で保持するバックグラウンド
+// スレッドを、この関数呼び出しの中で同期的に停止・joinすること。
+//
+// 背景: HWPlugin_Closeは個別ハンドル単位の解放のみを行う契約であり、
+// プラグイン全体で共有するリソース(例: RtAudioストリームとその
+// コールバックスレッド)を止める手段が無かった。その結果、ストリームの
+// 停止がC++の静的デストラクタ実行(プロセス終了時、DLLアンロードと
+// 前後する暗黙のタイミング)任せになり、Windows環境でローダーロックに
+// 起因するデッドロック・フリーズを引き起こすことがある
+// (FreeLibrary/dlcloseがDLL内部のスレッド停止処理と競合するため)。
+//
+// この関数をエクスポートしないプラグインとの後方互換のため、FITOM_X側
+// はシンボルが見つからない場合は単に呼び出しをスキップする(GetProcAddress/
+// dlsymの結果がnullptrなら無視、詳細はHWPluginInstance::load()参照)。
+// 実装側は、この関数が呼ばれないまま(古いFITOM_X等から)プロセスが
+// 終了するケースにも耐えられるよう、static/global デストラクタでの
+// フォールバック停止処理自体は残しておくことを推奨する
+// (ただし通常経路ではこちらが先に呼ばれ、フォールバックには到達しない)。
+FITOM_HWP_API void FITOM_HWP_CALL HWPlugin_Shutdown();
+
 // ─── デバイス列挙 ────────────────────────────────────────────────────────────
 // 接続デバイスを JSON 文字列で返す (呼び出し元は HWPlugin_FreeString で解放)
 // 失敗時は nullptr
@@ -105,14 +135,39 @@ FITOM_HWP_API uint32_t FITOM_HWP_CALL HWPlugin_GetLatencySamples(HWHandle handle
 FITOM_HWP_API void FITOM_HWP_CALL HWPlugin_SetDelaySamples(
     HWHandle handle, uint32_t delay_samples);
 
-// ─── プラグイン全体のシャットダウン ─────────────────────────────────────────
-// HWPlugin_Shutdown (2026年7月新設、任意実装だが強く推奨):
-//   プラグイン全体を安全に停止する。プロセス終了前に FITOM_X が一度だけ呼ぶ。
-//   この関数が戻った時点で、内部のバックグラウンドスレッド (遅延送出スレッド等)
-//   が完全に停止・join 済みの状態になっていること。
-//   DllMain / DLL_PROCESS_DETACH の外から呼ばれるため、ロック・join を安全に行える。
-//   FITOM_X は GetProcAddress/dlsym でこの関数を探し、未実装なら何もしない。
-FITOM_HWP_API void FITOM_HWP_CALL HWPlugin_Shutdown();
+// ─── 部位ごとのゲイン（任意実装）─────────────────────────────────────────────
+// チップによっては、音を複数の端子から別々に出す（OPNA の FM と SSG 等）。
+// この出力のひとつひとつを部位と呼び、名前の文字列で指定する
+// （"FM"、"SSG" 等。大文字小文字を区別する）。実機ではボード上の回路で
+// ミックスするので、音量のバランスは機種で違う。FM エンジン内蔵 hwif が、
+// そのバランスを FITOM から調整できるようにするための関数。
+//
+// 4 関数は組でエクスポートする。FITOM は HWPlugin_GetPartCount の有無で判定し、
+// 無ければどれも呼ばず、どのデバイスも部位を持たないものとして扱う
+// （物理チップの hwif は実装しなくてよい）。
+// HWPlugin_GetPartCount があるのに残りが欠けているプラグインは、FITOM が
+// ロードに失敗させる。
+//
+// HWPlugin_GetPartCount:
+//   デバイスが持つ部位の数を返す。部位を持たないデバイスは 0。
+// HWPlugin_GetPartName:
+//   index 番目の部位の名前を返す。範囲外は nullptr。
+//   文字列は HWPlugin_Close(handle) まで有効（呼び出し元は解放しない）。
+//   並ぶ順序は定めない。設定ファイル等に書き残すときは名前を使うこと。
+// HWPlugin_SetPartGain / HWPlugin_GetPartGain:
+//   gain は L/R 独立で、1.0 = 0 dB。pan による L/R の振り分けとは別に掛かる
+//   （実際に掛かるのは両者の積）。
+//   デバイスが持たない部位の名前と nullptr は HW_ERR_INVALID_ARG。
+//   設定したゲインは HWPlugin_Close(handle) で既定値に戻る。
+//   既定値は、HWPlugin_Open の直後に HWPlugin_GetPartGain で取得できる。
+//   音声出力の動作中に呼び出せること。
+FITOM_HWP_API uint32_t    FITOM_HWP_CALL HWPlugin_GetPartCount(HWHandle handle);
+FITOM_HWP_API const char* FITOM_HWP_CALL HWPlugin_GetPartName(
+    HWHandle handle, uint32_t index);
+FITOM_HWP_API HWResult    FITOM_HWP_CALL HWPlugin_SetPartGain(
+    HWHandle handle, const char* part, float gain_l, float gain_r);
+FITOM_HWP_API HWResult    FITOM_HWP_CALL HWPlugin_GetPartGain(
+    HWHandle handle, const char* part, float* out_gain_l, float* out_gain_r);
 
 #ifdef __cplusplus
 }

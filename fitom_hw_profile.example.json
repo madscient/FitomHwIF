@@ -3,7 +3,7 @@
     "FitomHwIF プロファイル設定ファイル。",
     "fitom_hw_profile.json という名前で fitom_hw.dll と同じディレクトリに置くか、",
     "環境変数 FITOM_HW_PROFILE にパスを指定してください。",
-    "HWPlugin_Open の params_json に 'profile' フィールドでパスを渡すこともできます。"
+    "HWPlugin_Init の profile_path にパスを渡すこともできます。"
   ],
 
   "pcm_catalog": "samples/pcm_image_catalog.json",
