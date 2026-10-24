@@ -216,6 +216,10 @@ HWResult    HWPlugin_GetPartGain(HWHandle, const char* part,
 // マスターボリューム (任意実装)。このプラグインはエクスポートしない
 // HWResult HWPlugin_SetMasterVolume(HWHandle, uint8_t volume);
 
+// オフライン描画 (任意実装、2 関数を組でエクスポートする)。このプラグインはどちらもエクスポートしない
+// HWResult HWPlugin_InitOffline(const char* profile_path, uint32_t sample_rate);
+// HWResult HWPlugin_Render(float* out, uint32_t frames);
+
 // シャットダウン (任意実装、GetProcAddress/dlsym で探して呼ぶ)
 void HWPlugin_Shutdown();
 ```
@@ -310,6 +314,14 @@ void HWPlugin_Shutdown();
   扱うインターフェースに、プラグインから出力音量を掛けられるものが無いこと。エクスポートすると
   FITOM が呼ぶようになるので、実装するなら `IHWPlugin.h` の規定 (0〜127、未呼び出し時は 127 扱い、
   128 以上は `HW_ERR_INVALID_ARG`) に従う。
+- オフライン描画 (`HWPlugin_InitOffline` / `HWPlugin_Render`) はエクスポートしない。前提: このプラグインが
+  扱うインターフェースに、チップの出力音を取り込む手段が無いこと。片方だけをエクスポートすると、
+  `HWPlugin_InitOffline` があって `HWPlugin_Render` が無い場合に FITOM がロードに失敗させる
+  (`IHWPlugin.h` の規定)。
+- `HWPlugin_Shutdown` の後の挙動 (未検証、`src/HWPluginImpl.cpp` を読んで書いたもので走らせていない):
+  キューに残った書き込みを送出してからスレッドが止まる。停止後、遅延を設定したデバイスへの
+  書き込みはキューに積まれるだけで送出されない。初期化済みの状態は残るので、`HWPlugin_Init` を
+  再度呼ぶと `HW_ERR_OPEN_FAILED` になる。
 - `plugin_sdk/include/fitom/IHWPlugin.h` は FITOM_X の同名ファイルの写し。差し替えるときは
   FITOM_X の特定コミットからバイト単位でそのまま取り出す (`git show <rev>:<path>` を bash で
   リダイレクトする。Windows PowerShell 5.1 の `>` は文字コードを変える)。同一かどうかは

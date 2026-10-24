@@ -341,6 +341,20 @@ HWResult HWPlugin_Init(const char* profile_path);
 
 失敗した場合は未初期化の状態に戻る。原因を取り除いてから再度呼び出せる。
 
+### シャットダウン
+
+```c
+void HWPlugin_Shutdown();
+```
+
+`IHWPlugin` の任意関数。FITOM は DLL をアンロードする前にこの関数を探し、見つかれば呼ぶ。
+
+インターフェースごとの遅延送出スレッドをすべて停止し、終了を待ってから戻る。キューに残っている書き込みは、停止の直前にすべて送出する。`HWPlugin_Init` が成功していなければ何もしない。
+
+`HWPlugin_Shutdown` の後は、`HWPlugin_SetDelaySamples` で遅延を設定したデバイスへの `HWPlugin_Write` は送出されない。遅延を設定していないデバイスへの書き込みは、そのまま送出される。
+
+この関数が呼ばれないままプロセスが終了した場合も、プラグインの終了処理で同じ停止を行う。
+
 ### デバイス列挙
 
 ```c
@@ -436,6 +450,15 @@ HWResult HWPlugin_SetMasterVolume(HWHandle handle, uint8_t volume);
 ```
 
 デバイスの音声出力にマスターボリュームを掛けるための `IHWPlugin` の任意関数。このプラグインはエクスポートしない。実機のチップの出力には、プラグインから音量を掛けられるミキサーが無いため。FITOM はエクスポートが無ければ呼ばない。
+
+### オフライン描画 (実装しない任意関数)
+
+```c
+HWResult HWPlugin_InitOffline(const char* profile_path, uint32_t sample_rate);
+HWResult HWPlugin_Render(float* out, uint32_t frames);
+```
+
+音声デバイスへ出さずに音を描画して返すための `IHWPlugin` の任意関数の組。SMF を WAV へ変換する `fitom_render` が使う。このプラグインはどちらもエクスポートしない。実機のチップの音を取り込む手段が無いため。
 
 ---
 
