@@ -429,6 +429,14 @@ HWResult    HWPlugin_GetPartGain(HWHandle handle, const char* part,
 
 初期化状態とハンドルの値に関わらず、同じ値を返す。
 
+### マスターボリューム (実装しない任意関数)
+
+```c
+HWResult HWPlugin_SetMasterVolume(HWHandle handle, uint8_t volume);
+```
+
+デバイスの音声出力にマスターボリュームを掛けるための `IHWPlugin` の任意関数。このプラグインはエクスポートしない。実機のチップの出力には、プラグインから音量を掛けられるミキサーが無いため。FITOM はエクスポートが無ければ呼ばない。
+
 ---
 
 ## インクルード順序の注意 (Windows)

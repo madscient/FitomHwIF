@@ -213,6 +213,9 @@ HWResult    HWPlugin_SetPartGain(HWHandle, const char* part,
 HWResult    HWPlugin_GetPartGain(HWHandle, const char* part,
                                  float* out_gain_l, float* out_gain_r); // 同上
 
+// マスターボリューム (任意実装)。このプラグインはエクスポートしない
+// HWResult HWPlugin_SetMasterVolume(HWHandle, uint8_t volume);
+
 // シャットダウン (任意実装、GetProcAddress/dlsym で探して呼ぶ)
 void HWPlugin_Shutdown();
 ```
@@ -303,3 +306,11 @@ void HWPlugin_Shutdown();
   調整できるものが無いこと。調整できるインターフェースを追加するときは、スロットごとの
   部位の一覧と、設定したゲインを `HWPlugin_Close` で既定値に戻す処理が要る
   (`IHWPlugin.h` の規定)。
+- マスターボリューム (`HWPlugin_SetMasterVolume`) はエクスポートしない。前提: このプラグインが
+  扱うインターフェースに、プラグインから出力音量を掛けられるものが無いこと。エクスポートすると
+  FITOM が呼ぶようになるので、実装するなら `IHWPlugin.h` の規定 (0〜127、未呼び出し時は 127 扱い、
+  128 以上は `HW_ERR_INVALID_ARG`) に従う。
+- `plugin_sdk/include/fitom/IHWPlugin.h` は FITOM_X の同名ファイルの写し。差し替えるときは
+  FITOM_X の特定コミットからバイト単位でそのまま取り出す (`git show <rev>:<path>` を bash で
+  リダイレクトする。Windows PowerShell 5.1 の `>` は文字コードを変える)。同一かどうかは
+  `git hash-object` と FITOM_X 側の `git rev-parse <rev>:<path>` の一致で確かめる。
