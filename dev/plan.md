@@ -96,6 +96,10 @@ Makoto、SFG-01/05 とそれらの互換機。続く指示で SCC と SCC+（SNA
 8. **C++ は 17 のまま。** 兄弟（C++20）から移植するコードは `std::span`・`std::format` を外して書き直す。
    前提：このリポジトリの規約（`CLAUDE.md`）が C++17 であること
 9. **試験は Catch2 で組む。** 兄弟と揃える。vcpkg の依存に足す
+10. **実機の試験の道具は、FMEngineTest に IHWPlugin の層を足して作る**（利用者の決定、2026-11-05）。計画は
+    `dev/fmenginetest-plugin-layer.md`。作業は FMEngineTest のリポジトリで行う。FMEngineTest の `scc.json` は
+    emu2212 の番号で書かれていて、今の DSAemuEngine（実チップの配置）に対して古くなっている見込み（同じ文書の
+    「SCC の番号」）
 
 ### 外に出る値（このセッションで決めたもの。変えるならプロファイルの書式・文書・プリセットに波及する）
 
@@ -110,6 +114,8 @@ Makoto、SFG-01/05 とそれらの互換機。続く指示で SCC と SCC+（SNA
 - **行単位のコマンド（`IOWR`・`SMWR`）を応答を待たずに流す案。** 待ちを挟めないので見送った（決めたことの 5）
 - **待ちを `HSET` の `MEMWAIT` で作る案。** メモリの書き込みにしか効かず（`slot_bus_b2.c` の `io_write` は
   `memWait` を見ない）、設定が装置に残ってほかのツールにも効く（mgadump の `porting-notes.md`）ので見送った
+- **実機の試験のために、このリポジトリに FmEngineApi を実装する中間の DLL を作る案。** FMEngineTest の側に
+  IHWPlugin の層を作る案（決めたことの 10）に替えた。理由は `dev/fmenginetest-plugin-layer.md` の「決まったこと」
 - **兄弟の `Mga` クラス（1 コマンドずつ往復する）をそのまま使う案。** 往復を待つ作りなので、書き込みの経路には
   使えない。開くときの同期（`resync`）の作法だけを写した
 
@@ -129,16 +135,6 @@ Makoto、SFG-01/05 とそれらの互換機。続く指示で SCC と SCC+（SNA
 - `HWPlugin_GetLatencySamples` は物理チップとして 0 を返している。MGA には数 ms の遅れがある見込み（推測：
   USB の往復とスクリプトの貯め方から）。返す値を変えるかは、実機で遅れを測ってから決める
 - SFG-05 の OPM のクロック（プリセットは SFG-01 と同じ 3579545 Hz にした。推測）
-- 試験の道具。利用者の案（2026-11-05）：`../FMEngineTest` でエミュレータと実機を対照する。
-  比べた 2 案（利用者の返事待ち）
-  - a. このリポジトリに、FmEngineApi を実装して中で MSXGCA を叩く中間の DLL を作る
-  - b. FMEngineTest の側に IHWPlugin を読む層を作り、FitomHwIF・FitomEmuIF・FitomSf2IF を同じ道具で
-    鳴らす（利用者の案。クロコも b を推す）。理由：FITOM_X と同じ経路を試せる。実機は音を返せないので、
-    a は `FmEngine_Generate` で無音を返す嘘が要る。b は `HWPlugin_Render` の有無でオフライン描画の
-    可否を判断できる
-  - どちらでも、FMEngineTest の `scc.json` は emu2212 の番号（周波数 C0h〜、音量 D0h〜、有効 E1h）で、
-    実チップと FITOM_X の配置（周波数 80h〜、音量 8Ah〜、有効 8Fh）と違う。実チップの配置のパッチが要る。
-    SCC+ は SCC と同じ書式で、レジスタの位置と、5ch の波形が独立している点だけが違う（利用者の情報）
 - 次の段の Y8960 は、ミキサーに音量のレジスタ（7FF7h〜7FFEh。`../openMSX_Y8960` の
   `doc/fork/y8960/hardware-notes.md` の 3 章）を持つ。`CLAUDE.md` の TODO にある、部位ごとのゲインと
   マスターボリュームを実装しない前提（「調整できるインターフェースが無いこと」）が崩れる。Y8960 に
@@ -153,7 +149,8 @@ Makoto、SFG-01/05 とそれらの互換機。続く指示で SCC と SCC+（SNA
 - [x] `HWPluginImpl.cpp` への組み込み（`type: "MSXGCA"`、Shutdown での停止）
 - [x] 偽の MGA と試験
 - [x] 文書（`docs/profile-reference.md`、`docs/api-reference.md`、`README.md`・`docs/README.md`、`CLAUDE.md`）
-- [ ] もう一方のマシンでの実機の試験。道具は「未決事項」の試験の道具が決まってから
+- [ ] FMEngineTest の IHWPlugin の層（`dev/fmenginetest-plugin-layer.md`。FMEngineTest のリポジトリで）
+- [ ] もう一方のマシンでの実機の試験。道具は上の層ができてから
 - [ ] 次の段：Y8960、MoonSound の波形メモリ
 
 ### 経緯

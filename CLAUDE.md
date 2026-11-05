@@ -30,6 +30,7 @@ MSXGCA (MSXPLAYer Game Cartridge Adapter。以下 MGA) に挿した MSX 用の�
 | 文書 | 読者 |
 |---|---|
 | `dev/plan.md` | AI・開発者 |
+| `dev/fmenginetest-plugin-layer.md` (FMEngineTest に IHWPlugin の層を足す計画。FMEngineTest の CHANGELOG へ移すまでの置き場) | AI・開発者 |
 | `README.md`・`docs/README.md` (同じ内容。片方を直したら写す) | 開発者・エンドユーザー |
 | `docs/api-reference.md`・`docs/profile-reference.md` | 開発者・エンドユーザー |
 | `CLAUDE.md` | AI |
