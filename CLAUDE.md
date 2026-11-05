@@ -30,7 +30,7 @@ MSXGCA (MSXPLAYer Game Cartridge Adapter。以下 MGA) に挿した MSX 用の�
 | 文書 | 読者 |
 |---|---|
 | `dev/plan.md` | AI・開発者 |
-| `dev/fmenginetest-plugin-layer.md` (FMEngineTest に IHWPlugin の層を足す計画。FMEngineTest の CHANGELOG へ移すまでの置き場) | AI・開発者 |
+| `dev/hwtest/README.md` (MSXGCA の実機の試験の手順。対照と測る道具は同じディレクトリ) | AI・開発者 |
 | `README.md`・`docs/README.md` (同じ内容。片方を直したら写す) | 開発者・エンドユーザー |
 | `docs/api-reference.md`・`docs/profile-reference.md` | 開発者・エンドユーザー |
 | `CLAUDE.md` | AI |
@@ -84,7 +84,8 @@ FitomHwIF/
 │   └── msxgca/                     # MSXGCA の実装 (静的ライブラリ msxgca)
 ├── tests/                          # 試験 (Catch2)。fake/ に MGA の偽物
 ├── dev/
-│   └── plan.md                     # 作業計画と経緯
+│   ├── plan.md                     # 作業計画と経緯
+│   └── hwtest/                     # MSXGCA の実機の試験：試験用パッチ、エミュレータの対照、測る道具 (Python)
 ├── msxgca_cartridges.json          # MSXGCA のカートリッジ定義 (プリセット)。ビルドで DLL の隣に写す
 ├── examples/
 │   └── example.cpp                 # 動作確認用サンプル

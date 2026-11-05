@@ -5,3 +5,4 @@ Debug/
 bin/
 packages/
 build/
+__pycache__/

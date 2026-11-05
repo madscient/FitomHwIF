@@ -1,0 +1,7 @@
+FMEngineTest.exe	FMEngineTest cf8857f	sha256 d6b9383fdb08a2fc
+rtaudio.dll	FMEngineTest cf8857f	sha256 13d1f3d2c6d7055e
+FitomEmuIF.dll	FitomEmuIF 3d16a0f	sha256 d35df82a928e9c86
+YMFMEngine.dll	YMEngine 3600db7	sha256 429ed32f0a075e0f
+NukedEngineApi.dll	NukedEngine 18540d7	sha256 5fe59654665ac46d
+FmGenEngine.dll	FMgenEngine 4e3e82e	sha256 99a98a3739253909
+DSAemuEngine.dll	DSAemuEngine 46c2fbe	sha256 632621fb0f224bce
