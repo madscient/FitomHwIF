@@ -1,6 +1,6 @@
 /**
  * HWPluginImpl.cpp
- * FitomHwIF: IHWPlugin を実装し、物理 HW (RE1 / RE4 / SPFM 系) を束ねる hwif プラグイン。
+ * FitomHwIF: IHWPlugin を実装し、物理 HW (RE1 / RE4 / SPFM 系 / MSXGCA) を束ねる hwif プラグイン。
  *
  * ─── アーキテクチャ ──────────────────────────────────────────────────────────
  *
@@ -72,6 +72,7 @@
 
 // Windows: boost/asio.hpp (winsock2.h) を windows.h より先にインクルード
 #include "SPFMController.hpp"
+#include "MSXGCAController.hpp"
 #include "RE1Controller.hpp"
 #include "RE4Controller.hpp"
 #include "FTDIDeviceInfo.hpp"
@@ -80,6 +81,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstring>
@@ -88,7 +90,9 @@
 #include <fstream>
 #include <memory>
 #include <mutex>
+#include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <thread>
 #include <unordered_map>
@@ -451,9 +455,130 @@ private:
         }
 
         // ── インターフェースの構築 ───────────────────────────────────────────
+        // カートリッジ定義は MSXGCA があるときだけ要るので、最初に要ったときに読む
+        std::optional<hw::CartridgeCatalog> cartridges;
         std::unordered_map<std::string, int> type_index_counter;
-        for (auto& if_json : root.at("interfaces"))
-            load_interface(if_json, type_index_counter, catalog);
+        for (auto& if_json : root.at("interfaces")) {
+            if (if_json.at("type").get<std::string>() == "MSXGCA") {
+                if (!cartridges) cartridges = load_cartridge_catalog(root, profile_dir);
+                load_msxgca(if_json, type_index_counter, catalog, *cartridges);
+            } else {
+                load_interface(if_json, type_index_counter, catalog);
+            }
+        }
+    }
+
+    // "msxgca_cartridges" があればそのパスだけを見る。無ければプロファイルと同じディレクトリ、
+    // 次に DLL と同じディレクトリの msxgca_cartridges.json を探す
+    static hw::CartridgeCatalog load_cartridge_catalog(const json& root, const fs::path& profile_dir)
+    {
+        fs::path p;
+        if (root.contains("msxgca_cartridges")) {
+            p = fs::path(root["msxgca_cartridges"].get<std::string>());
+            if (p.is_relative()) p = profile_dir / p;
+        } else {
+            p = profile_dir / hw::CartridgeCatalog::kFileName;
+            if (!fs::exists(p)) p = fs::path(dll_dir()) / hw::CartridgeCatalog::kFileName;
+        }
+        if (!fs::exists(p))
+            throw std::runtime_error(std::string(hw::CartridgeCatalog::kFileName) + " が見つかりません: " + p.string());
+        return hw::CartridgeCatalog::load(p);
+    }
+
+    // プロファイルの不備はデバイスを開く前に見つけて std::runtime_error にする
+    // (HWPlugin_Init が HW_ERR_INVALID_ARG を返す)。開けなかったときだけ DeviceOpenError
+    void load_msxgca(const json& if_json,
+                     std::unordered_map<std::string, int>& type_index_counter,
+                     const std::optional<PcmCatalog>& catalog,
+                     const hw::CartridgeCatalog& cartridges)
+    {
+        auto inst = std::make_unique<InterfaceInstance>();
+        inst->if_type = "MSXGCA";
+        inst->port    = if_json.value("port", "");
+        inst->index   = if_json.contains("index")
+            ? if_json["index"].get<int>()
+            : type_index_counter[inst->if_type]++;
+
+        std::vector<hw::MSXGCASlotConfig> configs;
+        std::set<int> seen_slots;
+        std::map<int, std::string> cartridge_in;
+        for (auto& slot_json : if_json.at("slots")) {
+            const int slot_no = slot_json.at("slot").get<int>();
+            if (slot_no < 0 || slot_no > 0xFF)
+                throw std::runtime_error("MSXGCA: slot out of range: " + std::to_string(slot_no));
+            if (!seen_slots.insert(slot_no).second)
+                throw std::runtime_error("MSXGCA: duplicate slot " + std::to_string(slot_no));
+
+            const std::string name = slot_json.at("cartridge").get<std::string>();
+            const hw::CartridgeDef* def = cartridges.find(name);
+            if (!def) throw std::runtime_error("MSXGCA: unknown cartridge \"" + name + "\"");
+
+            std::size_t chip_index = 0;
+            const std::string chip = slot_json.value("chip", "");
+            if (chip.empty()) {
+                if (def->chips.size() != 1)
+                    throw std::runtime_error("MSXGCA: \"" + name + "\" has more than one chip; \"chip\" is required");
+            } else {
+                auto it = std::find_if(def->chips.begin(), def->chips.end(),
+                                       [&](const hw::CartridgeChip& c) { return c.chip == chip; });
+                if (it == def->chips.end())
+                    throw std::runtime_error("MSXGCA: \"" + name + "\" has no chip \"" + chip + "\"");
+                chip_index = static_cast<std::size_t>(it - def->chips.begin());
+            }
+
+            const int cartridge_slot = slot_json.value("cartridge_slot", 1);
+            if (cartridge_slot != 1 && cartridge_slot != 2)
+                throw std::runtime_error("MSXGCA: cartridge_slot must be 1 or 2");
+            auto [where, added] = cartridge_in.emplace(cartridge_slot, name);
+            if (!added && where->second != name)
+                throw std::runtime_error("MSXGCA: cartridge_slot " + std::to_string(cartridge_slot) +
+                                         " has both " + where->second + " and " + name);
+
+            SlotInfo s;
+            s.slot_no         = static_cast<uint8_t>(slot_no);
+            s.chip            = def->chips[chip_index].chip;
+            s.adpcm_type_hint = slot_json.value("adpcm_type", "");
+            s.clock           = slot_json.value("clock", def->chips[chip_index].clock);
+            s.panpot          = slot_json.value("pan", 0);
+            inst->slots.push_back(std::move(s));
+
+            hw::MSXGCASlotConfig c;
+            c.slotNo        = static_cast<uint8_t>(slot_no);
+            c.cartridgeSlot = cartridge_slot;
+            c.cartridge     = *def;
+            c.chipIndex     = chip_index;
+            configs.push_back(std::move(c));
+        }
+
+        hw::MSXGCAController* ctrl = nullptr;
+        try {
+            auto c = std::make_unique<hw::MSXGCAController>(inst->port, std::move(configs));
+            inst->port = c->portName();
+            ctrl = c.get();
+            inst->ctrl = std::move(c);
+        } catch (const std::exception& e) {
+            throw DeviceOpenError(e.what());
+        }
+
+        load_adpcm_all(*inst, catalog);
+        // ADPCM の転送を貯めたまま Init を返すと、最初の発音が転送の後ろで待たされる
+        try { ctrl->flush(); } catch (const std::exception&) {}
+
+        inst->startFlushThread();
+        interfaces.push_back(std::move(inst));
+    }
+
+    static void load_adpcm_all(InterfaceInstance& inst, const std::optional<PcmCatalog>& catalog)
+    {
+        if (!catalog) return;
+        for (auto& slot : inst.slots) {
+            try {
+                load_adpcm_for_slot(inst, slot, *catalog);
+            } catch (const std::exception&) {
+                // ロード失敗は警告扱い。インターフェース自体は使用可能。
+                // TODO: ロギング機構があればここで出力する
+            }
+        }
     }
 
     void load_interface(const json& if_json,
@@ -523,16 +648,7 @@ private:
         }
 
         // ── PCM カタログと照合して ADPCM をロード ───────────────────────────
-        if (catalog) {
-            for (auto& slot : inst->slots) {
-                try {
-                    load_adpcm_for_slot(*inst, slot, *catalog);
-                } catch (const std::exception&) {
-                    // ロード失敗は警告扱い。インターフェース自体は使用可能。
-                    // TODO: ロギング機構があればここで出力する
-                }
-            }
-        }
+        load_adpcm_all(*inst, catalog);
 
         inst->startFlushThread();
         interfaces.push_back(std::move(inst));
@@ -774,6 +890,12 @@ FITOM_HWP_API void FITOM_HWP_CALL HWPlugin_Shutdown()
     // stopFlushThread() は flush_running = false → thread.join() を行う。
     for (auto& iface : reg.interfaces) {
         iface->stopFlushThread();
+    }
+    // MSXGCA は送受信のスレッドを持つ。止めてからスロットの電源を切る
+    for (auto& iface : reg.interfaces) {
+        if (auto* gca = dynamic_cast<hw::MSXGCAController*>(iface->ctrl.get())) {
+            try { gca->shutdown(); } catch (...) {}
+        }
     }
 }
 

@@ -1,7 +1,8 @@
 # FitomHwIF
 
 FITOM_X ハードウェアインターフェースプラグインライブラリ。  
-RE1MB00GS (FT245R)、RE4 (FT2232H)、SPFM FM の塔、SPFM Light FM の台を
+RE1MB00GS (FT245R)、RE4 (FT2232H)、SPFM FM の塔、SPFM Light FM の台、
+MSXPLAYer Game Cartridge Adapter (MSXGCA) に挿した MSX 用の音源カートリッジを
 `hw::HWControllerBase` クラス階層で統一的に制御し、
 FITOM_X コアが要求する `IHWPlugin` C API を実装した共有ライブラリ (`fitom_hw.dll` / `.so`) をビルドする。
 
@@ -25,9 +26,13 @@ FITOM core
               │     │     ├── hw::SPFMTower
               │     │     ├── SlotInfo[0]  OPM  slot=0
               │     │     └── SlotInfo[1]  OPNA slot=1
-              │     └── InterfaceInstance [SPFM_LIGHT: port=COM6]
-              │           ├── hw::SPFMLight
-              │           └── SlotInfo[0]  OPL2 slot=0
+              │     ├── InterfaceInstance [SPFM_LIGHT: port=COM6]
+              │     │     ├── hw::SPFMLight
+              │     │     └── SlotInfo[0]  OPL2 slot=0
+              │     └── InterfaceInstance [MSXGCA: port=COM5]
+              │           ├── hw::MSXGCAController
+              │           ├── SlotInfo[0]  Y8950 slot=0  (FS-CA1)
+              │           └── SlotInfo[1]  SCC   slot=1  (SCC)
               └── HWPlugin_Open → HWDeviceOpaque (InterfaceInstance + SlotInfo への参照)
 ```
 
@@ -37,6 +42,7 @@ FITOM core
 |---|---|---|
 | MIDI 処理スレッド | `HWPlugin_Write` → `InterfaceInstance::writeDelayed` | `InterfaceInstance::mtx` |
 | 遅延送出スレッド | `InterfaceInstance::flushQueue` → `ctrl->write` | `queue_mtx` + `mtx` |
+| MSXGCA の送受信スレッド | 貯めた書き込みを MGA へ送り、応答を読む | `MSXGCAController` の内部 |
 
 遅延送出スレッドはインターフェースごとに独立するため、異なるインターフェースへの Write は並行実行される。
 
@@ -52,18 +58,25 @@ FitomHwIF/
 │   ├── RE4Controller.hpp           # FT2232H HBE (RE4) コントローラ
 │   ├── SPFMController.hpp          # SPFM Tower / SPFM Light コントローラ
 │   ├── FTDIDeviceInfo.hpp          # FTDIデバイス列挙ユーティリティ
-│   └── AdpcmLoader.hpp             # ADPCM メモリローダー (PCM カタログ連携)
+│   ├── AdpcmLoader.hpp             # ADPCM メモリローダー (PCM カタログ連携)
+│   ├── MSXGCAController.hpp        # MSXGCA コントローラ
+│   ├── MSXGCACatalog.hpp           # MSXGCA のカートリッジ定義
+│   ├── MSXGCAScript.hpp            # MGA のスクリプトの命令列
+│   └── MSXGCASerial.hpp            # MGA のシリアルポートと探索
 ├── plugin_sdk/
 │   └── include/fitom/
 │       └── IHWPlugin.h             # FITOM_X 提供 C API ヘッダ
 ├── src/
-│   └── HWPluginImpl.cpp            # IHWPlugin 実装 (fitom_hw DLL)
+│   ├── HWPluginImpl.cpp            # IHWPlugin 実装 (fitom_hw DLL)
+│   └── msxgca/                     # MSXGCA の実装
+├── tests/                          # 試験 (Catch2)。MGA の偽物を含む
 ├── examples/
 │   └── example.cpp                 # 使用例
 ├── extern/
 │   └── nlohmann_json/              # git submodule
 ├── docs/                           # 本ドキュメント一式
 ├── fitom_hw_profile.example.json   # プロファイルサンプル
+├── msxgca_cartridges.json          # MSXGCA のカートリッジ定義 (既知のカートリッジ)
 ├── CMakeLists.txt
 ├── CMakePresets.json
 └── vcpkg.json
@@ -78,6 +91,7 @@ FitomHwIF/
 | libftdi1 | RE1 / RE4 の USB 通信 | vcpkg / apt / brew |
 | Boost.Asio | SPFM 系のシリアル通信 | vcpkg / apt / brew |
 | nlohmann/json | プロファイル・JSON パラメータ解析 | git submodule (`extern/nlohmann_json`) |
+| Catch2 3 | 試験 (無ければ試験を組まない) | vcpkg / apt |
 
 ---
 
@@ -130,6 +144,17 @@ cmake -B build -DFITOM_SDK_INCLUDE_DIR=/path/to/fitom_x/plugin_sdk/include
 |---|---|---|
 | `fitom_hw` | `fitom_hw.dll` / `libfitom_hw.so` | FITOM_X ロード対象の HW I/F プラグイン |
 | `fitomhwif_example` | `fitomhwif_example.exe` | 動作確認用サンプル |
+| `fitomhwif_tests` | `fitomhwif_tests.exe` | 試験 (Catch2 があるときだけ組む) |
+
+`fitom_hw` を組むと、`msxgca_cartridges.json` が DLL と同じディレクトリに写される。
+
+### 試験
+
+```powershell
+ctest --test-dir build -C Release
+```
+
+試験は実機を使わない。MGA の振る舞いを写した偽物を相手にする。
 
 ---
 
@@ -202,6 +227,10 @@ FITOM コアは `HWPlugin_Init()` でプロファイルを読み込ませたあ�
 | `hw::RE4Controller` | RE4 | USB (FT2232H HBE) | 最大 4 |
 | `hw::SPFMTower` | SPFM FM の塔 | VCP シリアル | 最大 3 (CS1–CS3) |
 | `hw::SPFMLight` | SPFM Light FM の台 | VCP シリアル | 最大 2 (slot 0–1) |
+| `hw::MSXGCAController` | MSXPLAYer Game Cartridge Adapter + MSX 用の音源カートリッジ | USB CDC シリアル | カートリッジのチップ数による |
+
+MSXGCA で使えるカートリッジ: FM-PAC、FS-CA1、SFG-01、SFG-05、Makoto、MoonSound (FM 部)、SCC、SCC+ (SNATCHER / SD SNATCHER のサウンドカートリッジ)。
+互換機は `msxgca_cartridges.json` に書き足して使う (`docs/profile-reference.md` の「MSXGCA のカートリッジ定義」)。
 
 ---
 

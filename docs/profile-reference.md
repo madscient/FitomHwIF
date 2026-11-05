@@ -55,6 +55,7 @@
 | フィールド | 型 | 省略 | 説明 |
 |---|---|---|---|
 | `pcm_catalog` | string | 省略可 | PCM カタログファイル (`pcm_image_catalog.schema.json` 準拠) へのパス。プロファイルファイルからの相対パス、または絶対パス |
+| `msxgca_cartridges` | string | 省略可 | MSXGCA のカートリッジ定義ファイルへのパス。プロファイルファイルからの相対パス、または絶対パス (下記「MSXGCA のカートリッジ定義」を参照) |
 | `interfaces` | array | **必須** | インターフェース定義の配列 |
 
 `pcm_catalog` を省略した場合、ADPCM を持つチップのスロットが定義されていても ADPCM 転送は一切行われない (エラーにはならない)。
@@ -67,7 +68,7 @@
 
 | フィールド | 型 | 省略 | 説明 |
 |---|---|---|---|
-| `type` | string | **必須** | `RE1` / `RE4` / `SPFM_TOWER` / `SPFM_LIGHT` |
+| `type` | string | **必須** | `RE1` / `RE4` / `SPFM_TOWER` / `SPFM_LIGHT` / `MSXGCA` |
 | `description` | string | 省略可 | EEPROM デスクリプション文字列。**RE1/RE4 の推奨識別子** |
 | `serial` | string | 省略可 | EEPROM シリアル番号。`description` 未指定時のフォールバック |
 | `index` | number | 省略時自動採番 | 同種インターフェースの通し番号 |
@@ -91,6 +92,18 @@ index で識別 → openByIndex()
 |---|---|---|---|
 | `port` | string | **必須** | COMポート名 (例: `"COM4"`, `"/dev/ttyUSB0"`) |
 
+### MSXGCA 固有フィールド
+
+MSXGCA は MSXPLAYer Game Cartridge Adapter (MGA) に挿した MSX 用の音源カートリッジを鳴らす。
+
+| フィールド | 型 | 省略 | 説明 |
+|---|---|---|---|
+| `port` | string | 省略可 | MGA の COM ポート名 (例: `"COM5"`, `"/dev/ttyACM0"`)。省略すると USB の ID で MGA を探し、1 台だけ見つかればそれを使う |
+
+- `port` を指定しても、USB の ID が MGA でないポートは開かない (何も送らない)
+- MGA が 2 台以上つながっているときは `port` が必須
+- 初期化のときにカートリッジが挿してあるかを確かめ、スロットの電源を入れる。`HWPlugin_Shutdown` で電源を切る
+
 ---
 
 ## `slots[]` フィールド
@@ -103,6 +116,8 @@ index で識別 → openByIndex()
 | `pan` | number | 省略時 `0` | `0`=Stereo, `1`=L only, `2`=R only |
 | `adpcm_type` | string | 省略可 | PCM カタログとの照合方式を明示指定する (下記「PCM カタログとの連携」を参照)。省略時は `chip` から自動推定 |
 
+MSXGCA のスロットはフィールドが違う。下記「MSXGCA の `slots[]`」を参照。
+
 ### SPFM Tower の slot 番号と CS ピンの対応
 
 | `slot` | CS 状態 |
@@ -110,6 +125,118 @@ index で識別 → openByIndex()
 | `0` | CS1=0, CS2=1, CS3=1 (デバイス 1) |
 | `1` | CS1=1, CS2=0, CS3=1 (デバイス 2) |
 | `2` | CS1=1, CS2=1, CS3=0 (デバイス 3) |
+
+### MSXGCA の `slots[]`
+
+MSXGCA では、スロット 1 つがカートリッジのチップ 1 つにあたる。チップの配置はカートリッジ定義から引く。
+
+| フィールド | 型 | 省略 | 説明 |
+|---|---|---|---|
+| `slot` | number | **必須** | スロット番号 (0–255)。`HWPlugin_Open` の `slot` で指定する番号 |
+| `cartridge` | string | **必須** | カートリッジの製品名。カートリッジ定義の `name` と一致させる (大文字と小文字を区別する) |
+| `chip` | string | 省略可 | カートリッジのチップ名。カートリッジのチップが 1 つなら省略できる |
+| `cartridge_slot` | number | 省略時 `1` | MGA のスロット番号 (`1` または `2`) |
+| `clock` | number | 省略時カートリッジ定義の値 | マスタークロック [Hz] |
+| `pan` | number | 省略時 `0` | `0`=Stereo, `1`=L only, `2`=R only |
+| `adpcm_type` | string | 省略可 | 他のインターフェースと同じ (下記「PCM カタログとの連携」を参照) |
+
+同じ `cartridge_slot` に違うカートリッジを書くと、初期化は `HW_ERR_INVALID_ARG` で失敗する。
+
+```json
+{
+  "interfaces": [
+    {
+      "type": "MSXGCA",
+      "port": "COM5",
+      "slots": [
+        { "slot": 0, "cartridge": "FS-CA1", "pan": 0 },
+        { "slot": 1, "cartridge": "SCC", "cartridge_slot": 2 }
+      ]
+    }
+  ]
+}
+```
+
+---
+
+## MSXGCA のカートリッジ定義
+
+製品名と音源チップの配置を結び付けるファイル。配布物の `msxgca_cartridges.json` に、既知のカートリッジを書いてある。
+互換機や新しいカートリッジは、このファイルにエントリを足して使う。
+
+### 探す順
+
+| 優先度 | 場所 |
+|---|---|
+| 1 | プロファイルの `msxgca_cartridges` で指定したパス (指定があればここだけを見る) |
+| 2 | プロファイルと同じディレクトリの `msxgca_cartridges.json` |
+| 3 | `fitom_hw.dll` と同じディレクトリの `msxgca_cartridges.json` |
+
+見つからない、または書式が違う場合は `HWPlugin_Init` が `HW_ERR_INVALID_ARG` を返す。プロファイルに MSXGCA が無ければ読まない。
+
+### 定義済みのカートリッジ
+
+| `name` | チップ | 書き込み先 | 初期化で書く値 |
+|---|---|---|---|
+| `FM-PAC` | `OPLL` | メモリ 7FF4h (アドレス) / 7FF5h (データ) | なし |
+| `FS-CA1` | `Y8950` | I/O C0h / C1h | メモリ 7FFFh に 01h |
+| `SFG-01` | `OPM` | メモリ 3FF0h / 3FF1h | なし |
+| `SFG-05` | `OPM` | メモリ 3FF0h / 3FF1h | なし |
+| `Makoto` | `OPNA` | I/O 14h / 15h (ポート 0)、16h / 17h (ポート 1) | なし |
+| `MoonSound` | `OPL4` | I/O C4h / C5h (FM バンク 0)、C6h / C7h (FM バンク 1)、7Eh / 7Fh (AWM) | なし |
+| `SCC` | `SCC` | メモリ 9800h + レジスタ番号 | メモリ 9000h に 3Fh |
+| `SCC+` | `SCCP` | メモリ B800h + レジスタ番号 | メモリ BFFEh に 20h、B000h に 80h |
+
+待ちの値はデータシートに基づく。実機での確認はまだ済んでいない。
+
+### 書式
+
+```jsonc
+{
+  "cartridges": [
+    {
+      "name": "FS-CA1",                     // 必須。プロファイルの cartridge に書く名前
+      "description": "Panasonic FS-CA1",   // 省略可
+      "power_on_wait_ms": 0,               // 省略可。電源を入れてから初期化の書き込みまでの待ち [ms]
+      "init": [                            // 省略可。初期化とリセットの後に書く値
+        { "space": "mem", "address": "0x7FFF", "data": "0x01" }
+      ],
+      "chips": [                           // 必須
+        {
+          "chip": "Y8950", "clock": 3579545,
+          "ports": [                       // 必須。FITOM のポート番号 0, 1, 2 … の順
+            { "type": "latch", "space": "io", "address": "0xC0", "data": "0xC1",
+              "wait_after_address_us": 4, "wait_after_data_us": 24 }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+- 数値は 10 進の数か、`"0x"` で始まる 16 進の文字列で書く
+- `"_"` で始まるキーは注記として読み飛ばす。それ以外の知らないキーはエラーになる
+- `space` は `"io"` (I/O ポート) か `"mem"` (メモリ)。メモリへの書き込みは `cartridge_slot` のスロットに対して行う
+
+`ports[]` の要素は 2 種類ある。
+
+| `type` | フィールド | 動作 |
+|---|---|---|
+| `latch` | `address`、`data`、`wait_after_address_us` (省略時 0)、`wait_after_data_us` (省略時 0) | `address` にレジスタ番号を書き、`wait_after_address_us` 待って `data` に値を書く。同じチップへの次の書き込みは `wait_after_data_us` 待ってから行う |
+| `window` | `base`、`size` (1〜256)、`wait_us` (省略時 0) | `base` + レジスタ番号に値を書く。`size` 以上のレジスタ番号はエラー (`HW_ERR_IO`) |
+
+どちらの種類にも `busy` を付けられる。書く前ごとに `address` を読み、`mask` のビットがすべて 0 になるまで読み直す。
+
+```json
+"busy": { "space": "io", "address": "0xC4", "mask": "0x01" }
+```
+
+ビジーが解けないまま読み直しの上限 (MGA の既定で 1000 回) に達すると、そのインターフェースはエラーの状態になり、以後の書き込みは `HW_ERR_IO` を返す。
+
+### 書き込みの遅れ
+
+書き込みは MGA のスクリプト機能でまとめて送る。`HWPlugin_Write` はすぐに戻り、チップに届くのは数 ms 後になる。
 
 ---
 
@@ -204,7 +331,7 @@ OPNB/OPNBB は ADPCM-A (最大 6ch) と ADPCM-B (1ch) を独立して持つた�
 | `type` | string | **必須** | インターフェース種別 |
 | `description` | string | 省略可 | デスクリプション照合 (最優先) |
 | `serial` | string | 省略可 | シリアル番号照合 (次優先) |
-| `port` | string | 省略可 | ポート名照合 (SPFM 系) |
+| `port` | string | 省略可 | ポート名照合 (SPFM 系・MSXGCA) |
 | `index` | number | 省略時 `0` | 上記なしのとき通し番号照合 |
 | `slot` | number | **必須** | スロット番号 |
 | `clock` | number | 省略時プロファイル値 | チップクロック上書き |
@@ -222,11 +349,13 @@ OPNB/OPNBB は ADPCM-A (最大 6ch) と ADPCM-B (1ch) を独立して持つた�
   { "type": "RE1",        "description": "RE1MB00GS", "index": 0 },
   { "type": "RE4",        "description": "RE4-A",     "index": 0 },
   { "type": "SPFM_TOWER", "port":        "COM4",      "index": 0 },
-  { "type": "SPFM_LIGHT", "port":        "COM6",      "index": 0 }
+  { "type": "SPFM_LIGHT", "port":        "COM6",      "index": 0 },
+  { "type": "MSXGCA",     "port":        "COM5",      "index": 0 }
 ]
 ```
 
 description / serial のどちらかが設定されていればそれを返す。未設定時は `index` のみ。
+MSXGCA の `port` は、プロファイルで省略した場合も、見つけた MGA のポート名を返す。
 
 ---
 
@@ -237,5 +366,5 @@ description / serial のどちらかが設定されていればそれを返す�
 | `HW_OK` | `0` | 成功 |
 | `HW_ERR_NOT_FOUND` | `-1` | 指定の `(type, 識別子, slot)` がプロファイルに存在しない |
 | `HW_ERR_OPEN_FAILED` | `-2` | `HWPlugin_Init`: デバイスをオープンできない、または初期化済み。`HWPlugin_Open`: 未初期化、またはスロットが既にオープン済み |
-| `HW_ERR_IO` | `-3` | I/O エラー |
+| `HW_ERR_IO` | `-3` | I/O エラー。MSXGCA では、MGA が応答しない、スクリプトが失敗した、などでエラーの状態になった後の書き込みも含む |
 | `HW_ERR_INVALID_ARG` | `-4` | `HWPlugin_Init`: プロファイルが見つからない、または内容が不正。`HWPlugin_Open`: `params_json` 不正 (`type`/`slot` 欠落、JSON 解析失敗等) |

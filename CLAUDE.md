@@ -13,9 +13,51 @@
 ## プロジェクト概要
 
 **FitomHwIF** は FITOM_X の HW I/F プラグイン実装リポジトリ。
-RE1MB00GS (FT245R)、RE4 (FT2232H)、SPFM FM の塔、SPFM Light FM の台を
+RE1MB00GS (FT245R)、RE4 (FT2232H)、SPFM FM の塔、SPFM Light FM の台、
+MSXGCA (MSXPLAYer Game Cartridge Adapter。以下 MGA) に挿した MSX 用の音源カートリッジを
 `hw::HWControllerBase` クラス階層で統一制御し、
 `IHWPlugin` C API を実装した共有ライブラリ (`fitom_hw.dll` / `libfitom_hw.so`) をビルドする。
+
+---
+
+## 最初に読むもの
+
+- `dev/plan.md` — 作業計画、決めたこと (理由と前提)、見送った案、未決事項、残りの作業、経緯。
+  経緯はこの文書にだけ書く。チャットで決まったことは、その都度ここに書く
+
+## 文書の役割
+
+| 文書 | 読者 |
+|---|---|
+| `dev/plan.md` | AI・開発者 |
+| `README.md`・`docs/README.md` (同じ内容。片方を直したら写す) | 開発者・エンドユーザー |
+| `docs/api-reference.md`・`docs/profile-reference.md` | 開発者・エンドユーザー |
+| `CLAUDE.md` | AI |
+
+`README.md` と `docs/` には、経緯や `dev/` への参照を書かない。
+
+## 試験
+
+```powershell
+ctest --test-dir build -C Release
+```
+
+- 試験は Catch2 で、実機を使わない。MSXGCA は `tests/fake/FakeMga.*` (ファームの振る舞いの写し) を相手にする
+- 試験を足したら、変更前のコードか、わざと壊したコードに当てて落ちることを見る
+- **プロファイルを使う試験では、MSXGCA の `port` を必ず書く。** 省くと VID:PID で本物の MGA を探して
+  電源を入れにいく。`tests/test_plugin.cpp` は MGA ではないポート名を書いている
+
+## 実機 (MGA)
+
+- **このプラグインは、どのインターフェースでも実機で試験したことが無く、FITOM_X 本体と接続した実績も無い。**
+  実機や FITOM_X で動かないときは、既存の部分も同じ重さで疑う。疑う範囲と候補は `dev/plan.md` の
+  「試験のときに疑う範囲」
+- MGA と実物のカートリッジは、このリポジトリを作業するもう一方のマシンにある。実機の試験はそちらで行う
+- **実機で走らせる前・ポートに何かを送る前に、利用者に一声かける**
+- **break を送らない。** MGA の試作機が応答しなくなった (`../mgadump/doc/porting-notes.md`)
+- MGA 以外のシリアルポートには送らない。`MSXGCAController` は VID:PID が MGA のポートだけを開く
+- MGA のファームとコマンド仕様書は [`v9938/MSXPLAYer_GameAdapter`](https://github.com/v9938/MSXPLAYer_GameAdapter)。
+  仕様書 (`com_command.md`) は実装と食い違う箇所がある。食い違いは `../y8960upd_gca/doc/spec.md` の 6 章にまとまっている
 
 ---
 
@@ -29,11 +71,20 @@ FitomHwIF/
 │   ├── RE4Controller.hpp           # FT2232H HBE (RE4) コントローラ (hw::RE4Controller)
 │   ├── SPFMController.hpp          # SPFM Tower/Light (hw::SPFMTower, hw::SPFMLight, hw::SPFMBase)
 │   ├── FTDIDeviceInfo.hpp          # FTDI デバイス列挙 (hw::ftdiEnumerate, hw::FTDIDeviceInfo)
-│   └── AdpcmLoader.hpp             # ADPCM メモリローダー (hw::loadAdpcmDelta 等)
+│   ├── AdpcmLoader.hpp             # ADPCM メモリローダー (hw::loadAdpcmDelta 等)
+│   ├── MSXGCAController.hpp        # MSXGCA (hw::MSXGCAController, hw::MSXGCASlotConfig)
+│   ├── MSXGCACatalog.hpp           # カートリッジ定義 (hw::CartridgeCatalog ほか)
+│   ├── MSXGCAScript.hpp            # MGA のスクリプトの命令列 (hw::MgaScript)
+│   └── MSXGCASerial.hpp            # シリアルポートと MGA の探索 (hw::SerialPort, hw::findMgaPorts)
 ├── plugin_sdk/include/fitom/
 │   └── IHWPlugin.h                 # FITOM_X 提供 C API ヘッダ (変更禁止)
 ├── src/
-│   └── HWPluginImpl.cpp            # IHWPlugin 実装本体
+│   ├── HWPluginImpl.cpp            # IHWPlugin 実装本体
+│   └── msxgca/                     # MSXGCA の実装 (静的ライブラリ msxgca)
+├── tests/                          # 試験 (Catch2)。fake/ に MGA の偽物
+├── dev/
+│   └── plan.md                     # 作業計画と経緯
+├── msxgca_cartridges.json          # MSXGCA のカートリッジ定義 (プリセット)。ビルドで DLL の隣に写す
 ├── examples/
 │   └── example.cpp                 # 動作確認用サンプル
 ├── extern/
@@ -59,6 +110,7 @@ FitomHwIF/
 | libftdi1 | `vcpkg install libftdi1` / `apt install libftdi1-dev` |
 | Boost.Asio, Boost.System | `vcpkg install boost-asio boost-system` / `apt install libboost-dev` |
 | nlohmann/json | `git submodule update --init` (extern/nlohmann_json) |
+| Catch2 3 | `vcpkg.json` に入っている。無ければ試験を組まない |
 
 ### ビルドコマンド
 
@@ -90,6 +142,8 @@ cmake --build build
 |---|---|
 | `fitom_hw` | `fitom_hw.dll` / `libfitom_hw.so` — FITOM_X ロード対象 |
 | `fitomhwif_example` | 動作確認用実行ファイル |
+| `fitomhwif_tests` | 試験 (`fitom_hw.dll` と同じディレクトリに出る) |
+| `msxgca` | MSXGCA の静的ライブラリ (`fitom_hw` と試験が使う) |
 
 ---
 
@@ -102,10 +156,19 @@ cmake --build build
 hw::HWControllerBase          (純粋仮想: write / reset / isOpen, 共通実装: writeBlock)
 ├── hw::RE1Controller          FT245R — 2フェーズ転送 (コントロールバイト + データバイト)
 ├── hw::RE4Controller          FT2232H HBE — Channel B (MCU mode) + Channel A (Bitbang + /RESET)
-└── hw::SPFMBase               Boost.Asio VCP シリアル
-      ├── hw::SPFMTower        625000 / 1500000 bps 自動判別
-      └── hw::SPFMLight        1500000 bps 固定、"LT" 応答で確認
+├── hw::SPFMBase               Boost.Asio VCP シリアル
+│     ├── hw::SPFMTower        625000 / 1500000 bps 自動判別
+│     └── hw::SPFMLight        1500000 bps 固定、"LT" 応答で確認
+└── hw::MSXGCAController       MGA (USB CDC)。書き込みをスクリプトに直して BRCV/BSCR で送る。送受信スレッドを持つ
 ```
+
+MSXGCA の作りの要点 (理由と前提は `dev/plan.md` の「決めたこと」):
+- スクリプトを置く領域は MGA のバッファの先頭寄りに 8 個 (各 2KB)。領域を使い回すのは、その `BSCR` の
+  終端を受け取った後だけ (ファームは `BRCV` の本体を受信した時点でバッファに書く)
+- 待ちはチップ (FITOM のスロット) ごとに「次に書く前に要る µs」を持ち、足りない分だけ Wait を挟む。
+  送ったスクリプトがすべて終わったら 0 に戻す
+- `HWPlugin_Shutdown` は遅延送出スレッドを止めた後、`MSXGCAController::shutdown()` で送受信スレッドを
+  止めて `SPOFF` を送る
 
 共通例外: `hw::HWError` (`std::runtime_error` 継承)
 
@@ -233,7 +296,7 @@ void HWPlugin_Shutdown();
   "pcm_catalog": "samples/pcm_image_catalog.json",  // PCM カタログへの相対パス
   "interfaces": [
     {
-      "type":        "RE1",           // RE1 / RE4 / SPFM_TOWER / SPFM_LIGHT
+      "type":        "RE1",           // RE1 / RE4 / SPFM_TOWER / SPFM_LIGHT / MSXGCA
       "description": "RE1MB00GS",    // 識別子 (優先: description > serial > index)
       "slots": [
         {
@@ -322,6 +385,13 @@ void HWPlugin_Shutdown();
   キューに残った書き込みを送出してからスレッドが止まる。停止後、遅延を設定したデバイスへの
   書き込みはキューに積まれるだけで送出されない。初期化済みの状態は残るので、`HWPlugin_Init` を
   再度呼ぶと `HW_ERR_OPEN_FAILED` になる。
+- MSXGCA で、実機が無いため確かめていないもの (未検証。試験は偽の MGA でだけ通している):
+  - MGA の実機での開く手順、スクリプトの送受信、`SPOFF`
+  - カートリッジ定義のプリセットの待ちの値 (データシートの値に余裕を足したもの) と、各カートリッジの配置
+  - 応答の往復がどのチップの待ちよりも長いという前提 (`dev/plan.md` の「決めたこと」の 6)
+  - Linux の `findMgaPorts` (兄弟の `y8960upd_gca` では WSL で確認済みのコードの写し)
+- MSXGCA の `HWPlugin_Shutdown` の後は、`write` が `hw::HWError` を投げるので、遅延なしのデバイスへの
+  `HWPlugin_Write` は `HW_ERR_IO` を返す (未検証。コードの読解)
 - `plugin_sdk/include/fitom/IHWPlugin.h` は FITOM_X の同名ファイルの写し。差し替えるときは
   FITOM_X の特定コミットからバイト単位でそのまま取り出す (`git show <rev>:<path>` を bash で
   リダイレクトする。Windows PowerShell 5.1 の `>` は文字コードを変える)。同一かどうかは

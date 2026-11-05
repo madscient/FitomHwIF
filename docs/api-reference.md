@@ -220,6 +220,72 @@ std::unique_ptr<hw::HWControllerBase> spfmAutoDetect(const std::string& portName
 
 ---
 
+### `hw::MSXGCAController`
+
+**ヘッダ:** `MSXGCAController.hpp`  
+**依存:** nlohmann/json (カートリッジ定義)。Windows では setupapi  
+**対象ハードウェア:** MSXPLAYer Game Cartridge Adapter (MGA) と、そこに挿した MSX 用の音源カートリッジ
+
+`HWControllerBase` を継承。コピー不可。
+
+書き込みを MGA のスクリプト (4 バイトの命令列) に直して貯め、内部のスレッドが MGA へ送って実行させる。
+チップごとの待ちはスクリプトの Wait 命令で挟む。`write()` は貯めるだけで戻る。
+
+```cpp
+MSXGCAController(const std::string& port, std::vector<MSXGCASlotConfig> slots);
+MSXGCAController(const std::string& port, std::vector<MSXGCASlotConfig> slots, Options options);
+```
+MGA を開き、カートリッジの有無を確かめ (`SCHK`)、スロットの電源を入れ (`SPON`)、カートリッジ定義の `init` を書く。
+`port` が空なら USB の ID (VID:PID = 0B49:26D2) で MGA を探し、1 台だけ見つかったときに使う。
+`port` を指定しても、USB の ID が MGA でなければ開かずに `hw::HWError` を送出する。
+
+```cpp
+struct MSXGCASlotConfig {
+    uint8_t      slotNo;         // write() の slot に渡す番号
+    int          cartridgeSlot;  // MGA のスロット (1 か 2)
+    CartridgeDef cartridge;      // カートリッジ定義 (CartridgeCatalog から写す)
+    std::size_t  chipIndex;      // cartridge.chips の添字
+};
+```
+
+```cpp
+void write(uint8_t slot, uint8_t addr, uint8_t data, uint8_t a_high = 0) override;
+```
+`a_high` はチップの口 (カートリッジ定義の `ports[]` の添字)。口が無い、または窓の外のレジスタなら `hw::HWError`。
+MGA が応答しない・スクリプトが失敗したなどでエラーの状態になると、以後の `write()` は `hw::HWError` を送出し、`isOpen()` は `false` を返す。
+
+```cpp
+void reset(unsigned int pulseUs = 10u) override;  // pulseUs 無視
+```
+MGA の `SRST` でスロットをリセットし、カートリッジ定義の `init` を書き直す。貯めた書き込みを送り切るまで待つ。
+
+```cpp
+void flush();
+```
+貯めた書き込みを送り、MGA が実行し終えるまで待つ。エラーの状態なら `hw::HWError`。
+
+```cpp
+void shutdown();
+```
+貯めた書き込みを送り切ってからスレッドを止め、スロットの電源を切る (`SPOFF`)。デストラクタも同じことをする。二度目以降は何もしない。
+
+---
+
+### `hw::CartridgeCatalog`
+
+**ヘッダ:** `MSXGCACatalog.hpp`
+
+カートリッジ定義ファイル (`msxgca_cartridges.json`) を読む。書式は `profile-reference.md` の「MSXGCA のカートリッジ定義」。
+
+```cpp
+static CartridgeCatalog load(const std::filesystem::path& path);
+static CartridgeCatalog parse(const nlohmann::json& root);
+const CartridgeDef* find(const std::string& name) const;  // 無ければ nullptr
+```
+書式が違えば、どこが違うかを添えて `hw::HWError` を送出する。
+
+---
+
 ### ADPCM メモリローダー (`AdpcmLoader.hpp`)
 
 **ヘッダ:** `AdpcmLoader.hpp`  

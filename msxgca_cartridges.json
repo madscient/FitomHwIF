@@ -1,0 +1,136 @@
+{
+  "_comment": [
+    "MSXGCA 用のカートリッジ定義。製品名 (name) と音源チップの配置を結び付ける。",
+    "プロファイルの slots[].cartridge にこの name を書く。互換機はエントリを足す。",
+    "数値は 10 進の数か、\"0x\" で始まる 16 進の文字列で書く。",
+    "待ち (wait_*) はデータシートの値に余裕を足したもの。実機で確かめていない。"
+  ],
+  "cartridges": [
+    {
+      "name": "FM-PAC",
+      "description": "Panasonic FM-PAC (YM2413)",
+      "_comment": "メモリの 7FF4h/7FF5h は 7FF6h の I/O の開け方によらず効く。",
+      "chips": [
+        {
+          "chip": "OPLL", "clock": 3579545,
+          "ports": [
+            { "type": "latch", "space": "mem", "address": "0x7FF4", "data": "0x7FF5",
+              "wait_after_address_us": 4, "wait_after_data_us": 24 }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "FS-CA1",
+      "description": "Panasonic FS-CA1 MSX-AUDIO (Y8950)",
+      "_comment": "7FFFh の bit0 を立てると I/O の C0h/C1h が開く。",
+      "init": [
+        { "space": "mem", "address": "0x7FFF", "data": "0x01" }
+      ],
+      "chips": [
+        {
+          "chip": "Y8950", "clock": 3579545,
+          "ports": [
+            { "type": "latch", "space": "io", "address": "0xC0", "data": "0xC1",
+              "wait_after_address_us": 4, "wait_after_data_us": 24 }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "SFG-01",
+      "description": "Yamaha SFG-01 (YM2151)",
+      "chips": [
+        {
+          "chip": "OPM", "clock": 3579545,
+          "ports": [
+            { "type": "latch", "space": "mem", "address": "0x3FF0", "data": "0x3FF1",
+              "wait_after_address_us": 2, "wait_after_data_us": 20 }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "SFG-05",
+      "description": "Yamaha SFG-05 (YM2151)",
+      "chips": [
+        {
+          "chip": "OPM", "clock": 3579545,
+          "ports": [
+            { "type": "latch", "space": "mem", "address": "0x3FF0", "data": "0x3FF1",
+              "wait_after_address_us": 2, "wait_after_data_us": 20 }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Makoto",
+      "description": "Makoto (YM2608)",
+      "chips": [
+        {
+          "chip": "OPNA", "clock": 8000000,
+          "ports": [
+            { "type": "latch", "space": "io", "address": "0x14", "data": "0x15",
+              "wait_after_address_us": 3, "wait_after_data_us": 12 },
+            { "type": "latch", "space": "io", "address": "0x16", "data": "0x17",
+              "wait_after_address_us": 3, "wait_after_data_us": 12 }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "MoonSound",
+      "description": "MoonSound (YMF278B)",
+      "_comment": "ports は FM のバンク 0、FM のバンク 1、AWM の順。書く前ごとに C4h の BUSY (bit0) が落ちるのを待つ。",
+      "chips": [
+        {
+          "chip": "OPL4", "clock": 33868800,
+          "ports": [
+            { "type": "latch", "space": "io", "address": "0xC4", "data": "0xC5",
+              "wait_after_address_us": 2, "wait_after_data_us": 3,
+              "busy": { "space": "io", "address": "0xC4", "mask": "0x01" } },
+            { "type": "latch", "space": "io", "address": "0xC6", "data": "0xC7",
+              "wait_after_address_us": 2, "wait_after_data_us": 3,
+              "busy": { "space": "io", "address": "0xC4", "mask": "0x01" } },
+            { "type": "latch", "space": "io", "address": "0x7E", "data": "0x7F",
+              "wait_after_address_us": 2, "wait_after_data_us": 3,
+              "busy": { "space": "io", "address": "0xC4", "mask": "0x01" } }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "SCC",
+      "description": "Konami SCC (K051649) game cartridge",
+      "_comment": "9000h に 3Fh を書くと 9800h からレジスタの窓が出る。",
+      "init": [
+        { "space": "mem", "address": "0x9000", "data": "0x3F" }
+      ],
+      "chips": [
+        {
+          "chip": "SCC", "clock": 3579545,
+          "ports": [
+            { "type": "window", "space": "mem", "base": "0x9800", "size": "0x100" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "SCC+",
+      "description": "Konami Sound Cartridge (K052539, SNATCHER / SD SNATCHER)",
+      "_comment": "BFFEh に 20h (SCC+ モード)、B000h に 80h を書くと B800h からレジスタの窓が出る。",
+      "init": [
+        { "space": "mem", "address": "0xBFFE", "data": "0x20" },
+        { "space": "mem", "address": "0xB000", "data": "0x80" }
+      ],
+      "chips": [
+        {
+          "chip": "SCCP", "clock": 3579545,
+          "ports": [
+            { "type": "window", "space": "mem", "base": "0xB800", "size": "0x100" }
+          ]
+        }
+      ]
+    }
+  ]
+}

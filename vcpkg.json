@@ -5,6 +5,7 @@
   "dependencies": [
     "libftdi1",
     "boost-asio",
-    "boost-system"
+    "boost-system",
+    "catch2"
   ]
 }

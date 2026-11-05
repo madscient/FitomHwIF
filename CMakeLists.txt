@@ -130,6 +130,23 @@ set(FITOM_SDK_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/plugin_sdk/include"
     CACHE PATH "FITOM plugin_sdk/include ディレクトリ")
 
 if(_NLOHMANN_FOUND)
+    # ─── MSXGCA (MSXPLAYer Game Cartridge Adapter) ─────────────────────────
+    find_package(Threads REQUIRED)
+    add_library(msxgca STATIC
+        src/msxgca/MSXGCACatalog.cpp
+        src/msxgca/MSXGCAScript.cpp
+        src/msxgca/MSXGCAController.cpp
+    )
+    if(WIN32)
+        target_sources(msxgca PRIVATE src/msxgca/MSXGCASerialWin32.cpp)
+        target_link_libraries(msxgca PUBLIC setupapi advapi32)
+    else()
+        target_sources(msxgca PRIVATE src/msxgca/MSXGCASerialPosix.cpp)
+    endif()
+    target_include_directories(msxgca PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(msxgca PUBLIC nlohmann_json::nlohmann_json Threads::Threads)
+    set_target_properties(msxgca PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
     add_library(fitom_hw SHARED src/HWPluginImpl.cpp)
 
     target_compile_definitions(fitom_hw PRIVATE FITOM_HW_PLUGIN_EXPORTS)
@@ -146,7 +163,14 @@ if(_NLOHMANN_FOUND)
         FTDIDeviceInfo
         Boost::system
         nlohmann_json::nlohmann_json
+        msxgca
     )
+
+    # MSXGCA のカートリッジ定義は DLL と同じディレクトリから探せるよう、隣に置く
+    add_custom_command(TARGET fitom_hw POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                ${CMAKE_CURRENT_SOURCE_DIR}/msxgca_cartridges.json
+                $<TARGET_FILE_DIR:fitom_hw>/msxgca_cartridges.json)
 
     if(MSVC)
         target_compile_options(fitom_hw PRIVATE /utf-8)
@@ -155,4 +179,8 @@ if(_NLOHMANN_FOUND)
 
     # Windows: vcpkg が依存 DLL を自動コピー (VCPKG_APPLOCAL_DEPS=ON)
     message(STATUS "fitom_hw ターゲットを生成します")
+
+    # ─── 試験 ──────────────────────────────────────────────────────────────
+    enable_testing()
+    add_subdirectory(tests)
 endif() # _NLOHMANN_FOUND
