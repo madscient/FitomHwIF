@@ -229,7 +229,7 @@ FITOM コアは `HWPlugin_Init()` でプロファイルを読み込ませたあ�
 
 | クラス | ハードウェア | インターフェース | スロット数 |
 |---|---|---|---|
-| `hw::RE1Controller` | RE1MB00GS / RE1EXT400 | USB (FT245R) | 最大 4 (EXSEL0–3) |
+| `hw::RE1Controller` | RE1MB00GS / RE1-EXT400 | USB (FT245R) | 最大 16 (RE1-EXT400 を 4 枚つないだとき。つながないときは 1) |
 | `hw::RE4Controller` | RE4 | USB (FT2232D HBE) | 最大 16 (モジュールエキスパンダー使用時。使わないときは 1) |
 | `hw::SPFMTower` | SPFM FM の塔 | VCP シリアル | 最大 3 (CS1–CS3) |
 | `hw::SPFMLight` | SPFM Light FM の台 | VCP シリアル | 最大 2 (slot 0–1) |

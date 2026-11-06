@@ -42,7 +42,7 @@ virtual void write(uint8_t slot, uint8_t addr, uint8_t data,
 
 | 引数 | 型 | 説明 |
 |---|---|---|
-| `slot` | `uint8_t` | スロット番号。RE1 は /EXSEL0-3 (0–3)、RE4 は BSEL0-3 に出すモジュールの番号 (0–15)、SPFM は CS に対応 |
+| `slot` | `uint8_t` | スロット番号。RE1 は /EXSEL0-3、RE4 は BSEL0-3 に出すモジュールの番号 (0–15)、SPFM は CS に対応 |
 | `addr` | `uint8_t` | RE1/RE4: バスの A3–A0 の値 (0x00–0x0F)。SPFM 系・`MSXGCAController`・`RebirthBusAdapter`: チップのレジスタ番号 |
 | `data` | `uint8_t` | 書き込みデータ |
 | `a_high` | `uint8_t` | 拡張アドレスビット。RE1/RE4 では無視される。SPFMTower: bit0=A1, bit1=A2。SPFMLight: bit1=A1, bit2=A2, bit3=A3。`MSXGCAController`・`RebirthBusAdapter`: FITOM のポート番号 |
@@ -50,7 +50,7 @@ virtual void write(uint8_t slot, uint8_t addr, uint8_t data,
 ```cpp
 virtual void reset(unsigned int pulseUs = 10u) = 0;
 ```
-デバイスをリセットする。RE1/RE4 は GPIO パルス方式。SPFM 系はソフトウェアコマンド方式のため `pulseUs` は無視される。
+デバイスをリセットする。RE1/RE4 は /IC を `pulseUs` の間 (最低 1ms) 下げる。SPFM 系はソフトウェアコマンド方式のため `pulseUs` は無視される。
 
 ```cpp
 [[nodiscard]] virtual bool isOpen() const noexcept = 0;
@@ -63,7 +63,7 @@ virtual void padUs(unsigned us);
 ```
 チップの書き込みの後の待ちを作るための 2 つ。`streamTimeUs` は書き込みの流れの時刻 [µs] で、2 回呼んだ値の差が、
 その間にチップの側で少なくとも経った時間になる。`padUs` は流れに少なくとも `us` の間を入れる。
-既定はホストの時計とホストでの空回り。`SPFMLight` は送ったバイト数で時刻を数え、80h を詰めて間を入れる。
+既定はホストの時計とホストでの空回り (`RE4Controller`)。`SPFMLight` と `RE1Controller` は送ったバイト数で時刻を数え、`SPFMLight` は 80h を、`RE1Controller` はどのラッチも取り込まないバイトを詰めて間を入れる。
 
 ```cpp
 virtual void writeBlock(uint8_t slot, uint8_t startAddr,
@@ -77,18 +77,28 @@ virtual void writeBlock(uint8_t slot, uint8_t startAddr,
 
 **ヘッダ:** `RE1Controller.hpp`  
 **依存:** libftdi1  
-**対象ハードウェア:** RE1MB00GS / RE1EXT400 (FT245R)
+**対象ハードウェア:** RE1MB00GS / RE1-EXT400 (FT245R)
 
 `HWControllerBase` を継承。コピー不可、ムーブ可。
 
-#### バスプロトコル
+#### ピン接続
 
-FT245R の D0-D7 を経由する 2 フェーズ転送。
+FT245R を非同期ビットバングモード (`BITMODE_BITBANG`、8 本とも出力) で使う。D0-D7 は 3 つの 74HC574 につながる。
 
-- フェーズ 1: コントロールバイト → 74HC574 (IC2/IC3) がラッチ
-  - bit7-4: /EXSEL3-0 (アクティブ Low、選択スロットのみ 0)
-  - bit3-0: A3-A0
-- フェーズ 2: データバイト → D7-D0
+| ピン | RE1 での役目 |
+|---|---|
+| D0-D3 | ラッチに送る 4 bit |
+| D4 | D0-D7 のラッチのクロック。4 bit ずつ 2 回で、下位、上位の順に詰める |
+| D5 | A0-A3 と /EXSEL0-3 のラッチのクロック。A0-A3、/EXSEL0-3 の順に詰める |
+| D6 | 制御のラッチのクロック。4 bit の bit0 が /WR、bit2 が /IC、bit3 が /BSEL |
+| D7 | アクセスランプ (Low で点く) |
+
+1 回の `write` は 16 バイトで、A0-A3 と /EXSEL0-3、D0-D7 を詰めてから /BSEL を下げ、/WR を下げて上げ、/BSEL を上げる。
+バイトは 1µs ごとにピンに出る (1,000,000 バイト/秒)。`slot` (0〜15) をそのまま 2 進で /EXSEL0-3 に出す (High が 1)。
+RE1-EXT400 はこれをデコードして各スロットのモジュールを選ぶ。RE1-EXT400 をつながないときは /EXSEL0-3 を見る者がいないので、
+`slot` は 0 だけを使う。RE1-EXT400 を使うときは、マザーボードのモジュールのソケット (CN1) にモジュールを挿さない
+(/BSEL を受けるので、どのスロットへの書き込みも受け取る)。`reset` は /IC を最低 1ms 下げる (指定がそれより短くても延ばす)。
+書き込みの後の待ち (`padUs`) は、どのラッチも取り込まないバイトを待ちの長さの数だけ送って作る。
 
 #### メンバ関数
 
@@ -101,6 +111,12 @@ RE1Controller();
 void open(int vid = 0x0403, int pid = 0x6001);
 ```
 VID/PID でデバイスをオープンする。同種デバイスが 1 台のみの場合に使用する。
+
+```cpp
+void openByDescription(const std::string& description,
+                       int vid = 0x0403, int pid = 0x6001);
+```
+EEPROM に書き込まれたデスクリプション文字列 (前方一致) でデバイスを識別してオープンする。
 
 ```cpp
 void openBySerial(const std::string& serial,
@@ -156,7 +172,7 @@ FT2232D を MCU Host Bus Emulation モード (`BITMODE_MCU`) で使う。この�
 
 #### メンバ関数
 
-`RE1Controller` と同一のシグネチャで `open()` / `openBySerial()` / `openByIndex()` / `openByBusAddr()` / `close()` を提供する。加えて `openByDescription()` で EEPROM のデスクリプションを指定して開ける。デフォルト VID/PID は `0x0403` / `0x6010`。
+`RE1Controller` と同一のシグネチャで `open()` / `openByDescription()` / `openBySerial()` / `openByIndex()` / `openByBusAddr()` / `close()` を提供する。デフォルト VID/PID は `0x0403` / `0x6010`。
 
 ---
 

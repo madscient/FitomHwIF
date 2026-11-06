@@ -10,6 +10,7 @@ add_executable(fitomhwif_tests
     test_msxgca.cpp
     test_plugin.cpp
     test_rebirth.cpp
+    test_re1.cpp
     test_re4.cpp
     test_chipwaits.cpp
 )
@@ -20,7 +21,7 @@ target_include_directories(fitomhwif_tests PRIVATE
 target_compile_definitions(fitomhwif_tests PRIVATE
     FITOMHWIF_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
 )
-target_link_libraries(fitomhwif_tests PRIVATE msxgca rebirth chipwaits fitom_hw RE4Controller SPFMController
+target_link_libraries(fitomhwif_tests PRIVATE msxgca rebirth chipwaits fitom_hw RE1Controller RE4Controller SPFMController
                       Catch2::Catch2WithMain)
 # fitom_hw.dll と同じディレクトリに置き、DLL を探せるようにする
 set_target_properties(fitomhwif_tests PROPERTIES

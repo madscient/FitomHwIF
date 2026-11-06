@@ -164,7 +164,7 @@ cmake --build build
 
 ```
 hw::HWControllerBase          (純粋仮想: write / reset / isOpen, 共通実装: writeBlock / streamTimeUs / padUs)
-├── hw::RE1Controller          FT245R — 2フェーズ転送 (コントロールバイト + データバイト)
+├── hw::RE1Controller          FT245R の非同期ビットバング — 3 つの 74HC574 に 4 bit ずつ詰め、/BSEL と /WR を動かす。1 回の書き込みは 16 バイト
 ├── hw::RE4Controller          FT2232D MCU Host Bus Emulation — チャネル A でコマンド。1 回の書き込みは 93h 1 回、/IC は 82h
 ├── hw::SPFMBase               Boost.Asio VCP シリアル
 │     ├── hw::SPFMTower        625000 / 1500000 bps 自動判別
@@ -371,8 +371,9 @@ void HWPlugin_Shutdown();
 
 ## 既知の TODO / 注意事項
 
-- `RE1_IC_RESET` (`RE1Controller.hpp`) のビット位置は回路図未確認のためプレースホルダー (`0x00`)。
-  実機確認後に修正が必要。
+- `RE1Controller` は RE1-MB00(GS) Rev.1.3 と RE1-EXT400 Rev.1.2 の回路図、FT245RN のデータシートと AN232R-01 に照らして書いた。
+  試験は、回路図の配線を写したラッチの模型にバイト列を流して見ている。実機で確かめていないもの (未検証) と根拠は
+  `dev/plan.md` の「試験のときに疑う範囲」の RE1 の項
 - ADPCM 転送失敗は現在 `catch (...) {}` で無視している。
   ロギング機構が用意されたらここで出力する。
 - `HWPlugin_Enumerate` はプロファイルに定義されたインターフェースだけを返す
@@ -416,7 +417,8 @@ void HWPlugin_Shutdown();
   実機で確かめていないもの (未検証) と根拠は `dev/plan.md` の「試験のときに疑う範囲」の RE4 の項
 - チップの書き込みの後の待ち (`chip_waits.json`) で、確かめていないもの (未検証。試験は偽のコントローラと偽の MGA でだけ通している):
   - プリセットの OPM・OPL4・SSG の値 (出所の記録が無い)。資料の無いチップは既定値 (10µs・50µs) で動く
-  - RE1・RE4 で、ホストで空回りした間隔がチップに届く間隔の下限になること
+  - RE4 で、ホストで空回りした間隔がチップに届く間隔の下限になること
+  - RE1 で、1 バイトが 1µs ごとにピンに出て、詰めたバイトの数だけ間が空くこと
   - SPFM Light のファームが受信に追いつき、80h を詰めた数だけ間が空くこと。アドレスと値の間の待ちは置けない
   - プラグインが、スロットのチップ名で引いた表を変換層と MSXGCA に渡すこと (プラグインの試験は装置を開く前で止まる)
   詳しくは `dev/plan.md` の「チップの書き込みの後の待ち」

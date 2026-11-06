@@ -56,7 +56,7 @@ public:
      * @brief 書き込みの流れの時刻 [µs]
      *
      * 2 回呼んだ値の差は、その間にチップの側で少なくとも経った時間になる。既定はホストの時計で、
-     * 1 回の書き込みを同期の転送で送り終えてから戻るコントローラ (RE1・RE4) に当てはまる
+     * 1 回の書き込みを同期の転送で送り終えてから戻るコントローラ (RE4) に当てはまる
      */
     [[nodiscard]] virtual uint64_t streamTimeUs() const {
         using namespace std::chrono;

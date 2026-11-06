@@ -75,7 +75,7 @@ TEST_CASE("plugin: RE:Birth module profile errors are HW_ERR_INVALID_ARG")
         {"RE1", R"({ "slot": 0, "chip": "OPM" })"},                                      // module が無い
         {"RE1", R"({ "slot": 0, "module": "NO-SUCH-MODULE" })"},
         {"RE1", R"({ "slot": 0, "module": "RE1-YM2151", "chip": "OPN" })"},              // 載せられない
-        {"RE1", R"({ "slot": 4, "module": "RE1-YM2151" })"},
+        {"RE1", R"({ "slot": 16, "module": "RE1-YM2151" })"},                            // 0〜15
         {"RE1", R"({ "slot": 0, "module": "RE1-YM2151" }, { "slot": 0, "module": "RE1-YM2203" })"},
         {"RE1", R"({ "slot": 0, "module": "RE1-YM2151", "module_clock": 0 })"},
         {"RE1", R"({ "slot": 0, "module": "RE1-YM2151", "adpcm_ram_kb": 256 })"},         // ADPCM の RAM が無い
@@ -100,6 +100,14 @@ TEST_CASE("plugin: RE:Birth module profile errors are HW_ERR_INVALID_ARG")
 TEST_CASE("plugin: RE4 accepts slots up to 15 (module expander)")
 {
     TempProfile p(rebirthProfile("RE4", R"({ "slot": 15, "module": "RE1-YM2151" })"));
+    CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_OPEN_FAILED);
+    CHECK(HWPlugin_Enumerate() == nullptr);
+}
+
+// RE1-EXT400 は 4 枚まで数珠つなぎにでき、/EXSEL0-3 の番号で 16 枚を選ぶ
+TEST_CASE("plugin: RE1 accepts slots up to 15 (RE1-EXT400)")
+{
+    TempProfile p(rebirthProfile("RE1", R"({ "slot": 15, "module": "RE1-YM2151" })"));
     CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_OPEN_FAILED);
     CHECK(HWPlugin_Enumerate() == nullptr);
 }
