@@ -31,8 +31,8 @@ FITOM core
               │     │     └── SlotInfo[0]  OPL2 slot=0
               │     └── InterfaceInstance [MSXGCA: port=COM5]
               │           ├── hw::MSXGCAController
-              │           ├── SlotInfo[0]  Y8950 slot=0  (FS-CA1)
-              │           └── SlotInfo[1]  SCC   slot=1  (SCC)
+              │           ├── SlotInfo[0]  Y8950 slot=0  (MSE+FS-CA1)
+              │           └── SlotInfo[1]  OPLL  slot=1  (MSE+FS-CA1 の MSE)
               └── HWPlugin_Open → HWDeviceOpaque (InterfaceInstance + SlotInfo への参照)
 ```
 
@@ -229,7 +229,9 @@ FITOM コアは `HWPlugin_Init()` でプロファイルを読み込ませたあ�
 | `hw::SPFMLight` | SPFM Light FM の台 | VCP シリアル | 最大 2 (slot 0–1) |
 | `hw::MSXGCAController` | MSXPLAYer Game Cartridge Adapter + MSX 用の音源カートリッジ | USB CDC シリアル | カートリッジのチップ数による |
 
-MSXGCA で使えるカートリッジ: FM-PAC、FS-CA1、SFG-01、SFG-05、Makoto、MoonSound (FM 部)、SCC、SCC+ (SNATCHER / SD SNATCHER のサウンドカートリッジ)。
+MSXGCA で使えるカートリッジ: MoonSound (FM 部) は MGA に直接挿して使える。FM-PAC、FS-CA1、SFG-01、SFG-05、Makoto、
+SCC、SCC+ (SNATCHER / SD SNATCHER のサウンドカートリッジ) は、MSX SOUND ENHANCER のパススルースロットに挿して使う
+(MGA は音声出力・±12V・正確な 3.579545MHz を持たないため)。MSX SOUND ENHANCER 自身の OPLL と PSG も使える。
 互換機は `msxgca_cartridges.json` に書き足して使う (`docs/profile-reference.md` の「MSXGCA のカートリッジ定義」)。
 
 ---

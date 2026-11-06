@@ -61,32 +61,82 @@ TEST_CASE("plugin: MSXGCA profile errors are HW_ERR_INVALID_ARG")
         CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_INVALID_ARG);
     }
     {
-        TempProfile p(profile(R"({ "slot": 0, "cartridge": "FM-PAC", "chip": "OPM" })"));
+        // MGA に直接挿して使えないカートリッジには、単体の定義が無い
+        TempProfile p(profile(R"({ "slot": 0, "cartridge": "FM-PAC" })"));
         CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_INVALID_ARG);
     }
     {
-        TempProfile p(profile(R"({ "slot": 0, "cartridge": "FM-PAC", "cartridge_slot": 3 })"));
+        TempProfile p(profile(R"({ "slot": 0, "cartridge": "MSE+FM-PAC", "chip": "OPM" })"));
         CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_INVALID_ARG);
     }
     {
-        TempProfile p(profile(R"({ "slot": 0, "cartridge": "FM-PAC" }, { "slot": 1, "cartridge": "SCC" })"));
+        TempProfile p(profile(R"({ "slot": 0, "cartridge": "MSE+FM-PAC" })"));  // チップが 3 つあるのに chip が無い
         CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_INVALID_ARG);
     }
     {
-        TempProfile p(profile(R"({ "slot": 0, "cartridge": "FM-PAC" }, { "slot": 0, "cartridge": "FM-PAC" })"));
+        TempProfile p(profile(R"({ "slot": 0, "cartridge": "MSE+FM-PAC", "chip": "OPLL" })"));  // OPLL が 2 つある
+        CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_INVALID_ARG);
+    }
+    {
+        TempProfile p(profile(R"({ "slot": 0, "cartridge": "MoonSound", "cartridge_slot": 3 })"));
+        CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_INVALID_ARG);
+    }
+    {
+        TempProfile p(profile(R"({ "slot": 0, "cartridge": "MoonSound" }, { "slot": 1, "cartridge": "MSE+SCC", "chip": "SCC" })"));
+        CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_INVALID_ARG);
+    }
+    {
+        TempProfile p(profile(R"({ "slot": 0, "cartridge": "MoonSound" }, { "slot": 0, "cartridge": "MoonSound" })"));
+        CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_INVALID_ARG);
+    }
+    {
+        // MoonSound にはスロットのクロックで動くチップが無い
+        TempProfile p(profile(R"({ "slot": 0, "cartridge": "MoonSound", "slot_clock": 3579545 })"));
+        CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_INVALID_ARG);
+    }
+    {
+        TempProfile p(profile(R"({ "slot": 0, "cartridge": "MSE+FM-PAC", "chip": "MSE/OPLL", "slot_clock": 3579545 },
+                                 { "slot": 1, "cartridge": "MSE+FM-PAC", "chip": "FM-PAC/OPLL", "slot_clock": 4000000 })"));
+        CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_INVALID_ARG);
+    }
+    {
+        TempProfile p(profile(R"({ "slot": 0, "cartridge": "MSE", "chip": "MSE/OPLL", "slot_clock": 0 })"));
+        CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_INVALID_ARG);
+    }
+    {
+        // MSE の OPLL に ADPCM の RAM は無い
+        TempProfile p(profile(R"({ "slot": 0, "cartridge": "MSE+FS-CA1", "chip": "MSE/OPLL", "adpcm_ram_kb": 256 })"));
+        CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_INVALID_ARG);
+    }
+    for (int kb : {0, 257}) {
+        TempProfile p(profile(R"({ "slot": 0, "cartridge": "MSE+FS-CA1", "chip": "Y8950", "adpcm_ram_kb": )" +
+                              std::to_string(kb) + " }"));
         CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_INVALID_ARG);
     }
     {
         TempProfile p(R"({ "msxgca_cartridges": "no_such_file.json",
-            "interfaces": [ { "type": "MSXGCA", "port": "x", "slots": [ { "slot": 0, "cartridge": "FM-PAC" } ] } ] })");
+            "interfaces": [ { "type": "MSXGCA", "port": "x", "slots": [ { "slot": 0, "cartridge": "MoonSound" } ] } ] })");
         CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_INVALID_ARG);
     }
     CHECK(HWPlugin_Enumerate() == nullptr);
 }
 
+// 開くところまで進むので、プロファイルの読み取りが通ったことも分かる
 TEST_CASE("plugin: a port that is not an MGA is not opened")
 {
-    TempProfile p(profile(R"({ "slot": 0, "cartridge": "FM-PAC" })"));
-    CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_OPEN_FAILED);
+    {
+        TempProfile p(profile(R"({ "slot": 0, "cartridge": "MoonSound" })"));
+        CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_OPEN_FAILED);
+    }
+    {
+        TempProfile p(profile(R"({ "slot": 0, "cartridge": "MSE+FM-PAC", "chip": "MSE/OPLL", "slot_clock": 4000000 },
+                                 { "slot": 1, "cartridge": "MSE+FM-PAC", "chip": "SSG" },
+                                 { "slot": 2, "cartridge": "MSE+FM-PAC", "chip": "FM-PAC/OPLL", "slot_clock": 4000000 })"));
+        CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_OPEN_FAILED);
+    }
+    {
+        TempProfile p(profile(R"({ "slot": 0, "cartridge": "MSE+FS-CA1", "chip": "Y8950", "adpcm_ram_kb": 256 })"));
+        CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_OPEN_FAILED);
+    }
     CHECK(HWPlugin_Enumerate() == nullptr);
 }

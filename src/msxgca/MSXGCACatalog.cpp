@@ -146,10 +146,22 @@ ChipPort parsePort(const json& j, const std::string& where)
 
 CartridgeChip parseChip(const json& j, const std::string& where)
 {
-    checkKeys(j, where, {"chip", "clock", "ports"});
+    checkKeys(j, where, {"name", "chip", "clock", "clock_divider", "adpcm_ram_kb", "ports"});
     CartridgeChip c;
-    c.chip  = readString(j, "chip", where);
-    c.clock = static_cast<int>(readNumber(j, "clock", where, 0x7FFFFFFF));
+    c.chip = readString(j, "chip", where);
+    c.name = j.contains("name") ? readString(j, "name", where) : c.chip;
+    if (j.contains("clock") && j.at("clock").is_string() && j.at("clock").get<std::string>() == "slot") {
+        c.onSlotClock  = true;
+        c.clockDivider = static_cast<int>(readNumberOr(j, "clock_divider", where, 64, 1));
+        if (c.clockDivider == 0) bad(where + ".clock_divider", "must not be 0");
+    } else {
+        c.clock = static_cast<int>(readNumber(j, "clock", where, 0x7FFFFFFF));
+        if (j.contains("clock_divider")) bad(where + ".clock_divider", "needs \"clock\": \"slot\"");
+    }
+    if (j.contains("adpcm_ram_kb")) {
+        c.adpcmRamKb = static_cast<unsigned>(readNumber(j, "adpcm_ram_kb", where, CartridgeChip::kMaxAdpcmRamKb));
+        if (c.adpcmRamKb == 0) bad(where + ".adpcm_ram_kb", "must not be 0");
+    }
     const json& ports = readArray(j, "ports", where);
     if (ports.empty()) bad(where + ".ports", "must not be empty");
     if (ports.size() > 0x100) bad(where + ".ports", "at most 256 ports");
@@ -160,11 +172,13 @@ CartridgeChip parseChip(const json& j, const std::string& where)
 
 CartridgeDef parseCartridge(const json& j, const std::string& where)
 {
-    checkKeys(j, where, {"name", "description", "power_on_wait_ms", "init", "chips"});
+    checkKeys(j, where, {"name", "description", "power_on_wait_ms", "slot_clock", "init", "chips"});
     CartridgeDef d;
     d.name = readString(j, "name", where);
     if (j.contains("description")) d.description = readString(j, "description", where);
     d.powerOnWaitMs = static_cast<unsigned>(readNumberOr(j, "power_on_wait_ms", where, 60000, 0));
+    d.slotClock     = static_cast<int>(readNumberOr(j, "slot_clock", where, 0x7FFFFFFF, 0));
+    if (j.contains("slot_clock") && d.slotClock == 0) bad(where + ".slot_clock", "must not be 0");
     if (j.contains("init")) {
         const json& init = readArray(j, "init", where);
         for (std::size_t i = 0; i < init.size(); ++i)
@@ -175,20 +189,48 @@ CartridgeDef parseCartridge(const json& j, const std::string& where)
     std::set<std::string> seen;
     for (std::size_t i = 0; i < chips.size(); ++i) {
         CartridgeChip c = parseChip(chips[i], where + ".chips[" + std::to_string(i) + "]");
-        if (!seen.insert(c.chip).second)
-            bad(where + ".chips[" + std::to_string(i) + "]", "duplicate chip \"" + c.chip + "\"");
+        if (!seen.insert(c.name).second)
+            bad(where + ".chips[" + std::to_string(i) + "]", "duplicate chip name \"" + c.name + "\"");
         d.chips.push_back(std::move(c));
     }
+    // スロットのクロックは MGA からは正確に出ないので、使うなら定義に値が要る
+    if (d.usesSlotClock() && d.slotClock == 0) bad(where + ".slot_clock", "is required by a chip on the slot clock");
+    if (!d.usesSlotClock() && d.slotClock != 0) bad(where + ".slot_clock", "no chip is on the slot clock");
     return d;
 }
 
 } // namespace
 
-const CartridgeChip* CartridgeDef::findChip(const std::string& chip) const
+bool CartridgeDef::usesSlotClock() const
 {
     for (const auto& c : chips)
-        if (c.chip == chip) return &c;
-    return nullptr;
+        if (c.onSlotClock) return true;
+    return false;
+}
+
+std::size_t CartridgeDef::chipIndex(const std::string& key) const
+{
+    for (std::size_t i = 0; i < chips.size(); ++i)
+        if (chips[i].name == key) return i;
+    std::size_t found = chips.size();
+    int matches = 0;
+    for (std::size_t i = 0; i < chips.size(); ++i) {
+        if (chips[i].chip == key) {
+            found = i;
+            ++matches;
+        }
+    }
+    if (matches == 0) throw HWError("MSXGCA: \"" + name + "\" has no chip \"" + key + "\"");
+    if (matches > 1)
+        throw HWError("MSXGCA: \"" + name + "\" has more than one " + key + "; give the chip name");
+    return found;
+}
+
+int CartridgeDef::chipClock(std::size_t index, int slotClockOverride) const
+{
+    const CartridgeChip& c = chips.at(index);
+    if (!c.onSlotClock) return c.clock;
+    return (slotClockOverride > 0 ? slotClockOverride : slotClock) / c.clockDivider;
 }
 
 CartridgeCatalog CartridgeCatalog::parse(const nlohmann::json& root)

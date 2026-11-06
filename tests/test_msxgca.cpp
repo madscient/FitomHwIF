@@ -1,3 +1,4 @@
+#include "AdpcmLoader.hpp"
 #include "MSXGCAController.hpp"
 #include "fake/FakeMga.hpp"
 
@@ -6,6 +7,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <utility>
 
 using hw::BusSpace;
 using hw::CartridgeCatalog;
@@ -41,8 +43,9 @@ CartridgeCatalog presets()
     return CartridgeCatalog::load(std::filesystem::path(FITOMHWIF_SOURCE_DIR) / "msxgca_cartridges.json");
 }
 
-MSXGCASlotConfig slotOf(const CartridgeCatalog& cat, const std::string& name, uint8_t slotNo = 0,
-                        int cartridgeSlot = 1, std::size_t chipIndex = 0)
+// chip が空なら、カートリッジの最初のチップ
+MSXGCASlotConfig slotOf(const CartridgeCatalog& cat, const std::string& name, const std::string& chip = "",
+                        uint8_t slotNo = 0, int cartridgeSlot = 1)
 {
     const hw::CartridgeDef* d = cat.find(name);
     REQUIRE(d != nullptr);
@@ -50,7 +53,7 @@ MSXGCASlotConfig slotOf(const CartridgeCatalog& cat, const std::string& name, ui
     c.slotNo        = slotNo;
     c.cartridgeSlot = cartridgeSlot;
     c.cartridge     = *d;
-    c.chipIndex     = chipIndex;
+    c.chipIndex     = chip.empty() ? 0 : d->chipIndex(chip);
     return c;
 }
 
@@ -81,43 +84,121 @@ bool isWrite(const BusOp& op, bool mem, uint16_t address, uint8_t data)
 TEST_CASE("presets: every listed cartridge parses")
 {
     CartridgeCatalog cat = presets();
-    for (const char* name : {"FM-PAC", "FS-CA1", "SFG-01", "SFG-05", "Makoto", "MoonSound", "SCC", "SCC+"}) {
+    const char* names[] = {"MoonSound", "MSE", "MSE+FM-PAC", "MSE+FS-CA1", "MSE+SFG-01", "MSE+SFG-05",
+                           "MSE+Makoto", "MSE+MoonSound", "MSE+SCC", "MSE+SCC+"};
+    for (const char* name : names) {
         INFO(name);
         CHECK(cat.find(name) != nullptr);
     }
-    CHECK(cat.cartridges().size() == 8);
+    CHECK(cat.cartridges().size() == 10);
+    // MGA に直接挿して使えないカートリッジは、単体では定義しない
+    for (const char* name : {"FM-PAC", "FS-CA1", "SFG-01", "SFG-05", "Makoto", "SCC", "SCC+"}) {
+        INFO(name);
+        CHECK(cat.find(name) == nullptr);
+    }
 }
 
 TEST_CASE("presets: register map of each cartridge")
 {
     CartridgeCatalog cat = presets();
-    const auto& opll = cat.find("FM-PAC")->chips.at(0);
-    CHECK(opll.chip == "OPLL");
-    CHECK(opll.ports.at(0).space == BusSpace::Mem);
-    CHECK(opll.ports.at(0).address == 0x7FF4);
-    CHECK(opll.ports.at(0).data == 0x7FF5);
+    auto chipOf = [&](const char* cart, const char* chip) -> const hw::CartridgeChip& {
+        const hw::CartridgeDef* d = cat.find(cart);
+        REQUIRE(d != nullptr);
+        return d->chips.at(d->chipIndex(chip));
+    };
 
-    const auto* ca1 = cat.find("FS-CA1");
+    // MSE の 2 チップはどの組み合わせでも同じ
+    for (const char* name : {"MSE", "MSE+FM-PAC", "MSE+FS-CA1", "MSE+SFG-01", "MSE+SFG-05",
+                             "MSE+Makoto", "MSE+MoonSound", "MSE+SCC", "MSE+SCC+"}) {
+        INFO(name);
+        const auto& opll = chipOf(name, "MSE/OPLL");
+        CHECK(opll.chip == "OPLL");
+        CHECK(opll.ports.at(0).space == BusSpace::Io);
+        CHECK(opll.ports.at(0).address == 0x7C);
+        CHECK(opll.ports.at(0).data == 0x7D);
+        const auto& ssg = chipOf(name, "MSE/SSG");
+        CHECK(ssg.chip == "SSG");
+        CHECK(ssg.ports.at(0).space == BusSpace::Io);
+        CHECK(ssg.ports.at(0).address == 0xA0);
+        CHECK(ssg.ports.at(0).data == 0xA1);
+    }
+
+    const auto& fmpac = chipOf("MSE+FM-PAC", "FM-PAC/OPLL");
+    CHECK(fmpac.ports.at(0).space == BusSpace::Mem);
+    CHECK(fmpac.ports.at(0).address == 0x7FF4);
+    CHECK(fmpac.ports.at(0).data == 0x7FF5);
+
+    const auto* ca1 = cat.find("MSE+FS-CA1");
     REQUIRE(ca1->init.size() == 1);
     CHECK(ca1->init[0].space == BusSpace::Mem);
     CHECK(ca1->init[0].address == 0x7FFF);
     CHECK(ca1->init[0].data == 0x01);
-    CHECK(ca1->chips.at(0).ports.at(0).address == 0xC0);
+    CHECK(chipOf("MSE+FS-CA1", "Y8950").ports.at(0).address == 0xC0);
 
-    const auto& opl4 = cat.find("MoonSound")->chips.at(0);
-    REQUIRE(opl4.ports.size() == 3);
-    CHECK(opl4.ports[0].address == 0xC4);
-    CHECK(opl4.ports[1].address == 0xC6);
-    CHECK(opl4.ports[2].address == 0x7E);
+    for (const char* name : {"MSE+SFG-01", "MSE+SFG-05"}) {
+        INFO(name);
+        CHECK(chipOf(name, "OPM").ports.at(0).space == BusSpace::Mem);
+        CHECK(chipOf(name, "OPM").ports.at(0).address == 0x3FF0);
+    }
 
-    const auto& opna = cat.find("Makoto")->chips.at(0);
+    for (const char* name : {"MoonSound", "MSE+MoonSound"}) {
+        INFO(name);
+        const auto& opl4 = chipOf(name, "OPL4");
+        REQUIRE(opl4.ports.size() == 3);
+        CHECK(opl4.ports[0].address == 0xC4);
+        CHECK(opl4.ports[1].address == 0xC6);
+        CHECK(opl4.ports[2].address == 0x7E);
+    }
+
+    const auto& opna = chipOf("MSE+Makoto", "OPNA");
     REQUIRE(opna.ports.size() == 2);
     CHECK(opna.ports[0].address == 0x14);
     CHECK(opna.ports[1].address == 0x16);
 
-    CHECK(cat.find("SCC")->chips.at(0).ports.at(0).address == 0x9800);
-    CHECK(cat.find("SCC+")->chips.at(0).ports.at(0).address == 0xB800);
-    CHECK(cat.find("SCC+")->chips.at(0).chip == "SCCP");
+    CHECK(chipOf("MSE+SCC", "SCC").ports.at(0).address == 0x9800);
+    CHECK(chipOf("MSE+SCC+", "SCCP").ports.at(0).address == 0xB800);
+}
+
+TEST_CASE("presets: clocks, with and without the profile's slot_clock")
+{
+    CartridgeCatalog cat = presets();
+    auto clockOf = [&](const char* cart, const char* chip, int slotClock) {
+        const hw::CartridgeDef* d = cat.find(cart);
+        REQUIRE(d != nullptr);
+        return d->chipClock(d->chipIndex(chip), slotClock);
+    };
+    // スロットのクロックで動くチップ
+    const std::pair<const char*, const char*> onSlot[] = {
+        {"MSE", "MSE/OPLL"}, {"MSE+FM-PAC", "FM-PAC/OPLL"}, {"MSE+FS-CA1", "Y8950"},
+        {"MSE+SFG-01", "OPM"}, {"MSE+SFG-05", "OPM"}, {"MSE+SCC", "SCC"}, {"MSE+SCC+", "SCCP"}};
+    for (const auto& [cart, chip] : onSlot) {
+        INFO(cart << " " << chip);
+        CHECK(clockOf(cart, chip, 0) == 3579545);
+        CHECK(clockOf(cart, chip, 4000000) == 4000000);
+    }
+    // YMZ294 は内部で 2 分周するので、FITOM には半分を渡す
+    CHECK(clockOf("MSE+FS-CA1", "MSE/SSG", 0) == 1789772);
+    CHECK(clockOf("MSE+FS-CA1", "MSE/SSG", 4000000) == 2000000);
+    // 自前のクロックは slot_clock に左右されない
+    CHECK(clockOf("MSE+Makoto", "OPNA", 0) == 8000000);
+    CHECK(clockOf("MSE+Makoto", "OPNA", 4000000) == 8000000);
+    CHECK(clockOf("MSE+MoonSound", "OPL4", 4000000) == 33868800);
+    CHECK(clockOf("MoonSound", "OPL4", 0) == 33868800);
+    CHECK_FALSE(cat.find("MoonSound")->usesSlotClock());
+}
+
+TEST_CASE("catalog: a chip is chosen by its name, or by its type when only one has it")
+{
+    CartridgeCatalog cat = presets();
+    const hw::CartridgeDef* d = cat.find("MSE+FM-PAC");
+    REQUIRE(d != nullptr);
+    CHECK(d->chipIndex("MSE/OPLL") == 0);
+    CHECK(d->chipIndex("MSE/SSG") == 1);
+    CHECK(d->chipIndex("FM-PAC/OPLL") == 2);
+    CHECK(d->chipIndex("SSG") == 1);
+    CHECK_THROWS_AS(d->chipIndex("OPLL"), hw::HWError);  // 2 つあって決まらない
+    CHECK_THROWS_AS(d->chipIndex("OPM"), hw::HWError);
+    CHECK(cat.find("MoonSound")->chipIndex("OPL4") == 0);
 }
 
 TEST_CASE("catalog: malformed definitions are rejected")
@@ -148,6 +229,47 @@ TEST_CASE("catalog: malformed definitions are rejected")
     j["_comment"] = "ignored";
     j["cartridges"][0]["_note"] = "ignored";
     CHECK_NOTHROW(CartridgeCatalog::parse(j));
+}
+
+TEST_CASE("catalog: slot clock and chip names are checked")
+{
+    auto base = [] {
+        return json::parse(R"({"cartridges":[{"name":"X","slot_clock":3579545,"chips":[
+            {"name":"A/OPLL","chip":"OPLL","clock":"slot",
+             "ports":[{"type":"latch","space":"io","address":"0x7C","data":"0x7D"}]},
+            {"name":"B/OPLL","chip":"OPLL","clock":3579545,
+             "ports":[{"type":"latch","space":"mem","address":"0x7FF4","data":"0x7FF5"}]}]}]})");
+    };
+    CHECK_NOTHROW(CartridgeCatalog::parse(base()));
+
+    auto j = base();
+    j["cartridges"][0].erase("slot_clock");  // スロットのクロックで動くチップがあるのに値が無い
+    CHECK_THROWS_AS(CartridgeCatalog::parse(j), hw::HWError);
+
+    j = base();
+    j["cartridges"][0]["chips"][0]["clock"] = 3579545;  // スロットのクロックで動くチップが無いのに値がある
+    CHECK_THROWS_AS(CartridgeCatalog::parse(j), hw::HWError);
+
+    j = base();
+    j["cartridges"][0]["chips"][1]["clock_divider"] = 2;  // 自前のクロックに分周は書けない
+    CHECK_THROWS_AS(CartridgeCatalog::parse(j), hw::HWError);
+
+    j = base();
+    j["cartridges"][0]["chips"][0]["clock_divider"] = 0;
+    CHECK_THROWS_AS(CartridgeCatalog::parse(j), hw::HWError);
+
+    j = base();
+    j["cartridges"][0]["chips"][1]["name"] = "A/OPLL";
+    CHECK_THROWS_AS(CartridgeCatalog::parse(j), hw::HWError);
+
+    j = base();
+    j["cartridges"][0]["chips"][0].erase("name");
+    j["cartridges"][0]["chips"][1].erase("name");  // 名前を省くと chip が名前になり、重なる
+    CHECK_THROWS_AS(CartridgeCatalog::parse(j), hw::HWError);
+
+    j = base();
+    j["cartridges"][0]["chips"][0]["clock"] = "slow";
+    CHECK_THROWS_AS(CartridgeCatalog::parse(j), hw::HWError);
 }
 
 // ─── スクリプトの符号 ───────────────────────────────────────────────────────
@@ -182,7 +304,7 @@ TEST_CASE("open: resync, check cartridge, power on, init writes; close: power of
     f->preload("leftover of a previous run\nOK\n");
     CartridgeCatalog cat = presets();
     {
-        auto c = open(f, {slotOf(cat, "FS-CA1")});
+        auto c = open(f, {slotOf(cat, "MSE+FS-CA1", "FS-CA1/Y8950")});
         CHECK(c->isOpen());
         auto lk = f->lock();
         REQUIRE(f->commands.size() >= 4);
@@ -212,7 +334,7 @@ TEST_CASE("open: missing cartridge stops before power on")
     auto f = std::make_shared<FakeMga>();
     f->schk = "0000";
     CartridgeCatalog cat = presets();
-    CHECK_THROWS_AS(open(f, {slotOf(cat, "FM-PAC")}), hw::HWError);
+    CHECK_THROWS_AS(open(f, {slotOf(cat, "MSE+FM-PAC", "FM-PAC/OPLL")}), hw::HWError);
     auto lk = f->lock();
     CHECK(std::find(f->commands.begin(), f->commands.end(), "SPON") == f->commands.end());
 }
@@ -221,7 +343,7 @@ TEST_CASE("open: two cartridges in one MGA slot are rejected")
 {
     auto f = std::make_shared<FakeMga>();
     CartridgeCatalog cat = presets();
-    CHECK_THROWS_AS(open(f, {slotOf(cat, "FM-PAC", 0, 1), slotOf(cat, "SCC", 1, 1)}), hw::HWError);
+    CHECK_THROWS_AS(open(f, {slotOf(cat, "MSE+FM-PAC", "FM-PAC/OPLL", 0, 1), slotOf(cat, "MSE+SCC", "SCC", 1, 1)}), hw::HWError);
 }
 
 // ─── 書き込み ────────────────────────────────────────────────────────────────
@@ -230,7 +352,7 @@ TEST_CASE("latch: address and data go to the mapped registers with the chip's wa
 {
     auto f = std::make_shared<FakeMga>();
     CartridgeCatalog cat = presets();
-    auto c = open(f, {slotOf(cat, "FM-PAC")});
+    auto c = open(f, {slotOf(cat, "MSE+FM-PAC", "FM-PAC/OPLL")});
     c->write(0, 0x10, 0x55);
     c->write(0, 0x20, 0x11);
     c->flush();
@@ -253,7 +375,7 @@ TEST_CASE("latch: waits are not inserted between different chips")
     auto f = std::make_shared<FakeMga>();
     f->schk = "0110";
     CartridgeCatalog cat = presets();
-    auto c = open(f, {slotOf(cat, "FS-CA1", 0, 1), slotOf(cat, "FM-PAC", 1, 2)});
+    auto c = open(f, {slotOf(cat, "MSE+FS-CA1", "Y8950", 0, 1), slotOf(cat, "MSE+FM-PAC", "FM-PAC/OPLL", 1, 2)});
     {
         auto lk = f->lock();
         f->bus.clear();
@@ -270,11 +392,35 @@ TEST_CASE("latch: waits are not inserted between different chips")
     CHECK(w[2].timeUs - w[1].timeUs < 24);
 }
 
+TEST_CASE("latch: MSE and the cartridge in its pass-through slot share one MGA slot")
+{
+    auto f = std::make_shared<FakeMga>();
+    CartridgeCatalog cat = presets();
+    auto c = open(f, {slotOf(cat, "MSE+FS-CA1", "MSE/OPLL", 0, 1), slotOf(cat, "MSE+FS-CA1", "MSE/SSG", 1, 1),
+                      slotOf(cat, "MSE+FS-CA1", "Y8950", 2, 1)});
+    {
+        auto lk = f->lock();
+        f->bus.clear();
+    }
+    c->write(0, 0x10, 0x55);
+    c->write(1, 0x07, 0x38);
+    c->write(2, 0x01, 0x20);
+    c->flush();
+    auto w = writes(*f);
+    REQUIRE(w.size() == 6);
+    CHECK(isWrite(w[0], false, 0x7C, 0x10));
+    CHECK(isWrite(w[1], false, 0x7D, 0x55));
+    CHECK(isWrite(w[2], false, 0xA0, 0x07));
+    CHECK(isWrite(w[3], false, 0xA1, 0x38));
+    CHECK(isWrite(w[4], false, 0xC0, 0x01));
+    CHECK(isWrite(w[5], false, 0xC1, 0x20));
+}
+
 TEST_CASE("latch: a_high selects the port")
 {
     auto f = std::make_shared<FakeMga>();
     CartridgeCatalog cat = presets();
-    auto c = open(f, {slotOf(cat, "Makoto")});
+    auto c = open(f, {slotOf(cat, "MSE+Makoto", "OPNA")});
     c->write(0, 0x29, 0x80, 0);
     c->write(0, 0x10, 0x01, 1);
     CHECK_THROWS_AS(c->write(0, 0x00, 0x00, 2), hw::HWError);
@@ -292,7 +438,7 @@ TEST_CASE("window: SCC and SCC+ write base + register in their MGA slots")
     auto f = std::make_shared<FakeMga>();
     f->schk = "0110";
     CartridgeCatalog cat = presets();
-    auto c = open(f, {slotOf(cat, "SCC", 0, 1), slotOf(cat, "SCC+", 1, 2)});
+    auto c = open(f, {slotOf(cat, "MSE+SCC", "SCC", 0, 1), slotOf(cat, "MSE+SCC+", "SCCP", 1, 2)});
 
     auto init = writes(*f);
     REQUIRE(init.size() == 3);
@@ -367,7 +513,7 @@ TEST_CASE("pipeline: many writes span regions without overwriting a pending scri
 {
     auto f = std::make_shared<FakeMga>();
     CartridgeCatalog cat = presets();
-    auto c = open(f, {slotOf(cat, "FS-CA1")});
+    auto c = open(f, {slotOf(cat, "MSE+FS-CA1", "FS-CA1/Y8950")});
     {
         auto lk = f->lock();
         f->bus.clear();
@@ -398,7 +544,7 @@ TEST_CASE("reset: SRST then the init writes again")
 {
     auto f = std::make_shared<FakeMga>();
     CartridgeCatalog cat = presets();
-    auto c = open(f, {slotOf(cat, "FS-CA1")});
+    auto c = open(f, {slotOf(cat, "MSE+FS-CA1", "FS-CA1/Y8950")});
     c->reset();
     auto lk = f->lock();
     CHECK(f->resets == 2);  // 開くときの 1 回と reset の 1 回
@@ -414,7 +560,7 @@ TEST_CASE("timeout: MGA that stops responding is reported")
     CartridgeCatalog cat = presets();
     auto o = fastOptions();
     o.responseTimeout = std::chrono::milliseconds(100);
-    auto c = open(f, {slotOf(cat, "FM-PAC")}, o);
+    auto c = open(f, {slotOf(cat, "MSE+FM-PAC", "FM-PAC/OPLL")}, o);
     {
         auto lk = f->lock();
         f->respond = false;
@@ -428,9 +574,143 @@ TEST_CASE("shutdown: later writes fail")
 {
     auto f = std::make_shared<FakeMga>();
     CartridgeCatalog cat = presets();
-    auto c = open(f, {slotOf(cat, "FM-PAC")});
+    auto c = open(f, {slotOf(cat, "MSE+FM-PAC", "FM-PAC/OPLL")});
     c->shutdown();
     CHECK_FALSE(c->isOpen());
     CHECK_THROWS_AS(c->write(0, 0x10, 0x55), hw::HWError);
     CHECK_NOTHROW(c->shutdown());
+}
+
+// ─── ADPCM の転送 ───────────────────────────────────────────────────────────
+
+namespace {
+
+using RegWrite = std::pair<uint8_t, uint8_t>;
+
+// I/O の latch の書き込みを (レジスタ, 値) の組に戻す
+std::vector<RegWrite> latchWrites(const std::vector<BusOp>& w, uint16_t addressPort, uint16_t dataPort)
+{
+    std::vector<RegWrite> out;
+    for (std::size_t i = 0; i + 1 < w.size(); ++i) {
+        if (!w[i].mem && w[i].address == addressPort && !w[i + 1].mem && w[i + 1].address == dataPort) {
+            out.emplace_back(w[i].data, w[i + 1].data);
+            ++i;
+        }
+    }
+    return out;
+}
+
+std::vector<uint8_t> pcm(std::size_t n)
+{
+    std::vector<uint8_t> d(n);
+    for (std::size_t i = 0; i < n; ++i) d[i] = static_cast<uint8_t>(i * 7 + 1);
+    return d;
+}
+
+} // namespace
+
+// 期待値は Y8950 のレジスタの配置 (openMSX の Y8950Adpcm.cc の writeReg) から書く:
+// 04h フラグ、07h START/REC/MEMDATA/…/RESET、08h …/64K/ROM、09h/0Ah 開始、0Bh/0Ch 終了、0Fh データ。
+// アドレスの 1 単位は 4 バイト
+TEST_CASE("adpcm: Y8950 enters memory write mode and writes start, stop and data")
+{
+    auto f = std::make_shared<FakeMga>();
+    CartridgeCatalog cat = presets();
+    auto c = open(f, {slotOf(cat, "MSE+FS-CA1", "Y8950")});
+    {
+        auto lk = f->lock();
+        f->bus.clear();
+    }
+    std::vector<hw::AdpcmVoice> voices(128);
+    const auto data = pcm(64);
+    hw::loadAdpcmDelta(*c, 0, hw::ChipAdpcmRegmap::y8950(), voices, 0, data.data(), data.size());
+    c->flush();
+
+    const auto r = latchWrites(writes(*f), 0xC0, 0xC1);
+    std::vector<RegWrite> want = {
+        {0x04, 0x00}, {0x04, 0x80}, {0x07, 0x01}, {0x07, 0x60}, {0x08, 0x00},
+        {0x09, 0x00}, {0x0A, 0x00}, {0x0B, 0x0F}, {0x0C, 0x00}};  // 64 バイト = 16 単位、終了は 15
+    for (uint8_t b : data) want.emplace_back(0x0F, b);
+    want.push_back({0x07, 0x01});
+    want.push_back({0x07, 0x00});
+    CHECK(r == want);
+}
+
+TEST_CASE("adpcm: data beyond the RAM is not written")
+{
+    auto f = std::make_shared<FakeMga>();
+    CartridgeCatalog cat = presets();
+    auto c = open(f, {slotOf(cat, "MSE+FS-CA1", "Y8950")});
+    {
+        auto lk = f->lock();
+        f->bus.clear();
+    }
+    std::vector<hw::AdpcmVoice> voices(128);
+    const auto data = pcm(1500);
+    hw::loadAdpcmDelta(*c, 0, hw::ChipAdpcmRegmap::y8950(), voices, 0, data.data(), data.size(), 1024);
+    c->flush();
+
+    const auto r = latchWrites(writes(*f), 0xC0, 0xC1);
+    std::size_t memWrites = 0;
+    for (const auto& [reg, val] : r)
+        if (reg == 0x0F) ++memWrites;
+    CHECK(memWrites == 1024);
+    // 1024 バイト = 256 単位、終了は 255
+    CHECK(std::find(r.begin(), r.end(), RegWrite{0x0B, 0xFF}) != r.end());
+    CHECK(std::find(r.begin(), r.end(), RegWrite{0x0C, 0x00}) != r.end());
+    REQUIRE(r.size() >= 2);
+    CHECK(r[r.size() - 3] == RegWrite{0x0F, data[1023]});
+}
+
+// OPNA の ADPCM-B はポート 1 の側にある (00h コントロール 1、01h コントロール 2、02h〜05h 開始・終了、08h データ、
+// 0Ch/0Dh リミット、10h フラグ)。Makoto のポート 1 は I/O 16h/17h
+TEST_CASE("adpcm: OPNA writes the ADPCM-B registers on port 1")
+{
+    auto f = std::make_shared<FakeMga>();
+    CartridgeCatalog cat = presets();
+    auto c = open(f, {slotOf(cat, "MSE+Makoto", "OPNA")});
+    {
+        auto lk = f->lock();
+        f->bus.clear();
+    }
+    std::vector<hw::AdpcmVoice> voices(128);
+    const auto data = pcm(64);
+    hw::loadAdpcmDelta(*c, 0, hw::ChipAdpcmRegmap::opna(), voices, 0, data.data(), data.size());
+    c->flush();
+
+    CHECK(latchWrites(writes(*f), 0x14, 0x15).empty());
+    const auto r = latchWrites(writes(*f), 0x16, 0x17);
+    REQUIRE(r.size() == 11 + 64 + 2);
+    const uint8_t regs[] = {0x10, 0x10, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x0C, 0x0D};
+    for (std::size_t i = 0; i < 11; ++i) {
+        INFO(i);
+        CHECK(r[i].first == regs[i]);
+    }
+    CHECK(r[1].second == 0x80);
+    CHECK(r[3].second == 0x60);
+    CHECK(r[5].second == 0x00);
+    CHECK(r[6].second == 0x00);
+    for (std::size_t i = 0; i < 64; ++i) CHECK(r[11 + i] == RegWrite{0x08, data[i]});
+    CHECK(r[75] == RegWrite{0x00, 0x01});
+    CHECK(r[76] == RegWrite{0x00, 0x00});
+}
+
+TEST_CASE("presets: ADPCM RAM of the FS-CA1 is 32KB")
+{
+    CartridgeCatalog cat = presets();
+    const hw::CartridgeDef* d = cat.find("MSE+FS-CA1");
+    REQUIRE(d != nullptr);
+    CHECK(d->chips.at(d->chipIndex("Y8950")).adpcmRamKb == 32);
+    CHECK(d->chips.at(d->chipIndex("MSE/OPLL")).adpcmRamKb == 0);
+    const hw::CartridgeDef* makoto = cat.find("MSE+Makoto");
+    REQUIRE(makoto != nullptr);
+    CHECK(makoto->chips.at(makoto->chipIndex("OPNA")).adpcmRamKb == 256);
+
+    auto j = json::parse(R"({"cartridges":[{"name":"X","chips":[{"chip":"Y8950","clock":3579545,"adpcm_ram_kb":256,
+        "ports":[{"type":"latch","space":"io","address":"0xC0","data":"0xC1"}]}]}]})");
+    CHECK_NOTHROW(CartridgeCatalog::parse(j));
+    j["cartridges"][0]["chips"][0]["adpcm_ram_kb"] = 0;
+    CHECK_THROWS_AS(CartridgeCatalog::parse(j), hw::HWError);
+    j["cartridges"][0]["chips"][0]["adpcm_ram_kb"] = 257;
+    CHECK_THROWS_AS(CartridgeCatalog::parse(j), hw::HWError);
 }

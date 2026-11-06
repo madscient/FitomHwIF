@@ -47,19 +47,33 @@ struct ChipPort {
 };
 
 struct CartridgeChip {
-    std::string           chip;
-    int                   clock = 0;
+    std::string           name;               // プロファイルの chip で選ぶ名前。定義で省くと chip と同じ
+    std::string           chip;               // FITOM のチップ名
+    int                   clock = 0;          // 自前のクロック。onSlotClock のときは 0
+    bool                  onSlotClock = false;
+    int                   clockDivider = 1;   // onSlotClock のとき、FITOM に渡すのは slotClock / clockDivider
+    unsigned              adpcmRamKb = 0;     // ADPCM の RAM。0 なら RAM を持たない
     std::vector<ChipPort> ports;
+
+    static constexpr unsigned kMaxAdpcmRamKb = 256;  // Y8950・OPNA の ADPCM が指せる大きさ
 };
 
 struct CartridgeDef {
     std::string                name;
     std::string                description;
     unsigned                   powerOnWaitMs = 0;
+    int                        slotClock = 0;  // onSlotClock のチップが無ければ 0
     std::vector<BusWrite>      init;
     std::vector<CartridgeChip> chips;
 
-    const CartridgeChip* findChip(const std::string& chip) const;
+    bool usesSlotClock() const;
+
+    // key と name が一致するチップ。無ければ chip の種類が key と一致するただ 1 つのチップ。
+    // 見つからないか 1 つに決まらなければ HWError
+    std::size_t chipIndex(const std::string& key) const;
+
+    // slotClock が 0 なら定義の slotClock を使う
+    int chipClock(std::size_t index, int slotClock = 0) const;
 };
 
 // 製品名と音源チップの配置を結び付ける中間の設定ファイル（msxgca_cartridges.json）

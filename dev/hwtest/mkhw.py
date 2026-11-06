@@ -1,8 +1,11 @@
 """実機（MSXGCA）で鳴らすためのプロファイルとテストスイートを RUN_DIR に作る。走らせはしない。
 
-    py mkhw.py RUN_DIR --port COMn --cartridge NAME [--cartridge-slot 1] [--repos DIR]
+    py mkhw.py RUN_DIR --port COMn --cartridge NAME [--chip CHIP ...] [--cartridge-slot 1] [--repos DIR]
 
-NAME は msxgca_cartridges.json の name（FM-PAC、FS-CA1、SFG-01、SFG-05、Makoto、MoonSound、SCC、SCC+）。
+NAME は msxgca_cartridges.json の name（MSE+FM-PAC、MSE+FS-CA1、MoonSound など）。
+鳴らすチップは、省くと MSE のもの（名前が MSE/ で始まる）を除いたすべて。MSE 単体では、パッチのあるチップすべて。
+--chip には、チップの名前（MSE/OPLL など）か、カートリッジに 1 つしかない種類（OPLL など）を書く。
+FMEngineTest はチップの種類でデバイスを開くので、同じ種類のチップは 1 回に 1 つだけ。
 カートリッジは 1 回に 1 本。--port は必須（省くと fitom_hw.dll が VID:PID で MGA を探して電源を入れる）。
 RUN_DIR に fitom_hw.dll と隣のファイル、FMEngineTest.exe、パッチ、hw_<NAME>.json（プロファイル）、
 suite_hw_<NAME>.json を置く。スイートはリアルタイム再生（fitom_hw.dll はオフライン描画を持たない）。
@@ -19,12 +22,35 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 
 
+def chip_name(c):
+    return c.get('name', c['chip'])
+
+
+def find_chip(cart, key):
+    """fitom_hw.dll の CartridgeDef::chipIndex と同じ選び方"""
+    for c in cart['chips']:
+        if chip_name(c) == key:
+            return c
+    hits = [c for c in cart['chips'] if c['chip'] == key]
+    if len(hits) != 1:
+        sys.exit(f'{cart["name"]} に {key} が' + ('無い' if not hits else '2 つ以上ある。名前で書く'))
+    return hits[0]
+
+
+def chip_clock(cart, c):
+    if c['clock'] != 'slot':
+        return c['clock']
+    return cart['slot_clock'] // c.get('clock_divider', 1)
+
+
 def main():
     sys.stdout.reconfigure(encoding='utf-8')
+    sys.stderr.reconfigure(encoding='utf-8')
     ap = argparse.ArgumentParser()
     ap.add_argument('run_dir')
     ap.add_argument('--port', required=True)
     ap.add_argument('--cartridge', required=True)
+    ap.add_argument('--chip', action='append', default=[])
     ap.add_argument('--cartridge-slot', type=int, default=1)
     ap.add_argument('--repos', default=str(HERE.parents[2]))
     ap.add_argument('--plugin-dir', default=str(ROOT / 'build' / 'Release'))
@@ -36,6 +62,16 @@ def main():
     if cart is None:
         sys.exit(f'{a.cartridge} は {plugin_dir / "msxgca_cartridges.json"} に無い')
 
+    if a.chip:
+        chips = [find_chip(cart, k) for k in a.chip]
+    else:
+        chips = [c for c in cart['chips'] if not chip_name(c).startswith('MSE/')]
+        if not chips:
+            chips = [c for c in cart['chips'] if c['chip'] in TARGETS]
+    kinds = [c['chip'] for c in chips]
+    if len(set(kinds)) != len(kinds):
+        sys.exit(f'同じ種類のチップを 2 つ選んでいる（{", ".join(chip_name(c) for c in chips)}）。--chip で 1 つにする')
+
     (run / 'patches').mkdir(parents=True, exist_ok=True)
     for f in plugin_dir.glob('*.dll'):
         shutil.copy2(f, run / f.name)
@@ -44,17 +80,18 @@ def main():
         shutil.copy2(repos / 'FMEngineTest' / 'build' / 'bin' / 'Release' / f, run / f)
 
     slots, opens, patches, total_ms = [], {}, [], 0
-    for i, chip in enumerate(c['chip'] for c in cart['chips']):
+    for i, c in enumerate(chips):
+        chip = c['chip']
         if chip not in TARGETS:
             sys.exit(f'{chip} の試験用パッチが無い（targets.py）')
         patch = TARGETS[chip][0]
         pj = json.loads((HERE / 'patches' / f'{patch}.json').read_text(encoding='utf-8'))
-        clock = next(c['clock'] for c in cart['chips'] if c['chip'] == chip)
+        clock = chip_clock(cart, c)
         if pj['chips'][chip]['clock'] != clock:
             sys.exit(f'{chip}: パッチの clock {pj["chips"][chip]["clock"]} がカートリッジの {clock} と違う。'
                      'FMEngineTest はこのチップを飛ばす')
         shutil.copy2(HERE / 'patches' / f'{patch}.json', run / 'patches' / f'{patch}.json')
-        slots.append({'slot': i, 'cartridge': a.cartridge, 'chip': chip, 'cartridge_slot': a.cartridge_slot})
+        slots.append({'slot': i, 'cartridge': a.cartridge, 'chip': chip_name(c), 'cartridge_slot': a.cartridge_slot})
         opens[chip] = {'type': 'MSXGCA', 'slot': i}
         patches.append(f'patches/{patch}.json')
         s = notes.schedule(HERE / 'patches' / f'{patch}.json')

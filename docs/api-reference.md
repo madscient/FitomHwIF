@@ -284,6 +284,15 @@ const CartridgeDef* find(const std::string& name) const;  // 無ければ nullpt
 ```
 書式が違えば、どこが違うかを添えて `hw::HWError` を送出する。
 
+```cpp
+// CartridgeDef
+std::size_t chipIndex(const std::string& key) const;          // プロファイルの chip と同じ選び方
+int         chipClock(std::size_t index, int slotClock = 0) const;  // slotClock が 0 なら定義の slot_clock
+bool        usesSlotClock() const;                            // "clock": "slot" のチップがあるか
+```
+`chipIndex` は、`key` と名前が一致するチップか、種類が一致するただ 1 つのチップの添字を返す。
+無いか 1 つに決まらなければ `hw::HWError` を送出する。
+
 ---
 
 ### ADPCM メモリローダー (`AdpcmLoader.hpp`)
@@ -308,14 +317,17 @@ struct ChipAdpcmRegmap {
 };
 ```
 OPNA (YM2608) / Y8950 (YM3801) のチップ内蔵 ADPCM-B メモリ書き込みに使うレジスタアドレス一式。
+OPNA はポート 1 (`a_high` = 1) の ADPCM-B のレジスタに書く。Y8950 の 08h は 0 (256Kbit DRAM) で書く。
 
 ```cpp
 void loadAdpcmDelta(HWControllerBase& ctrl, uint8_t slot_no,
                      const ChipAdpcmRegmap& regmap,
                      std::vector<AdpcmVoice>& voices, int prog,
-                     const uint8_t* data, size_t length);
+                     const uint8_t* data, size_t length,
+                     size_t ramBytes = 0);
 ```
 OPNA / Y8950 の ADPCM-B メモリへレジスタ経由で直接書き込む。PCM カタログの `"ADPCM-B"` エントリに対応 (`adpcm_type` = `"OPNA"` / `"Y8950"`)。アドレス単位は bit (÷32)、256Kbit (32KB) 境界ごとに新しい境界へ揃える。
+`ramBytes` が 0 でなければ、RAM に入らない分のデータは書かない。
 
 ```cpp
 void loadAdpcmOpnbB(HWControllerBase& ctrl, uint8_t slot_no,

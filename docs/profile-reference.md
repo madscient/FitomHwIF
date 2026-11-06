@@ -104,6 +104,25 @@ MSXGCA は MSXPLAYer Game Cartridge Adapter (MGA) に挿した MSX 用の音源�
 - MGA が 2 台以上つながっているときは `port` が必須
 - 初期化のときにカートリッジが挿してあるかを確かめ、スロットの電源を入れてリセットする。`HWPlugin_Shutdown` で電源を切る
 
+#### MGA に挿せるカートリッジ
+
+MGA は音声出力と ±12V を持たず、スロットに正確な 3.579545MHz を出せない。MGA に直接挿して使えるのは、
+音声出力とマスタークロックを自前で持ち、+5V だけで動くカートリッジに限られる。
+
+それ以外のカートリッジは、MSX SOUND ENHANCER (以下 MSE) のパススルースロットに挿し、MSE を MGA に挿して使う。
+MSE には外部電源をつなぎ、クロックは自前のものを選んでおく。音は MSE の出力から取る。
+MSE とパススルーのカートリッジは、合わせて 1 つのカートリッジとして定義する (`MSE+FS-CA1` など)。
+
+| カートリッジ | MGA に直接 | MSE 経由 | 備考 |
+|---|---|---|---|
+| FM-PAC | 不可 | `MSE+FM-PAC` | I/O は MSE の OPLL と重なるので、メモリの 7FF4h / 7FF5h で書く |
+| FS-CA1 | 不可 | `MSE+FS-CA1` | |
+| SFG-01 / SFG-05 | 不可 | `MSE+SFG-01` / `MSE+SFG-05` | MSE に挿すにはスロットアダプタが要る |
+| Makoto | 不可 | `MSE+Makoto` | |
+| MoonSound | `MoonSound` | `MSE+MoonSound` | |
+| SCC / SCC+ | 不可 | `MSE+SCC` / `MSE+SCC+` | |
+| MSE だけ | — | `MSE` | |
+
 ---
 
 ## `slots[]` フィールド
@@ -134,13 +153,26 @@ MSXGCA では、スロット 1 つがカートリッジのチップ 1 つにあ�
 |---|---|---|---|
 | `slot` | number | **必須** | スロット番号 (0–255)。`HWPlugin_Open` の `slot` で指定する番号 |
 | `cartridge` | string | **必須** | カートリッジの製品名。カートリッジ定義の `name` と一致させる (大文字と小文字を区別する) |
-| `chip` | string | 省略可 | カートリッジのチップ名。カートリッジのチップが 1 つなら省略できる |
+| `chip` | string | 省略可 | どのチップか。チップの名前 (`MSE/OPLL` など) か、そのカートリッジに 1 つしかないチップの種類 (`Y8950` など)。カートリッジのチップが 1 つなら省略できる |
 | `cartridge_slot` | number | 省略時 `1` | MGA のスロット番号 (`1` または `2`) |
-| `clock` | number | 省略時カートリッジ定義の値 | マスタークロック [Hz] |
+| `slot_clock` | number | 省略時カートリッジ定義の値 | スロットのクロック [Hz]。MSE では MSE のクロック。下記を参照 |
+| `clock` | number | 省略時カートリッジ定義から決まる値 | マスタークロック [Hz]。このチップだけを上書きする |
 | `pan` | number | 省略時 `0` | `0`=Stereo, `1`=L only, `2`=R only |
 | `adpcm_type` | string | 省略可 | 他のインターフェースと同じ (下記「PCM カタログとの連携」を参照) |
+| `adpcm_ram_kb` | number | 省略時カートリッジ定義の値 | ADPCM の RAM の大きさ [KB] (1〜256)。256KB に増設した FS-CA1 では `256` |
 
-同じ `cartridge_slot` に違うカートリッジを書くと、初期化は `HW_ERR_INVALID_ARG` で失敗する。
+- 同じ `cartridge_slot` に違うカートリッジを書くと、初期化は `HW_ERR_INVALID_ARG` で失敗する
+- `adpcm_ram_kb` を、カートリッジ定義で ADPCM の RAM を持たないチップに書くと `HW_ERR_INVALID_ARG`。
+  PCM のイメージが RAM より大きいときは、RAM に入る分だけを書く
+- `chip` の種類が 2 つ以上のチップに当たるとき (`MSE+FM-PAC` の `OPLL`) は、名前で書く。書かないと `HW_ERR_INVALID_ARG`
+
+`slot_clock` は、スロットのクロックで動くチップ (MSE の OPLL と PSG、パススルーの FM-PAC・FS-CA1・SFG・SCC) に入る。
+自前のクロックを持つチップ (Makoto の OPNA、MoonSound の OPL4) には効かない。MSE の PSG (YMZ294) は内部で 2 分周するので、
+`HWPlugin_GetClock` は `slot_clock` の半分を返す。
+
+- 同じ `cartridge_slot` のどのスロットに書いてもよい。書かなかったスロットも、その値を使う
+- 同じ `cartridge_slot` に違う値を書くと `HW_ERR_INVALID_ARG`
+- スロットのクロックで動くチップが無いカートリッジ (`MoonSound`) に書くと `HW_ERR_INVALID_ARG`
 
 ```json
 {
@@ -149,8 +181,10 @@ MSXGCA では、スロット 1 つがカートリッジのチップ 1 つにあ�
       "type": "MSXGCA",
       "port": "COM5",
       "slots": [
-        { "slot": 0, "cartridge": "FS-CA1", "pan": 0 },
-        { "slot": 1, "cartridge": "SCC", "cartridge_slot": 2 }
+        { "slot": 0, "cartridge": "MSE+FS-CA1", "chip": "Y8950", "pan": 0 },
+        { "slot": 1, "cartridge": "MSE+FS-CA1", "chip": "MSE/OPLL" },
+        { "slot": 2, "cartridge": "MSE+FS-CA1", "chip": "MSE/SSG" },
+        { "slot": 3, "cartridge": "MoonSound", "cartridge_slot": 2 }
       ]
     }
   ]
@@ -176,18 +210,29 @@ MSXGCA では、スロット 1 つがカートリッジのチップ 1 つにあ�
 
 ### 定義済みのカートリッジ
 
-| `name` | チップ | 書き込み先 | 初期化で書く値 |
-|---|---|---|---|
-| `FM-PAC` | `OPLL` | メモリ 7FF4h (アドレス) / 7FF5h (データ) | なし |
-| `FS-CA1` | `Y8950` | I/O C0h / C1h | メモリ 7FFFh に 01h |
-| `SFG-01` | `OPM` | メモリ 3FF0h / 3FF1h | なし |
-| `SFG-05` | `OPM` | メモリ 3FF0h / 3FF1h | なし |
-| `Makoto` | `OPNA` | I/O 14h / 15h (ポート 0)、16h / 17h (ポート 1) | なし |
-| `MoonSound` | `OPL4` | I/O C4h / C5h (FM バンク 0)、C6h / C7h (FM バンク 1)、7Eh / 7Fh (AWM) | なし |
-| `SCC` | `SCC` | メモリ 9800h + レジスタ番号 | メモリ 9000h に 3Fh |
-| `SCC+` | `SCCP` | メモリ B800h + レジスタ番号 | メモリ BFFEh に 20h、B000h に 80h |
+`MSE` と `MSE+` で始まるカートリッジは、どれも MSE の 2 チップを持つ。`slot_clock` の既定は 3579545 Hz。
 
-待ちの値はデータシートに基づく。実機での確認はまだ済んでいない。
+| チップの名前 | 種類 | 書き込み先 | クロック |
+|---|---|---|---|
+| `MSE/OPLL` | `OPLL` | I/O 7Ch (アドレス) / 7Dh (データ) | `slot_clock` |
+| `MSE/SSG` | `SSG` | I/O A0h / A1h | `slot_clock` の半分 |
+
+これに、パススルーのカートリッジのチップが続く。
+
+| `name` | チップの名前 | 種類 | 書き込み先 | クロック | 初期化で書く値 |
+|---|---|---|---|---|---|
+| `MoonSound` | `OPL4` | `OPL4` | I/O C4h / C5h (FM バンク 0)、C6h / C7h (FM バンク 1)、7Eh / 7Fh (AWM) | 33868800 Hz | なし |
+| `MSE` | (MSE の 2 チップだけ) | | | | なし |
+| `MSE+FM-PAC` | `FM-PAC/OPLL` | `OPLL` | メモリ 7FF4h / 7FF5h | `slot_clock` | なし |
+| `MSE+FS-CA1` | `FS-CA1/Y8950` | `Y8950` | I/O C0h / C1h。ADPCM の RAM は 32KB | `slot_clock` | メモリ 7FFFh に 01h |
+| `MSE+SFG-01` | `SFG-01/OPM` | `OPM` | メモリ 3FF0h / 3FF1h | `slot_clock` | なし |
+| `MSE+SFG-05` | `SFG-05/OPM` | `OPM` | メモリ 3FF0h / 3FF1h | `slot_clock` | なし |
+| `MSE+Makoto` | `Makoto/OPNA` | `OPNA` | I/O 14h / 15h (ポート 0)、16h / 17h (ポート 1)。ADPCM の RAM は 256KB | 8000000 Hz | なし |
+| `MSE+MoonSound` | `MoonSound/OPL4` | `OPL4` | `MoonSound` と同じ | 33868800 Hz | なし |
+| `MSE+SCC` | `SCC/SCC` | `SCC` | メモリ 9800h + レジスタ番号 | `slot_clock` | メモリ 9000h に 3Fh |
+| `MSE+SCC+` | `SCC+/SCCP` | `SCCP` | メモリ B800h + レジスタ番号 | `slot_clock` | メモリ BFFEh に 20h、B000h に 80h |
+
+待ちの値は、YMZ294 以外はデータシートに基づく。YMZ294 の待ちは、データシートに拠らない仮の値。実機での確認はまだ済んでいない。
 
 ### 書式
 
@@ -195,16 +240,28 @@ MSXGCA では、スロット 1 つがカートリッジのチップ 1 つにあ�
 {
   "cartridges": [
     {
-      "name": "FS-CA1",                     // 必須。プロファイルの cartridge に書く名前
-      "description": "Panasonic FS-CA1",   // 省略可
+      "name": "MSE+FS-CA1",                // 必須。プロファイルの cartridge に書く名前
+      "description": "MSE + FS-CA1",       // 省略可
       "power_on_wait_ms": 0,               // 省略可。電源を入れてリセットしてから初期化の書き込みまでの待ち [ms]
+      "slot_clock": 3579545,               // "clock": "slot" のチップがあれば必須、無ければ書けない [Hz]
       "init": [                            // 省略可。初期化とリセットの後に書く値
         { "space": "mem", "address": "0x7FFF", "data": "0x01" }
       ],
-      "chips": [                           // 必須
+      "chips": [                           // 必須 (この例では MSE/OPLL を略している)
         {
-          "chip": "Y8950", "clock": 3579545,
+          "name": "MSE/SSG",               // 省略可。省くと chip と同じ。カートリッジの中で重ならないこと
+          "chip": "SSG",                   // 必須。FITOM のチップ名
+          "clock": "slot",                 // 必須。数 [Hz] か "slot" (slot_clock で動く)
+          "clock_divider": 2,              // 省略可 (既定 1)。"slot" のときだけ。FITOM に渡すクロックは slot_clock ÷ この値
           "ports": [                       // 必須。FITOM のポート番号 0, 1, 2 … の順
+            { "type": "latch", "space": "io", "address": "0xA0", "data": "0xA1",
+              "wait_after_address_us": 1, "wait_after_data_us": 1 }
+          ]
+        },
+        {
+          "name": "FS-CA1/Y8950", "chip": "Y8950", "clock": "slot",
+          "adpcm_ram_kb": 32,              // 省略可 (1〜256)。ADPCM の RAM の大きさ [KB]。省くと転送の大きさを制限せず、プロファイルでも指定できない
+          "ports": [
             { "type": "latch", "space": "io", "address": "0xC0", "data": "0xC1",
               "wait_after_address_us": 4, "wait_after_data_us": 24 }
           ]
@@ -218,6 +275,8 @@ MSXGCA では、スロット 1 つがカートリッジのチップ 1 つにあ�
 - 数値は 10 進の数か、`"0x"` で始まる 16 進の文字列で書く
 - `"_"` で始まるキーは注記として読み飛ばす。それ以外の知らないキーはエラーになる
 - `space` は `"io"` (I/O ポート) か `"mem"` (メモリ)。メモリへの書き込みは `cartridge_slot` のスロットに対して行う
+- MGA はスロットに正確なクロックを出せない。スロットのクロックで動くチップは、自前のクロックを持つ MSE を通して使う
+  ものとして `"clock": "slot"` と `slot_clock` で書く
 
 `ports[]` の要素は 2 種類ある。
 

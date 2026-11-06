@@ -210,6 +210,7 @@ struct SlotInfo {
     int         clock     = 0;
     int         panpot    = 0;
     bool        in_use    = false;
+    std::size_t adpcm_ram_bytes = 0;         ///< 0 なら制限しない (MSXGCA 以外は常に 0)
 
     std::vector<hw::AdpcmVoice> adpcm_voices; ///< ADPCM ボイステーブル
 };
@@ -342,11 +343,11 @@ static void load_adpcm_for_slot(InterfaceInstance& iface, SlotInfo& slot,
     if (t == "OPNA") {
         hw::loadAdpcmDelta(*iface.ctrl, slot.slot_no,
                            hw::ChipAdpcmRegmap::opna(),
-                           slot.adpcm_voices, 0, data.data(), data.size());
+                           slot.adpcm_voices, 0, data.data(), data.size(), slot.adpcm_ram_bytes);
     } else if (t == "Y8950") {
         hw::loadAdpcmDelta(*iface.ctrl, slot.slot_no,
                            hw::ChipAdpcmRegmap::y8950(),
-                           slot.adpcm_voices, 0, data.data(), data.size());
+                           slot.adpcm_voices, 0, data.data(), data.size(), slot.adpcm_ram_bytes);
     } else if (t == "OPNB_A") {
         hw::loadAdpcmOpnbA(*iface.ctrl, slot.slot_no,
                            slot.adpcm_voices, 0, data.data(), data.size());
@@ -499,6 +500,20 @@ private:
             ? if_json["index"].get<int>()
             : type_index_counter[inst->if_type]++;
 
+        // slot_clock はカートリッジ 1 枚に 1 つ。同じ cartridge_slot のどのスロットに書いてもよく、
+        // 書かなかったスロットもその値を使うので、先に集める
+        std::map<int, int> slot_clock_in;
+        for (auto& slot_json : if_json.at("slots")) {
+            if (!slot_json.contains("slot_clock")) continue;
+            const int clock = slot_json.at("slot_clock").get<int>();
+            if (clock <= 0) throw std::runtime_error("MSXGCA: slot_clock must be positive");
+            const int cartridge_slot = slot_json.value("cartridge_slot", 1);
+            auto [where, added] = slot_clock_in.emplace(cartridge_slot, clock);
+            if (!added && where->second != clock)
+                throw std::runtime_error("MSXGCA: cartridge_slot " + std::to_string(cartridge_slot) +
+                                         " has two slot_clock values");
+        }
+
         std::vector<hw::MSXGCASlotConfig> configs;
         std::set<int> seen_slots;
         std::map<int, std::string> cartridge_in;
@@ -519,11 +534,7 @@ private:
                 if (def->chips.size() != 1)
                     throw std::runtime_error("MSXGCA: \"" + name + "\" has more than one chip; \"chip\" is required");
             } else {
-                auto it = std::find_if(def->chips.begin(), def->chips.end(),
-                                       [&](const hw::CartridgeChip& c) { return c.chip == chip; });
-                if (it == def->chips.end())
-                    throw std::runtime_error("MSXGCA: \"" + name + "\" has no chip \"" + chip + "\"");
-                chip_index = static_cast<std::size_t>(it - def->chips.begin());
+                chip_index = def->chipIndex(chip);
             }
 
             const int cartridge_slot = slot_json.value("cartridge_slot", 1);
@@ -534,11 +545,29 @@ private:
                 throw std::runtime_error("MSXGCA: cartridge_slot " + std::to_string(cartridge_slot) +
                                          " has both " + where->second + " and " + name);
 
+            int slot_clock = 0;
+            if (auto sc = slot_clock_in.find(cartridge_slot); sc != slot_clock_in.end()) {
+                if (!def->usesSlotClock())
+                    throw std::runtime_error("MSXGCA: \"" + name + "\" has no chip on the slot clock; slot_clock is not used");
+                slot_clock = sc->second;
+            }
+
             SlotInfo s;
             s.slot_no         = static_cast<uint8_t>(slot_no);
             s.chip            = def->chips[chip_index].chip;
             s.adpcm_type_hint = slot_json.value("adpcm_type", "");
-            s.clock           = slot_json.value("clock", def->chips[chip_index].clock);
+            s.clock           = slot_json.value("clock", def->chipClock(chip_index, slot_clock));
+            unsigned ram_kb = def->chips[chip_index].adpcmRamKb;
+            if (slot_json.contains("adpcm_ram_kb")) {
+                if (ram_kb == 0)
+                    throw std::runtime_error("MSXGCA: \"" + name + "\" " + def->chips[chip_index].name +
+                                             " has no ADPCM RAM; adpcm_ram_kb is not used");
+                const int kb = slot_json.at("adpcm_ram_kb").get<int>();
+                if (kb <= 0 || kb > static_cast<int>(hw::CartridgeChip::kMaxAdpcmRamKb))
+                    throw std::runtime_error("MSXGCA: adpcm_ram_kb out of range");
+                ram_kb = static_cast<unsigned>(kb);
+            }
+            s.adpcm_ram_bytes = static_cast<std::size_t>(ram_kb) * 1024;
             s.panpot          = slot_json.value("pan", 0);
             inst->slots.push_back(std::move(s));
 

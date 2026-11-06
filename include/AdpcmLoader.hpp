@@ -38,6 +38,7 @@
 
 #include "HWControllerBase.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstddef>
 #include <stdexcept>
@@ -71,22 +72,22 @@ struct ChipAdpcmRegmap {
     uint8_t memory;     ///< メモリデータレジスタ
     uint8_t ctrl1init;  ///< control1 の初期値
     uint8_t ctrl2init;  ///< control2 の初期値
+    uint8_t aHigh;      ///< ADPCM のレジスタがあるポート (write の a_high)
 
-    // OPNA (YM2608) 用レジスタマップ
-    // CAdPcm2608 コンストラクタ引数から:
-    // { 0x00,0x01,0x02,0x03,0x04,0x05, 0x0c,0x0d, 0x08,0x09,0x0a,0x0b, 0x10, 0x01,0x00,0xc0 }
-    // 順序: flag,ctrl1,ctrl2,stL,stM,edL,edM,limL,limM,mem,deltanL,deltanM,vol,ctrl1init,??,ctrl2init
+    // 旧 FITOM の CAdPcm2608 / CAdPcm3801 の REGMAP の値。REGMAP は control1 から並び、flag は 13 番目にあるので、
+    // この構造体 (flag が先頭) へは並べ替えて写す。
+    // CAdPcm2608: { 0x00,0x01,0x02,0x03,0x04,0x05, 0x0c,0x0d, 0x08,0x09,0x0a,0x0b, 0x10, 0x01,0x00,0xc0 }
+    //   (CAdPcm2608 は COffsetPort(pt, 0x100) の先に置かれる。ADPCM-B はポート 1 の側にある)
+    // CAdPcm3801: { 0x07,0x08,0x09,0x0a,0x0b,0x0c, 0xff,0xff, 0x0f,0x10,0x11,0x12, 0x04, 0x01,0x00,0x00 }
     static constexpr ChipAdpcmRegmap opna() {
-        return { 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06,
-                 0x0c, 0x0d, 0x08, 0x01, 0xc0 };
+        return { 0x10, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05,
+                 0x0c, 0x0d, 0x08, 0x01, 0x00, 1 };
     }
 
-    // Y8950 (YM3801) 用レジスタマップ
-    // CAdPcm3801 コンストラクタ引数から:
-    // { 0x07,0x08,0x09,0x0a,0x0b,0x0c, 0xff,0xff, 0x0f,0x10,0x11,0x12, 0x04, 0x01,0x00,0x00 }
+    // control2 (08h) の初期値 0 は 64K ビットも 0 にする (256Kbit の DRAM を使う指定)
     static constexpr ChipAdpcmRegmap y8950() {
-        return { 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d,
-                 0xff, 0xff, 0x0f, 0x01, 0x00 };
+        return { 0x04, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c,
+                 0xff, 0xff, 0x0f, 0x01, 0x00, 0 };
     }
 };
 
@@ -105,6 +106,7 @@ struct ChipAdpcmRegmap {
  * @param prog     書き込み先ボイス番号 (0始まり)
  * @param data     PCM データ (生バイナリ、ADPCM フォーマット)
  * @param length   データバイト数
+ * @param ramBytes ADPCM の RAM の大きさ [byte]。0 なら制限しない。RAM に入らない分は書かない
  */
 inline void loadAdpcmDelta(
     HWControllerBase& ctrl,
@@ -113,7 +115,8 @@ inline void loadAdpcmDelta(
     std::vector<AdpcmVoice>& voices,
     int prog,
     const uint8_t* data,
-    size_t length)
+    size_t length,
+    size_t ramBytes = 0)
 {
     if (prog < 0 || prog >= static_cast<int>(voices.size()))
         throw HWError("AdpcmLoader: prog out of range");
@@ -122,6 +125,16 @@ inline void loadAdpcmDelta(
     uint32_t st = 0;
     if (prog > 0) {
         st = voices[prog - 1].staddr + voices[prog - 1].length;
+    }
+
+    if (ramBytes > 0) {
+        const size_t used = st >> 3;
+        length = std::min(length, ramBytes > used ? ramBytes - used : size_t(0));
+    }
+    if (length == 0) {
+        voices[prog].staddr = st;
+        voices[prog].length = 0;
+        return;
     }
 
     // ブロックサイズ = length をビット単位 (÷8) で 32bit アライン
@@ -141,7 +154,7 @@ inline void loadAdpcmDelta(
     voices[prog].length = static_cast<uint32_t>(blk);
 
     auto setReg = [&](uint8_t reg, uint8_t val) {
-        ctrl.write(slot_no, reg, val);
+        ctrl.write(slot_no, reg, val, regmap.aHigh);
     };
 
     // フラグリセット → メモリ書き込みモード設定

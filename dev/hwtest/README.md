@@ -59,15 +59,21 @@ Python は numpy の入った 3.x で走らせる（scipy は要らない）。
 
 ## カートリッジとパッチ
 
-| カートリッジ | チップ | パッチ | 対照のエンジン |
+MoonSound 以外は、MSX SOUND ENHANCER（MSE）のパススルースロットに挿して鳴らす（`../plan.md` の決めたことの 11）。
+MSE には外部電源をつなぎ、クロックは自前を選ぶ。録音は MSE の出力から取る。
+
+| カートリッジ（`--cartridge`） | チップ | パッチ | 対照のエンジン |
 |---|---|---|---|
-| FM-PAC | OPLL | `opll.json` | DSAemuEngine、YMFMEngine、NukedEngineApi |
-| FS-CA1 | Y8950 | `y8950.json` | DSAemuEngine、YMFMEngine |
-| SFG-01、SFG-05 | OPM | `opm.json` | YMFMEngine、NukedEngineApi、FmGenEngine |
-| Makoto | OPNA | `opna.json`（8000000 Hz） | YMFMEngine、FmGenEngine |
-| MoonSound | OPL4（FM 部だけ） | `opl4.json` | YMFMEngine |
-| SCC | SCC | `scc.json` | DSAemuEngine |
-| SCC+ | SCCP | `sccp.json` | DSAemuEngine |
+| `MSE+FM-PAC` | OPLL | `opll.json` | DSAemuEngine、YMFMEngine、NukedEngineApi |
+| `MSE+FS-CA1` | Y8950 | `y8950.json` | DSAemuEngine、YMFMEngine |
+| `MSE+SFG-01`、`MSE+SFG-05` | OPM | `opm.json` | YMFMEngine、NukedEngineApi、FmGenEngine |
+| `MSE+Makoto` | OPNA | `opna.json`（8000000 Hz） | YMFMEngine、FmGenEngine |
+| `MoonSound`、`MSE+MoonSound` | OPL4（FM 部だけ） | `opl4.json` | YMFMEngine |
+| `MSE+SCC` | SCC | `scc.json` | DSAemuEngine |
+| `MSE+SCC+` | SCCP | `sccp.json` | DSAemuEngine |
+| `MSE`（`--chip MSE/OPLL`） | OPLL | `opll.json` | DSAemuEngine、YMFMEngine、NukedEngineApi |
+
+MSE の PSG（`MSE/SSG`）のパッチは無い。
 
 ## 対照を作り直す
 
@@ -105,9 +111,11 @@ MGA とカートリッジのあるマシンで行う。**走らせる前に利�
 5. プロファイルとスイートを作る。`--port` は必須（省くと MGA を探して電源を入れにいく）
 
    ```
-   py mkhw.py <作業用のディレクトリ> --port COMn --cartridge FM-PAC
+   py mkhw.py <作業用のディレクトリ> --port COMn --cartridge MSE+FM-PAC
    ```
 
+   鳴らすのは、省くと MSE のものを除いたチップ（`MSE+FM-PAC` なら `FM-PAC/OPLL`）。MSE の OPLL を鳴らすときは
+   `--chip MSE/OPLL`。同じ種類のチップは 1 回に 1 つだけ（FMEngineTest がチップの種類でデバイスを開くため）。
    カートリッジのクロックとパッチのクロックが違うと止まる（FMEngineTest がそのチップを飛ばすため）
 6. 録る。録音を始めてから **1 秒以上待って**（雑音の床をここで取る）、作業用のディレクトリで
    `FMEngineTest.exe suite_hw_<カートリッジ>.json` を走らせる。終わってから 1 秒ほど録ってから止める。
@@ -129,9 +137,8 @@ MGA とカートリッジのあるマシンで行う。**走らせる前に利�
   判定できなかった値。`--all` で全部の行を出す
 - 対照の幅そのものが広い区間（エンジンどうしで食い違う区間）は、外れなくても実機の答えを決めたことにはならない
 - 全体の音程の比：チップのクロックと録音機のクロックの積。全区間が一様にずれたチップは区間ごとの印にならず、ここに出る
-  （±0.3% を超えると `*`）。MGA がスロットの CLOCK 端子に出すのは約 3.58MHz で、3579545 Hz ちょうどではない見込み
-  （`../plan.md` の未決事項）。スロットのクロックを使うカートリッジでは、この比に出る。録音機のクロックのずれは、
-  通常 ±0.02% 以下（推測：一般的な水晶の精度から）
+  （±0.3% を超えると `*`）。スロットのクロックを使うチップでは、MSE の水晶のずれがこの比に出る。録音機のクロックの
+  ずれは、通常 ±0.02% 以下（推測：一般的な水晶の精度から）
 - 音量は、録音の利得を除いた相対の値で比べる
 - 打楽器・雑音の音色は、音程を比べない。音量（peak）と、発音の頭で取った定位だけを見る
 - 「鳴らない」`*` は、録音でその区間に見込まれる S/N が十分あるのに、鳴っていなかったもの。見込みが足りなければ `?`
