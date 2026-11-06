@@ -811,6 +811,10 @@ YM2608、2（CS2）が YM2151、3（CS3）が YM2610。SPFMPlayer は YM2608 の
    無いこと。2 例目が出たら、表を定義ファイルに移す（見送った案の 3）
 3. **応答待ちは 200ms で切る**（利用者の了承）。SPFMPlayer の設定で 2 バイトを読むときの長さ
 4. **`SPFMLight::writeSN76489` を外す**（利用者の了承）。バイト列を決められる資料が無い
+5. **塔の OPNA の ADPCM-B の RAM は 256KB、定位は pan 0（Stereo）**（利用者の了承）。256KB は OPNA の ADPCM-B が指せる
+   上限（16 bit の番地 × 32 bit）。利用者の最初の答えは「16MB かな」で、チップが指せない値だったので確かめた
+6. **`examples/fitom_hw_profile.example.json` を消す**（利用者）。モジュールの書き方に直す前の古い写しで、どこからも
+   参照されておらず、JSON としても読めなかった。例はルートの `fitom_hw_profile.example.json` だけにする
 
 ### 外に出る値
 
@@ -829,11 +833,6 @@ YM2608、2（CS2）が YM2151、3（CS3）が YM2610。SPFMPlayer は YM2608 の
 
 ### 未決事項
 
-- 塔の OPNA の ADPCM-B の RAM の容量。利用者の答えは「16MB かな」だったが、OPNA の ADPCM-B が指せるのは 256KB
-  （16 bit の番地 × 32 bit）までなので、256KB にした。実際の容量は確認待ち
-- 塔の定位として FITOM に返す値。0（Stereo）にした（未確認）
-- `examples/fitom_hw_profile.example.json` は、モジュールの書き方に直す前の古い写しで、どこからも参照されていない
-  （RE1 に `chip` を書き、行末のカンマが欠けて JSON として読めない）。消すか直すか
 - 応答を読む前に受信バッファを空にするか（625000bps で失敗した後の化けたバイトが残る見込み。推測）
 - 塔の書き込みの後の待ち。SPFMPlayer は高速版のときだけ、YM2610 の一部のレジスタの後に 80h を 1 つ挟む。塔は
   `hw::RebirthBusAdapter` を通らないので、待ちを入れていない

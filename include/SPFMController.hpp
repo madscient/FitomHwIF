@@ -25,7 +25,7 @@ namespace hw {
 // ─── 「FM の塔」の構成 ───────────────────────────────────────────────────────
 
 // 塔は、どの CS にどのチップが載り、どのクロックで動くかが基板で決まっている。スロット番号はこの表の添字。
-// 定位も固定で、プロファイルで指定させない。FITOM に返す pan は 0 (ステレオ) としている (未確認)
+// 定位も固定で、プロファイルで指定させない。FITOM に返す pan は 0 (ステレオ)
 struct SPFMTowerChip {
     const char* chip;
     int         clock;
@@ -33,7 +33,7 @@ struct SPFMTowerChip {
     unsigned    adpcmRamKb;  // ADPCM-B の RAM。0 なら制限しない
 };
 
-// OPNA の 256KB は ADPCM-B が指せる上限 (16 bit の番地 × 32 bit)。実際の容量は未確認
+// OPNA の 256KB は ADPCM-B が指せる上限 (16 bit の番地 × 32 bit)
 inline constexpr SPFMTowerChip kSpfmTowerChips[] = {
     {"OPNA", 8000000, 0x60, 256},
     {"OPM",  4000000, 0x50, 0},
