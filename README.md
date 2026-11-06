@@ -1,7 +1,7 @@
 # FitomHwIF
 
 FITOM_X ハードウェアインターフェースプラグインライブラリ。  
-RE1MB00GS (FT245R)、RE4 (FT2232H)、SPFM FM の塔、SPFM Light FM の台、
+RE1MB00GS (FT245R)、RE4 (FT2232D)、SPFM FM の塔、SPFM Light FM の台、
 MSXPLAYer Game Cartridge Adapter (MSXGCA) に挿した MSX 用の音源カートリッジを
 `hw::HWControllerBase` クラス階層で統一的に制御し、
 FITOM_X コアが要求する `IHWPlugin` C API を実装した共有ライブラリ (`fitom_hw.dll` / `.so`) をビルドする。
@@ -55,7 +55,7 @@ FitomHwIF/
 ├── include/                        # ヘッダオンリーコントローラライブラリ
 │   ├── HWControllerBase.hpp        # 共通基底クラス・例外
 │   ├── RE1Controller.hpp           # FT245R (RE1MB00GS) コントローラ
-│   ├── RE4Controller.hpp           # FT2232H HBE (RE4) コントローラ
+│   ├── RE4Controller.hpp           # FT2232D HBE (RE4) コントローラ
 │   ├── SPFMController.hpp          # SPFM Tower / SPFM Light コントローラ
 │   ├── FTDIDeviceInfo.hpp          # FTDIデバイス列挙ユーティリティ
 │   ├── AdpcmLoader.hpp             # ADPCM メモリローダー (PCM カタログ連携)
@@ -228,7 +228,7 @@ FITOM コアは `HWPlugin_Init()` でプロファイルを読み込ませたあ�
 | クラス | ハードウェア | インターフェース | スロット数 |
 |---|---|---|---|
 | `hw::RE1Controller` | RE1MB00GS / RE1EXT400 | USB (FT245R) | 最大 4 (EXSEL0–3) |
-| `hw::RE4Controller` | RE4 | USB (FT2232H HBE) | 最大 4 |
+| `hw::RE4Controller` | RE4 | USB (FT2232D HBE) | 最大 16 (モジュールエキスパンダー使用時。使わないときは 1) |
 | `hw::SPFMTower` | SPFM FM の塔 | VCP シリアル | 最大 3 (CS1–CS3) |
 | `hw::SPFMLight` | SPFM Light FM の台 | VCP シリアル | 最大 2 (slot 0–1) |
 | `hw::MSXGCAController` | MSXPLAYer Game Cartridge Adapter + MSX 用の音源カートリッジ | USB CDC シリアル | カートリッジのチップ数による |

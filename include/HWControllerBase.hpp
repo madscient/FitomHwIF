@@ -8,7 +8,7 @@
  *
  *   hw::HWControllerBase
  *   ├── RE1Controller       (FT245R / libftdi1)
- *   ├── FT2232Controller    (FT2232H HBE / libftdi1)
+ *   ├── RE4Controller       (FT2232D MCU Host Bus Emulation / libftdi1)
  *   └── SPFMBase            (VCP / Boost.Asio)
  *         ├── SPFMTower
  *         └── SPFMLight

@@ -42,7 +42,7 @@ void exampleOpenBySerial() {
     std::cout << "[RE1] シリアル番号指定オープン成功\n";
 
     hw::RE4Controller re4;
-    re4.openBySerial("EFGH5678");   // FT2232H のシリアル番号
+    re4.openBySerial("EFGH5678");   // FT2232D のシリアル番号
     re4.reset(10);
     re4.write(0, 0x00, 0x42);
     re4.close();

@@ -32,7 +32,7 @@
     },
 
     {
-      "_comment": "RE4 (FT2232H) の例 (デスクリプション識別)",
+      "_comment": "RE4 (FT2232D) の例 (デスクリプション識別)",
       "type":        "RE4",
       "description": "RE4-A",
       "slots": [

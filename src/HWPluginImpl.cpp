@@ -497,7 +497,7 @@ private:
                                   std::vector<SlotInfo>& slots,
                                   std::map<uint8_t, std::vector<hw::RebirthPort>>& ports)
     {
-        const int max_slot = (if_type == "SPFM_LIGHT") ? 1 : 3;
+        const int max_slot = (if_type == "SPFM_LIGHT") ? 1 : (if_type == "RE4") ? 15 : 3;
         for (auto& slot_json : if_json.at("slots")) {
             const int slot_no = slot_json.at("slot").get<int>();
             const std::string at = if_type + ": slot " + std::to_string(slot_no);

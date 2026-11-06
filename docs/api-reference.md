@@ -122,20 +122,33 @@ void close() noexcept;
 
 **ヘッダ:** `RE4Controller.hpp`  
 **依存:** libftdi1  
-**対象ハードウェア:** RE4 (FT2232H)
+**対象ハードウェア:** RE4 (FT2232D)
 
 `HWControllerBase` を継承。コピー不可、ムーブ可。
 
 #### ピン接続
 
-| チャンネル | モード | 信号 |
+FT2232D を MCU Host Bus Emulation モード (`BITMODE_MCU`) で使う。このモードは両方のチャンネルのピンを使い、
+コマンドはチャンネル A で受ける。
+
+| ピン | MCU モードでの役目 | RE4 での信号 |
 |---|---|---|
-| Channel B | `BITMODE_MCU` (HBE) | BD0-BD3: A0-A3、BD4-BD7: スロットID (アクティブ Low) |
-| Channel A | `BITMODE_BITBANG` | AD0-AD7: D0-D7、AC0: /RESET (アクティブ Low) |
+| BD0-BD3 | A8-A11 | A0-A3 |
+| BD4-BD7 | A12-A15 | BSEL0-BSEL3 (モジュールの番号。モジュールエキスパンダーがデコードする) |
+| AD0-AD7 | AD0-AD7 | D0-D7 |
+| BC3 | WR# | /WR |
+| BC2 | RD# | /RD |
+| BC0 | CS# | /BSEL (エキスパンダーを使わないとき、ジャンパでつなぐ) |
+| AC0 | I/O0 | /IC (アクティブ Low) |
+| AC2 | IORDY | GND に落とす。/WR の幅が 1 クロックから 6 クロック (標準 500ns) に延び、YM2608・Y8950 などの要求を満たす |
+
+1 回の `write` は、拡張アドレスの書き込みのコマンド 1 回になる。`reset` は /IC を最低 1ms 下げる (指定がそれより短くても延ばす)。`slot` (0〜15) をそのまま 2 進で BSEL0-BSEL3 に出す。
+エキスパンダーを使わないときは BSEL0-BSEL3 を見る者がいないので、`slot` は 0 だけを使う。開くときに、チップがコマンドを解釈することを
+確かめる。応答が無ければ `hw::HWError` を投げる。
 
 #### メンバ関数
 
-`RE1Controller` と同一のシグネチャで `open()` / `openBySerial()` / `openByIndex()` / `openByBusAddr()` / `close()` を提供する。デフォルト VID/PID は `0x0403` / `0x6010`。
+`RE1Controller` と同一のシグネチャで `open()` / `openBySerial()` / `openByIndex()` / `openByBusAddr()` / `close()` を提供する。加えて `openByDescription()` で EEPROM のデスクリプションを指定して開ける。デフォルト VID/PID は `0x0403` / `0x6010`。
 
 ---
 

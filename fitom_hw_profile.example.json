@@ -35,7 +35,7 @@
     },
 
     {
-      "_comment": "RE4 (FT2232H) の例 (デスクリプション識別)。OPM のモジュールに OPP を差し替えて載せている",
+      "_comment": "RE4 (FT2232D) の例 (デスクリプション識別)。OPM のモジュールに OPP を差し替えて載せている",
       "type":        "RE4",
       "description": "RE4-A",
       "slots": [

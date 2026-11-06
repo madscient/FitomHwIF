@@ -13,7 +13,7 @@
 ## プロジェクト概要
 
 **FitomHwIF** は FITOM_X の HW I/F プラグイン実装リポジトリ。
-RE1MB00GS (FT245R)、RE4 (FT2232H)、SPFM FM の塔、SPFM Light FM の台、
+RE1MB00GS (FT245R)、RE4 (FT2232D)、SPFM FM の塔、SPFM Light FM の台、
 MSXGCA (MSXPLAYer Game Cartridge Adapter。以下 MGA) に挿した MSX 用の音源カートリッジを
 `hw::HWControllerBase` クラス階層で統一制御し、
 `IHWPlugin` C API を実装した共有ライブラリ (`fitom_hw.dll` / `libfitom_hw.so`) をビルドする。
@@ -69,7 +69,7 @@ FitomHwIF/
 ├── include/                        # ヘッダオンリーコントローラライブラリ (hw:: 名前空間)
 │   ├── HWControllerBase.hpp        # 共通基底クラス・例外 (hw::HWControllerBase, hw::HWError)
 │   ├── RE1Controller.hpp           # FT245R (RE1MB00GS) コントローラ (hw::RE1Controller)
-│   ├── RE4Controller.hpp           # FT2232H HBE (RE4) コントローラ (hw::RE4Controller)
+│   ├── RE4Controller.hpp           # FT2232D HBE (RE4) コントローラ (hw::RE4Controller)
 │   ├── SPFMController.hpp          # SPFM Tower/Light (hw::SPFMTower, hw::SPFMLight, hw::SPFMBase)
 │   ├── FTDIDeviceInfo.hpp          # FTDI デバイス列挙 (hw::ftdiEnumerate, hw::FTDIDeviceInfo)
 │   ├── AdpcmLoader.hpp             # ADPCM メモリローダー (hw::loadAdpcmDelta 等)
@@ -162,7 +162,7 @@ cmake --build build
 ```
 hw::HWControllerBase          (純粋仮想: write / reset / isOpen, 共通実装: writeBlock)
 ├── hw::RE1Controller          FT245R — 2フェーズ転送 (コントロールバイト + データバイト)
-├── hw::RE4Controller          FT2232H HBE — Channel B (MCU mode) + Channel A (Bitbang + /RESET)
+├── hw::RE4Controller          FT2232D MCU Host Bus Emulation — チャネル A でコマンド。1 回の書き込みは 93h 1 回、/IC は 82h
 ├── hw::SPFMBase               Boost.Asio VCP シリアル
 │     ├── hw::SPFMTower        625000 / 1500000 bps 自動判別
 │     └── hw::SPFMLight        1500000 bps 固定、"LT" 応答で確認
@@ -406,6 +406,8 @@ void HWPlugin_Shutdown();
   - 実機で、レジスタの書き込みを「アドレス → データ」のバスの書き込みに直した並びが正しく届くこと
   - プリセットのモジュールのクロック (OPN2 の 4MHz は利用者の記憶)
   - プラグインが、モジュールのクロックと分周から `HWPlugin_GetClock` の値を作ること (どの試験も見ていない)
+- `RE4Controller` は FT2232D のデータシートと AN_108 に照らして書いた。試験は送るバイト列だけを見ている。
+  実機で確かめていないもの (未検証) と根拠は `dev/plan.md` の「試験のときに疑う範囲」の RE4 の項
 - MSXGCA の `HWPlugin_Shutdown` の後は、`write` が `hw::HWError` を投げるので、遅延なしのデバイスへの
   `HWPlugin_Write` は `HW_ERR_IO` を返す (未検証。コードの読解)
 - `plugin_sdk/include/fitom/IHWPlugin.h` は FITOM_X の同名ファイルの写し。差し替えるときは

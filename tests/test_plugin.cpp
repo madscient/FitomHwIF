@@ -80,6 +80,7 @@ TEST_CASE("plugin: RE:Birth module profile errors are HW_ERR_INVALID_ARG")
         {"RE1", R"({ "slot": 0, "module": "RE1-YM2151", "module_clock": 0 })"},
         {"RE1", R"({ "slot": 0, "module": "RE1-YM2151", "adpcm_ram_kb": 256 })"},         // ADPCM の RAM が無い
         {"RE4", R"({ "slot": 0, "module": "RE1-Y8950", "adpcm_ram_kb": 300 })"},
+        {"RE4", R"({ "slot": 16, "module": "RE1-YM2151" })"},                            // 0〜15
         {"SPFM_LIGHT", R"({ "slot": 2, "module": "RE1-YM2151" })"},                      // 台は 0 と 1
     };
     for (const auto& [type, slots] : cases) {
@@ -96,6 +97,13 @@ TEST_CASE("plugin: RE:Birth module profile errors are HW_ERR_INVALID_ARG")
 }
 
 // 開くところまで進むので、プロファイルの読み取りが通ったことも分かる
+TEST_CASE("plugin: RE4 accepts slots up to 15 (module expander)")
+{
+    TempProfile p(rebirthProfile("RE4", R"({ "slot": 15, "module": "RE1-YM2151" })"));
+    CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_OPEN_FAILED);
+    CHECK(HWPlugin_Enumerate() == nullptr);
+}
+
 TEST_CASE("plugin: an SPFM Light port that does not exist is not opened")
 {
     TempProfile p(rebirthProfile("SPFM_LIGHT",
