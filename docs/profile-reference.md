@@ -102,7 +102,7 @@ MSXGCA は MSXPLAYer Game Cartridge Adapter (MGA) に挿した MSX 用の音源�
 
 - `port` を指定しても、USB の ID が MGA でないポートは開かない (何も送らない)
 - MGA が 2 台以上つながっているときは `port` が必須
-- 初期化のときにカートリッジが挿してあるかを確かめ、スロットの電源を入れる。`HWPlugin_Shutdown` で電源を切る
+- 初期化のときにカートリッジが挿してあるかを確かめ、スロットの電源を入れてリセットする。`HWPlugin_Shutdown` で電源を切る
 
 ---
 
@@ -197,7 +197,7 @@ MSXGCA では、スロット 1 つがカートリッジのチップ 1 つにあ�
     {
       "name": "FS-CA1",                     // 必須。プロファイルの cartridge に書く名前
       "description": "Panasonic FS-CA1",   // 省略可
-      "power_on_wait_ms": 0,               // 省略可。電源を入れてから初期化の書き込みまでの待ち [ms]
+      "power_on_wait_ms": 0,               // 省略可。電源を入れてリセットしてから初期化の書き込みまでの待ち [ms]
       "init": [                            // 省略可。初期化とリセットの後に書く値
         { "space": "mem", "address": "0x7FFF", "data": "0x01" }
       ],

@@ -114,6 +114,9 @@ void MSXGCAController::start()
     resync();
     checkCartridges();
     (void)command("SPON");
+    // SPON だけではチップがリセットされない (FS-CA1 の Y8950 は電源投入の状態のまま残った)。
+    // init の書き込みはリセットで消えるので、SRST はその前に送る
+    (void)command("SRST");
     unsigned waitMs = 0;
     for (const auto& s : slots_) waitMs = std::max(waitMs, s.config.cartridge.powerOnWaitMs);
     if (waitMs > 0) std::this_thread::sleep_for(std::chrono::milliseconds(waitMs));

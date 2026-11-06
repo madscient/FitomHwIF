@@ -185,10 +185,17 @@ TEST_CASE("open: resync, check cartridge, power on, init writes; close: power of
         auto c = open(f, {slotOf(cat, "FS-CA1")});
         CHECK(c->isOpen());
         auto lk = f->lock();
-        REQUIRE(f->commands.size() >= 3);
+        REQUIRE(f->commands.size() >= 4);
         CHECK(f->commands[0] == "HVER");
         CHECK(f->commands[1] == "SCHK");
         CHECK(f->commands[2] == "SPON");
+        CHECK(f->commands[3] == "SRST");
+        CHECK(f->resets == 1);
+        // init の書き込み (BSCR) がリセットより後にあること
+        auto firstScript = std::find_if(f->commands.begin(), f->commands.end(),
+            [](const std::string& s) { return s.rfind("BSCR", 0) == 0; });
+        REQUIRE(firstScript != f->commands.end());
+        CHECK(firstScript - f->commands.begin() > 3);
         CHECK(f->powered);
     }
     auto w = writes(*f);
@@ -394,7 +401,7 @@ TEST_CASE("reset: SRST then the init writes again")
     auto c = open(f, {slotOf(cat, "FS-CA1")});
     c->reset();
     auto lk = f->lock();
-    CHECK(f->resets == 1);
+    CHECK(f->resets == 2);  // 開くときの 1 回と reset の 1 回
     int enables = 0;
     for (const auto& op : f->bus)
         if (isWrite(op, true, 0x7FFF, 0x01)) ++enables;
