@@ -76,17 +76,21 @@ FitomHwIF/
 │   ├── MSXGCAController.hpp        # MSXGCA (hw::MSXGCAController, hw::MSXGCASlotConfig)
 │   ├── MSXGCACatalog.hpp           # カートリッジ定義 (hw::CartridgeCatalog ほか)
 │   ├── MSXGCAScript.hpp            # MGA のスクリプトの命令列 (hw::MgaScript)
-│   └── MSXGCASerial.hpp            # シリアルポートと MGA の探索 (hw::SerialPort, hw::findMgaPorts)
+│   ├── MSXGCASerial.hpp            # シリアルポートと MGA の探索 (hw::SerialPort, hw::findMgaPorts)
+│   └── RebirthModules.hpp          # RE:Birth のモジュール定義と変換 (hw::RebirthCatalog, hw::RebirthBusAdapter)
 ├── plugin_sdk/include/fitom/
 │   └── IHWPlugin.h                 # FITOM_X 提供 C API ヘッダ (変更禁止)
 ├── src/
 │   ├── HWPluginImpl.cpp            # IHWPlugin 実装本体
-│   └── msxgca/                     # MSXGCA の実装 (静的ライブラリ msxgca)
+│   ├── common/                     # 定義ファイルの読み込みに共通の部品 (CatalogJson.hpp)
+│   ├── msxgca/                     # MSXGCA の実装 (静的ライブラリ msxgca)
+│   └── rebirth/                    # RE:Birth のモジュール定義の実装 (静的ライブラリ rebirth)
 ├── tests/                          # 試験 (Catch2)。fake/ に MGA の偽物
 ├── dev/
 │   ├── plan.md                     # 作業計画と経緯
 │   └── hwtest/                     # MSXGCA の実機の試験：試験用パッチ、エミュレータの対照、測る道具 (Python)
 ├── msxgca_cartridges.json          # MSXGCA のカートリッジ定義 (プリセット)。ビルドで DLL の隣に写す
+├── rebirth_modules.json            # RE:Birth のモジュール定義 (プリセット)。ビルドで DLL の隣に写す
 ├── examples/
 │   └── example.cpp                 # 動作確認用サンプル
 ├── extern/
@@ -146,6 +150,7 @@ cmake --build build
 | `fitomhwif_example` | 動作確認用実行ファイル |
 | `fitomhwif_tests` | 試験 (`fitom_hw.dll` と同じディレクトリに出る) |
 | `msxgca` | MSXGCA の静的ライブラリ (`fitom_hw` と試験が使う) |
+| `rebirth` | RE:Birth のモジュール定義の静的ライブラリ (`fitom_hw` と試験が使う) |
 
 ---
 
@@ -161,7 +166,8 @@ hw::HWControllerBase          (純粋仮想: write / reset / isOpen, 共通実�
 ├── hw::SPFMBase               Boost.Asio VCP シリアル
 │     ├── hw::SPFMTower        625000 / 1500000 bps 自動判別
 │     └── hw::SPFMLight        1500000 bps 固定、"LT" 応答で確認
-└── hw::MSXGCAController       MGA (USB CDC)。書き込みをスクリプトに直して BRCV/BSCR で送る。送受信スレッドを持つ
+├── hw::MSXGCAController       MGA (USB CDC)。書き込みをスクリプトに直して BRCV/BSCR で送る。送受信スレッドを持つ
+└── hw::RebirthBusAdapter      RE1・RE4・SPFM Light を包み、FITOM のレジスタの書き込みをモジュールのポートの定義で直す
 ```
 
 MSXGCA の作りの要点 (理由と前提は `dev/plan.md` の「決めたこと」):
@@ -189,9 +195,11 @@ HWPlugin_Init(profile_path)
         └── PluginRegistry::load()
               ├── "pcm_catalog" キーが あれば PcmCatalog::load()
               └── interfaces[] をループ
+                    │     RE1・RE4・SPFM_LIGHT があれば rebirth_modules.json、MSXGCA があれば msxgca_cartridges.json を読む
+                    ├── SlotInfo 読み込み (プロファイルの不備は、装置を開く前に HW_ERR_INVALID_ARG にする)
                     ├── InterfaceInstance 生成・コントローラオープン
                     │     識別優先順: description > serial > index
-                    ├── SlotInfo 読み込み
+                    │     RE1・RE4・SPFM_LIGHT は hw::RebirthBusAdapter で包む
                     ├── load_adpcm_for_slot() — PCMカタログからADPCMをチップへ転送
                     └── startFlushThread() — 遅延送出スレッド起動
 ```
@@ -302,7 +310,9 @@ void HWPlugin_Shutdown();
       "description": "RE1MB00GS",    // 識別子 (優先: description > serial > index)
       "slots": [
         {
-          "slot": 0, "chip": "OPNA", "clock": 7987200, "pan": 0,
+          // RE1・RE4・SPFM_LIGHT は module (rebirth_modules.json の name) を書く。チップとクロックはそこから決まる。
+          // SPFM_TOWER は chip と clock を直接書く。MSXGCA は cartridge を書く
+          "slot": 0, "module": "RE1-YM2608", "pan": 0,
           // adpcm_type 省略時はチップ名から自動推定
           // 明示する場合: "OPNA" / "Y8950" / "OPNB_A" / "OPNB_B"
           "adpcm_type": "OPNA"
@@ -392,6 +402,10 @@ void HWPlugin_Shutdown();
   - カートリッジ定義のプリセットの待ちの値 (データシートの値に余裕を足したもの) と、各カートリッジの配置
   - 応答の往復がどのチップの待ちよりも長いという前提 (`dev/plan.md` の「決めたこと」の 6)
   - Linux の `findMgaPorts` (兄弟の `y8960upd_gca` では WSL で確認済みのコードの写し)
+- RE1・RE4・SPFM Light のモジュール定義で、確かめていないもの (未検証。試験は書き込みを記録するだけの偽のコントローラでだけ通している):
+  - 実機で、レジスタの書き込みを「アドレス → データ」のバスの書き込みに直した並びが正しく届くこと
+  - プリセットのモジュールのクロック (OPN2 の 4MHz は利用者の記憶)
+  - プラグインが、モジュールのクロックと分周から `HWPlugin_GetClock` の値を作ること (どの試験も見ていない)
 - MSXGCA の `HWPlugin_Shutdown` の後は、`write` が `hw::HWError` を投げるので、遅延なしのデバイスへの
   `HWPlugin_Write` は `HW_ERR_IO` を返す (未検証。コードの読解)
 - `plugin_sdk/include/fitom/IHWPlugin.h` は FITOM_X の同名ファイルの写し。差し替えるときは

@@ -75,6 +75,7 @@
 #include "MSXGCAController.hpp"
 #include "RE1Controller.hpp"
 #include "RE4Controller.hpp"
+#include "RebirthModules.hpp"
 #include "FTDIDeviceInfo.hpp"
 #include "AdpcmLoader.hpp"
 #include "fitom/IHWPlugin.h"
@@ -458,32 +459,88 @@ private:
         // ── インターフェースの構築 ───────────────────────────────────────────
         // カートリッジ定義は MSXGCA があるときだけ要るので、最初に要ったときに読む
         std::optional<hw::CartridgeCatalog> cartridges;
+        std::optional<hw::RebirthCatalog>   modules;
         std::unordered_map<std::string, int> type_index_counter;
         for (auto& if_json : root.at("interfaces")) {
-            if (if_json.at("type").get<std::string>() == "MSXGCA") {
-                if (!cartridges) cartridges = load_cartridge_catalog(root, profile_dir);
+            const std::string type = if_json.at("type").get<std::string>();
+            if (type == "MSXGCA") {
+                if (!cartridges) cartridges = load_catalog<hw::CartridgeCatalog>(root, profile_dir, "msxgca_cartridges");
                 load_msxgca(if_json, type_index_counter, catalog, *cartridges);
             } else {
-                load_interface(if_json, type_index_counter, catalog);
+                if ((type == "RE1" || type == "RE4" || type == "SPFM_LIGHT") && !modules)
+                    modules = load_catalog<hw::RebirthCatalog>(root, profile_dir, "rebirth_modules");
+                load_interface(if_json, type_index_counter, catalog, modules ? &*modules : nullptr);
             }
         }
     }
 
-    // "msxgca_cartridges" があればそのパスだけを見る。無ければプロファイルと同じディレクトリ、
-    // 次に DLL と同じディレクトリの msxgca_cartridges.json を探す
-    static hw::CartridgeCatalog load_cartridge_catalog(const json& root, const fs::path& profile_dir)
+    // 定義ファイルは要るインターフェースがあるときだけ読む。プロファイルに key があればそのパスだけを見る。
+    // 無ければプロファイルと同じディレクトリ、次に DLL と同じディレクトリの Catalog::kFileName を探す
+    template <class Catalog>
+    static Catalog load_catalog(const json& root, const fs::path& profile_dir, const char* key)
     {
         fs::path p;
-        if (root.contains("msxgca_cartridges")) {
-            p = fs::path(root["msxgca_cartridges"].get<std::string>());
+        if (root.contains(key)) {
+            p = fs::path(root[key].get<std::string>());
             if (p.is_relative()) p = profile_dir / p;
         } else {
-            p = profile_dir / hw::CartridgeCatalog::kFileName;
-            if (!fs::exists(p)) p = fs::path(dll_dir()) / hw::CartridgeCatalog::kFileName;
+            p = profile_dir / Catalog::kFileName;
+            if (!fs::exists(p)) p = fs::path(dll_dir()) / Catalog::kFileName;
         }
         if (!fs::exists(p))
-            throw std::runtime_error(std::string(hw::CartridgeCatalog::kFileName) + " が見つかりません: " + p.string());
-        return hw::CartridgeCatalog::load(p);
+            throw std::runtime_error(std::string(Catalog::kFileName) + " が見つかりません: " + p.string());
+        return Catalog::load(p);
+    }
+
+    // RE1・RE4・SPFM Light の slots[]。スロット 1 つが、そこに載ったモジュールのチップ 1 つにあたる
+    static void read_module_slots(const std::string& if_type, const json& if_json, const hw::RebirthCatalog& modules,
+                                  std::vector<SlotInfo>& slots,
+                                  std::map<uint8_t, std::vector<hw::RebirthPort>>& ports)
+    {
+        const int max_slot = (if_type == "SPFM_LIGHT") ? 1 : 3;
+        for (auto& slot_json : if_json.at("slots")) {
+            const int slot_no = slot_json.at("slot").get<int>();
+            const std::string at = if_type + ": slot " + std::to_string(slot_no);
+            if (slot_no < 0 || slot_no > max_slot) throw std::runtime_error(at + ": out of range");
+            if (ports.count(static_cast<uint8_t>(slot_no))) throw std::runtime_error(at + ": duplicate");
+            if (!slot_json.contains("module")) throw std::runtime_error(at + ": \"module\" is required");
+
+            const std::string name = slot_json.at("module").get<std::string>();
+            const hw::RebirthModule* def = modules.find(name);
+            if (!def) throw std::runtime_error(at + ": unknown module \"" + name + "\"");
+            const hw::RebirthModule::Choice choice = def->choose(slot_json.value("chip", ""));
+            const hw::RebirthChip& chip = def->chips[choice.chipIndex];
+
+            int module_clock = def->clock;
+            if (slot_json.contains("module_clock")) {
+                module_clock = slot_json.at("module_clock").get<int>();
+                if (module_clock <= 0) throw std::runtime_error(at + ": module_clock must be positive");
+            }
+
+            unsigned ram_kb = chip.adpcmRamKb;
+            if (slot_json.contains("adpcm_ram_kb")) {
+                if (ram_kb == 0) throw std::runtime_error(at + ": \"" + name + "\" has no ADPCM RAM");
+                const int kb = slot_json.at("adpcm_ram_kb").get<int>();
+                if (kb <= 0 || kb > static_cast<int>(hw::RebirthChip::kMaxAdpcmRamKb))
+                    throw std::runtime_error(at + ": adpcm_ram_kb out of range");
+                ram_kb = static_cast<unsigned>(kb);
+            }
+
+            if (if_type == "SPFM_LIGHT")
+                for (const auto& p : chip.ports)
+                    if ((p.address & 1) != 0 || p.data != p.address + 1)
+                        throw std::runtime_error(at + ": \"" + name + "\" does not use A0 for address/data");
+
+            SlotInfo s;
+            s.slot_no         = static_cast<uint8_t>(slot_no);
+            s.chip            = choice.chip;
+            s.adpcm_type_hint = slot_json.value("adpcm_type", "");
+            s.clock           = slot_json.value("clock", module_clock / chip.clockDivider);
+            s.panpot          = slot_json.value("pan", 0);
+            s.adpcm_ram_bytes = static_cast<std::size_t>(ram_kb) * 1024;
+            slots.push_back(std::move(s));
+            ports[static_cast<uint8_t>(slot_no)] = chip.ports;
+        }
     }
 
     // プロファイルの不備はデバイスを開く前に見つけて std::runtime_error にする
@@ -612,7 +669,8 @@ private:
 
     void load_interface(const json& if_json,
                         std::unordered_map<std::string, int>& type_index_counter,
-                        const std::optional<PcmCatalog>& catalog)
+                        const std::optional<PcmCatalog>& catalog,
+                        const hw::RebirthCatalog* modules)
     {
         std::string if_type = if_json.at("type").get<std::string>();
 
@@ -630,6 +688,24 @@ private:
             throw std::runtime_error("unknown interface type: " + if_type);
         if (is_spfm && inst->port.empty())
             throw std::runtime_error(if_type + ": port is required");
+
+        // ── スロット定義の読み込み (装置を開く前に、プロファイルの不備を見つける) ──
+        const bool uses_modules = (if_type != "SPFM_TOWER");
+        std::map<uint8_t, std::vector<hw::RebirthPort>> module_ports;
+        if (uses_modules) {
+            if (!modules) throw std::runtime_error(if_type + ": module definitions are not loaded");
+            read_module_slots(if_type, if_json, *modules, inst->slots, module_ports);
+        } else {
+            for (auto& slot_json : if_json.at("slots")) {
+                SlotInfo s;
+                s.slot_no        = static_cast<uint8_t>(slot_json.at("slot").get<int>());
+                s.chip           = slot_json.at("chip").get<std::string>();
+                s.adpcm_type_hint = slot_json.value("adpcm_type", "");
+                s.clock          = slot_json.value("clock", 0);
+                s.panpot         = slot_json.value("pan",   0);
+                inst->slots.push_back(std::move(s));
+            }
+        }
 
         // ── コントローラ生成・オープン (識別優先順: description > serial > index) ──
         // コントローラは HWError 以外 (Boost.Asio の例外等) も投げるので、ここから出る
@@ -665,15 +741,11 @@ private:
             throw DeviceOpenError(e.what());
         }
 
-        // ── スロット定義の読み込み ───────────────────────────────────────────
-        for (auto& slot_json : if_json.at("slots")) {
-            SlotInfo s;
-            s.slot_no        = static_cast<uint8_t>(slot_json.at("slot").get<int>());
-            s.chip           = slot_json.at("chip").get<std::string>();
-            s.adpcm_type_hint = slot_json.value("adpcm_type", "");
-            s.clock          = slot_json.value("clock", 0);
-            s.panpot         = slot_json.value("pan",   0);
-            inst->slots.push_back(std::move(s));
+        // RE1・RE4・SPFM Light には FITOM のレジスタ番号が届くので、モジュールのポートの定義でバスの書き込みに直す
+        if (uses_modules) {
+            const auto mode = (if_type == "SPFM_LIGHT") ? hw::RebirthBusAdapter::Mode::SpfmLight
+                                                         : hw::RebirthBusAdapter::Mode::Bus;
+            inst->ctrl = std::make_unique<hw::RebirthBusAdapter>(std::move(inst->ctrl), mode, std::move(module_ports));
         }
 
         // ── PCM カタログと照合して ADPCM をロード ───────────────────────────

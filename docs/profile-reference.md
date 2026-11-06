@@ -35,11 +35,11 @@
       "index":       0,             // 同種インターフェースの通し番号 (省略時自動採番)
       "slots": [
         {
-          "slot":  0,
-          "chip":  "OPNA",
-          "clock": 7987200,
-          "pan":   0
-          // adpcm_type 省略時は chip="OPNA" から自動推定
+          "slot":   0,
+          "module": "RE1-YM2608",   // RE:Birth のモジュール定義の name
+          "pan":    0
+          // チップ (OPNA) とクロック (8MHz) はモジュール定義から決まる
+          // adpcm_type 省略時は OPNA から自動推定
           // → pcm_catalog の "ADPCM-B" エントリを OPNA 方式でロード
         }
       ]
@@ -56,6 +56,7 @@
 |---|---|---|---|
 | `pcm_catalog` | string | 省略可 | PCM カタログファイル (`pcm_image_catalog.schema.json` 準拠) へのパス。プロファイルファイルからの相対パス、または絶対パス |
 | `msxgca_cartridges` | string | 省略可 | MSXGCA のカートリッジ定義ファイルへのパス。プロファイルファイルからの相対パス、または絶対パス (下記「MSXGCA のカートリッジ定義」を参照) |
+| `rebirth_modules` | string | 省略可 | RE:Birth のモジュール定義ファイルへのパス。プロファイルファイルからの相対パス、または絶対パス (下記「RE:Birth のモジュール定義」を参照) |
 | `interfaces` | array | **必須** | インターフェース定義の配列 |
 
 `pcm_catalog` を省略した場合、ADPCM を持つチップのスロットが定義されていても ADPCM 転送は一切行われない (エラーにはならない)。
@@ -127,15 +128,60 @@ MSE とパススルーのカートリッジは、合わせて 1 つのカート�
 
 ## `slots[]` フィールド
 
+スロットのフィールドは、インターフェースの種類で違う。
+
+| `type` | 節 |
+|---|---|
+| `RE1` / `RE4` / `SPFM_LIGHT` | 「RE1・RE4・SPFM_LIGHT の `slots[]`」 |
+| `SPFM_TOWER` | 「SPFM_TOWER の `slots[]`」 |
+| `MSXGCA` | 「MSXGCA の `slots[]`」 |
+
+### RE1・RE4・SPFM_LIGHT の `slots[]`
+
+RE1・RE4・SPFM Light のスロットには、RE:Birth のモジュール規格に沿うモジュールを載せる。
+スロット 1 つが、そこに載ったモジュールのチップ 1 つにあたる。チップの種類・クロック・ポートはモジュール定義から引く
+(下記「RE:Birth のモジュール定義」)。
+
 | フィールド | 型 | 省略 | 説明 |
 |---|---|---|---|
-| `slot` | number | **必須** | 物理スロット番号 (0–3) |
+| `slot` | number | **必須** | スロット番号。RE1・RE4 は `0`–`3` (/EXSEL0–3)、SPFM Light は `0`–`1`。`HWPlugin_Open` の `slot` で指定する番号 |
+| `module` | string | **必須** | モジュールの型番。モジュール定義の `name` と一致させる (大文字と小文字を区別する) |
+| `chip` | string | 省略可 | 載せているチップの種類。差し替えて載せたとき (OPM のモジュールに OPP を載せた、など) に書く。省略時はモジュール定義の既定 |
+| `module_clock` | number | 省略時モジュール定義の値 | モジュールに入るクロック [Hz]。マザーのクロックを選んだとき、オシレータを替えたときに書く |
+| `clock` | number | 省略時モジュール定義から決まる値 | チップのマスタークロック [Hz]。分周を含めた値を直接上書きする |
+| `pan` | number | 省略時 `0` | `0`=Stereo, `1`=L only, `2`=R only |
+| `adpcm_type` | string | 省略可 | 下記「PCM カタログとの連携」を参照 |
+| `adpcm_ram_kb` | number | 省略時モジュール定義の値 | ADPCM の RAM の大きさ [KB] (1〜256)。ADPCM の RAM を持たないモジュールに書くと `HW_ERR_INVALID_ARG` |
+
+- 同じ `slot` を 2 回書く、範囲の外の `slot` を書く、定義に無い `module` や載せられない `chip` を書くと、
+  初期化は装置を開く前に `HW_ERR_INVALID_ARG` で失敗する
+- FITOM のレジスタの書き込みは、モジュール定義のポートでバスの書き込みに直して送る
+
+```json
+{
+  "interfaces": [
+    {
+      "type": "RE1",
+      "description": "RE1MB00GS",
+      "slots": [
+        { "slot": 0, "module": "RE1-YM2151", "chip": "OPP" },
+        { "slot": 1, "module": "RE1-YM2608", "pan": 0 },
+        { "slot": 2, "module": "RE1-YMF288M+", "chip": "OPN2L", "module_clock": 7670454 }
+      ]
+    }
+  ]
+}
+```
+
+### SPFM_TOWER の `slots[]`
+
+| フィールド | 型 | 省略 | 説明 |
+|---|---|---|---|
+| `slot` | number | **必須** | 物理スロット番号 (0–2) |
 | `chip` | string | **必須** | チップ種別文字列 (`OPNA` / `OPM` / `OPL2` / `OPNB` / `Y8950` 等) |
 | `clock` | number | 省略時 `0` | マスタークロック [Hz] |
 | `pan` | number | 省略時 `0` | `0`=Stereo, `1`=L only, `2`=R only |
 | `adpcm_type` | string | 省略可 | PCM カタログとの照合方式を明示指定する (下記「PCM カタログとの連携」を参照)。省略時は `chip` から自動推定 |
-
-MSXGCA のスロットはフィールドが違う。下記「MSXGCA の `slots[]`」を参照。
 
 ### SPFM Tower の slot 番号と CS ピンの対応
 
@@ -296,6 +342,77 @@ MSXGCA では、スロット 1 つがカートリッジのチップ 1 つにあ�
 ### 書き込みの遅れ
 
 書き込みは MGA のスクリプト機能でまとめて送る。`HWPlugin_Write` はすぐに戻り、チップに届くのは数 ms 後になる。
+
+---
+
+## RE:Birth のモジュール定義
+
+モジュールの型番とチップ・クロック・ポートを結び付けるファイル。RE1・RE4・SPFM Light で共有する。
+配布物の `rebirth_modules.json` に、既知のモジュールを書いてある。新しいモジュールは、このファイルにエントリを足して使う。
+
+### 探す順
+
+| 優先度 | 場所 |
+|---|---|
+| 1 | プロファイルの `rebirth_modules` で指定したパス (指定があればここだけを見る) |
+| 2 | プロファイルと同じディレクトリの `rebirth_modules.json` |
+| 3 | `fitom_hw.dll` と同じディレクトリの `rebirth_modules.json` |
+
+見つからない、または書式が違う場合は `HWPlugin_Init` が `HW_ERR_INVALID_ARG` を返す。プロファイルに RE1・RE4・SPFM_LIGHT が無ければ読まない。
+
+### 定義済みのモジュール
+
+| `name` | 既定のチップ | 差し替えて載せられるチップ (`chip`) | モジュールのクロック | FITOM に渡すクロック | ADPCM の RAM |
+|---|---|---|---|---|---|
+| `RE1-YM2151` | `OPM` | `OPP`、`OPZ` (少しの改造が要る) | 3579545 Hz | 同じ | — |
+| `RE1-YMF262-M` | `OPL3` | — | 14318180 Hz | 同じ | — |
+| `RE1-89XX` | `PSG` (AY-3-8910/8912/8913) | `SSG` (YMZ294)、`EPSG` (AY-3-8930) | 3579545 Hz | 半分 (AY は基板の分周スイッチで、YMZ294 はチップの中で 1/2) | — |
+| `RE1-YM2612/3438` | `OPN2` | `OPN2C` (YM3438) | 4000000 Hz | 同じ | — |
+| `RE1-Y8950` | `Y8950` | — | 3579545 Hz | 同じ | 256KB |
+| `RE1-YMF288M+` | `OPN3` | `OPN2L` (変換基板を使う) | 8000000 Hz | 同じ | — |
+| `RE1-YM2608` | `OPNA` | — | 8000000 Hz | 同じ | 256KB |
+| `RE1-YM2608 SMD` | `OPNA` | — | 8000000 Hz | 同じ | 256KB |
+| `RE1-YM2203` | `OPN` | — | 3579545 Hz | 同じ | — |
+| `RE1-YM2413` | `OPLL` | `OPLLX`、`OPLL2`、`OPLLP` | 3579545 Hz | 同じ | — |
+| `RE1-YM3812_3526` | `OPL2` | `OPL` (YM3526) | 3579545 Hz | 同じ | — |
+
+- バスの A0〜A3 はチップにそのままつながる。A0 がアドレスとデータの切り替え、A1 が 2 つ目のポート
+- OPN2L は 8MHz でも動く。メガドライブと同じ音程にするときは 7.67MHz のオシレータに替え、`module_clock` に書く
+- どのモジュールも、マザーのクロックと自前のクロックをスイッチで選べる。マザーのクロックを選んだときは `module_clock` に書く
+- SN76489 のモジュールと、専用のコマンドで動くモジュール (SPW2、RE1-EXT-MSCCX+) は定義していない
+- `RE1-YM2612/3438` のクロックは確かめていない
+
+### 書式
+
+```jsonc
+{
+  "modules": [
+    {
+      "name": "RE1-89XX",                  // 必須。プロファイルの module に書く名前
+      "description": "PSG",                // 省略可
+      "clock": 3579545,                    // 必須。モジュールに入るクロック [Hz]
+      "chips": [                           // 必須
+        {
+          "name": "PSG",                   // 省略可。省くと chip と同じ。モジュールの中で重ならないこと
+          "chip": "PSG",                   // 必須。既定のチップ (FITOM のチップ名)
+          "alternatives": ["SSG", "EPSG"], // 省略可。差し替えて載せられるチップ
+          "clock_divider": 2,              // 省略可 (既定 1)。FITOM に渡すクロックは clock ÷ この値
+          "adpcm_ram_kb": 256,             // 省略可 (1〜256)。ADPCM の RAM の大きさ [KB]
+          "ports": [                       // 必須。FITOM のポート番号 0, 1, 2 … の順
+            { "address": 0, "data": 1 }    // レジスタ番号を書くバスの番地と、値を書く番地 (A3〜A0 の値、0〜15)
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+- 数値は 10 進の数か、`"0x"` で始まる 16 進の文字列で書く
+- `"_"` で始まるキーは注記として読み飛ばす。それ以外の知らないキーはエラーになる
+- RE1・RE4 では、1 回のレジスタの書き込みを「`address` にレジスタ番号」「`data` に値」の 2 回のバスの書き込みにする
+- SPFM Light では、台がアドレスとデータを書き分けるので、`address` の A1〜A3 だけを台に渡す。
+  `address` が偶数で `data` が `address + 1` でないモジュールは、SPFM Light に載せると `HW_ERR_INVALID_ARG`
 
 ---
 

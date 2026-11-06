@@ -16,27 +16,31 @@
 
   "interfaces": [
     {
-      "_comment": "RE1MB00GS に OPNA を搭載した例 (デスクリプション識別)",
+      "_comment": [
+        "RE1MB00GS に OPNA と OPN のモジュールを載せた例 (デスクリプション識別)。",
+        "module には rebirth_modules.json の name を書く。チップとクロックはモジュール定義から決まる。"
+      ],
       "type":        "RE1",
       "description": "RE1MB00GS",
       "slots": [
         {
-          "slot": 0, "chip": "OPNA", "clock": 7987200, "pan": 0
-          "_comment": "adpcm_type 省略時は chip='OPNA' から自動推定 → catalog['ADPCM-B'] を OPNA 方式でロード"
+          "slot": 0, "module": "RE1-YM2608", "pan": 0,
+          "_comment": "adpcm_type 省略時は OPNA から自動推定 → catalog['ADPCM-B'] を OPNA 方式でロード"
         },
         {
-          "slot": 1, "chip": "OPN", "clock": 3993600, "pan": 0
+          "slot": 1, "module": "RE1-YM2203", "pan": 0,
           "_comment": "OPN は ADPCM 非対応のためロードなし"
         }
       ]
     },
 
     {
-      "_comment": "RE4 (FT2232H) の例 (デスクリプション識別)",
+      "_comment": "RE4 (FT2232H) の例 (デスクリプション識別)。OPM のモジュールに OPP を差し替えて載せている",
       "type":        "RE4",
       "description": "RE4-A",
       "slots": [
-        { "slot": 0, "chip": "OPL3", "clock": 14318181, "pan": 0 }
+        { "slot": 0, "module": "RE1-YMF262-M", "pan": 0 },
+        { "slot": 1, "module": "RE1-YM2151", "chip": "OPP", "pan": 0 }
       ]
     },
 
@@ -64,12 +68,12 @@
     },
 
     {
-      "_comment": "SPFM Light: Y8950 の例。catalog['ADPCM-B'] を Y8950 方式でロード。",
+      "_comment": "SPFM Light: Y8950 のモジュールの例。catalog['ADPCM-B'] を Y8950 方式でロード。",
       "type": "SPFM_LIGHT",
       "port": "COM6",
       "slots": [
         {
-          "slot": 0, "chip": "Y8950", "clock": 3579545, "pan": 0
+          "slot": 0, "module": "RE1-Y8950", "pan": 0
         }
       ]
     },
@@ -80,7 +84,7 @@
       "port":  "COM7",
       "index": 1,
       "slots": [
-        { "slot": 0, "chip": "OPL2", "clock": 3579545, "pan": 0 }
+        { "slot": 0, "module": "RE1-YM3812_3526", "pan": 0 }
       ]
     }
   ]

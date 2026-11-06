@@ -43,9 +43,9 @@ virtual void write(uint8_t slot, uint8_t addr, uint8_t data,
 | 引数 | 型 | 説明 |
 |---|---|---|
 | `slot` | `uint8_t` | スロット番号 (0–3)。RE1/RE4 は /EXSEL0-3、SPFM は CS に対応 |
-| `addr` | `uint8_t` | レジスタアドレス (下位 4bit 有効、0x00–0x0F) |
+| `addr` | `uint8_t` | RE1/RE4: バスの A3–A0 の値 (0x00–0x0F)。SPFM 系・`MSXGCAController`・`RebirthBusAdapter`: チップのレジスタ番号 |
 | `data` | `uint8_t` | 書き込みデータ |
-| `a_high` | `uint8_t` | 拡張アドレスビット。RE1/RE4 では無視される。SPFMTower: bit0=A1, bit1=A2。SPFMLight: bit1=A1, bit2=A2, bit3=A3 |
+| `a_high` | `uint8_t` | 拡張アドレスビット。RE1/RE4 では無視される。SPFMTower: bit0=A1, bit1=A2。SPFMLight: bit1=A1, bit2=A2, bit3=A3。`MSXGCAController`・`RebirthBusAdapter`: FITOM のポート番号 |
 
 ```cpp
 virtual void reset(unsigned int pulseUs = 10u) = 0;
@@ -295,6 +295,49 @@ bool        usesSlotClock() const;                            // "clock": "slot"
 
 ---
 
+### `hw::RebirthCatalog`
+
+**ヘッダ:** `RebirthModules.hpp`
+
+RE:Birth のモジュール定義ファイル (`rebirth_modules.json`) を読む。書式は `profile-reference.md` の「RE:Birth のモジュール定義」。
+
+```cpp
+static RebirthCatalog load(const std::filesystem::path& path);
+static RebirthCatalog parse(const nlohmann::json& root);
+const RebirthModule* find(const std::string& name) const;  // 無ければ nullptr
+
+// RebirthModule
+Choice choose(const std::string& key) const;  // プロファイルの chip と同じ選び方。Choice は { chipIndex, chip }
+```
+書式が違えば、どこが違うかを添えて `hw::HWError` を送出する。
+`choose` は、`key` が空ならチップが 1 つのモジュールの既定のチップを、`key` がチップの名前ならその既定のチップを、
+それ以外は `key` を載せられるただ 1 つのチップを選ぶ。
+
+---
+
+### `hw::RebirthBusAdapter`
+
+**ヘッダ:** `RebirthModules.hpp`
+
+RE1・RE4・SPFM Light のコントローラを包み、FITOM のレジスタの書き込み (`addr` = レジスタ番号、`a_high` = ポート番号) を、
+スロットに載ったモジュールのポートの定義でコントローラの書き込みに直す。プラグインは RE1・RE4・SPFM Light をこれで包む。
+
+```cpp
+enum class Mode { Bus, SpfmLight };
+RebirthBusAdapter(std::unique_ptr<HWControllerBase> inner, Mode mode,
+                  std::map<uint8_t, std::vector<RebirthPort>> portsBySlot);
+```
+
+| `Mode` | 1 回のレジスタの書き込み |
+|---|---|
+| `Bus` (RE1・RE4) | `inner.write(slot, port.address, addr)` の後に `inner.write(slot, port.data, data)` |
+| `SpfmLight` | `inner.write(slot, addr, data, port.address & 0x0E)` (台が A0 を受け持つ) |
+
+`portsBySlot` に無いスロット、モジュールに無いポートへの書き込みは `hw::HWError`。`SpfmLight` で、`address` が偶数で
+`data` が `address + 1` でないポートを渡すと、コンストラクタが `hw::HWError` を送出する。`writeBlock` はレジスタ番号を切り詰めない。
+
+---
+
 ### ADPCM メモリローダー (`AdpcmLoader.hpp`)
 
 **ヘッダ:** `AdpcmLoader.hpp`  
@@ -479,6 +522,9 @@ HWResult HWPlugin_Reset(HWHandle handle, unsigned int pulse_us);
 addr 上位 8bit (addr >> 8)   → a_high (SPFM 拡張アドレス / OPL3 Array1 等)
 addr 下位 8bit (addr & 0xFF) → チップレジスタアドレス
 ```
+
+RE1・RE4・SPFM Light では、上位 8bit をポート番号として、スロットに載ったモジュールの定義でバスの書き込みに直す
+(`hw::RebirthBusAdapter`)。
 
 ### メタ情報
 

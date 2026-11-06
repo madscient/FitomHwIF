@@ -52,7 +52,58 @@ std::string profile(const std::string& slot, const std::string& extra = "")
            R"( "interfaces": [ { "type": "MSXGCA", "port": ")" + kNotMga + R"(", "slots": [ )" + slot + " ] } ] }";
 }
 
+std::string rebirthPath()
+{
+    return (fs::path(FITOMHWIF_SOURCE_DIR) / "rebirth_modules.json").generic_string();
+}
+
+// RE1・RE4 はどの装置とも一致しない description で、SPFM Light は MGA ではないポートで書く
+std::string rebirthProfile(const std::string& type, const std::string& slots)
+{
+    const std::string ident = (type == "SPFM_LIGHT")
+        ? std::string(R"("port": ")") + kNotMga + R"(", )"
+        : std::string(R"("description": "fitomhwif-test-no-such-device", )");
+    return std::string(R"({ "rebirth_modules": ")") + rebirthPath() + R"(", "interfaces": [ { "type": ")" + type +
+           R"(", )" + ident + R"("slots": [ )" + slots + " ] } ] }";
+}
+
 } // namespace
+
+TEST_CASE("plugin: RE:Birth module profile errors are HW_ERR_INVALID_ARG")
+{
+    const std::pair<const char*, const char*> cases[] = {
+        {"RE1", R"({ "slot": 0, "chip": "OPM" })"},                                      // module が無い
+        {"RE1", R"({ "slot": 0, "module": "NO-SUCH-MODULE" })"},
+        {"RE1", R"({ "slot": 0, "module": "RE1-YM2151", "chip": "OPN" })"},              // 載せられない
+        {"RE1", R"({ "slot": 4, "module": "RE1-YM2151" })"},
+        {"RE1", R"({ "slot": 0, "module": "RE1-YM2151" }, { "slot": 0, "module": "RE1-YM2203" })"},
+        {"RE1", R"({ "slot": 0, "module": "RE1-YM2151", "module_clock": 0 })"},
+        {"RE1", R"({ "slot": 0, "module": "RE1-YM2151", "adpcm_ram_kb": 256 })"},         // ADPCM の RAM が無い
+        {"RE4", R"({ "slot": 0, "module": "RE1-Y8950", "adpcm_ram_kb": 300 })"},
+        {"SPFM_LIGHT", R"({ "slot": 2, "module": "RE1-YM2151" })"},                      // 台は 0 と 1
+    };
+    for (const auto& [type, slots] : cases) {
+        INFO(type << " " << slots);
+        TempProfile p(rebirthProfile(type, slots));
+        CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_INVALID_ARG);
+    }
+    {
+        TempProfile p(R"({ "rebirth_modules": "no_such_file.json", "interfaces": [ { "type": "RE1",
+            "description": "fitomhwif-test-no-such-device", "slots": [ { "slot": 0, "module": "RE1-YM2151" } ] } ] })");
+        CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_INVALID_ARG);
+    }
+    CHECK(HWPlugin_Enumerate() == nullptr);
+}
+
+// 開くところまで進むので、プロファイルの読み取りが通ったことも分かる
+TEST_CASE("plugin: an SPFM Light port that does not exist is not opened")
+{
+    TempProfile p(rebirthProfile("SPFM_LIGHT",
+        R"({ "slot": 0, "module": "RE1-YMF288M+", "chip": "OPN2L", "module_clock": 7670454 },
+           { "slot": 1, "module": "RE1-Y8950", "adpcm_ram_kb": 32 })"));
+    CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_OPEN_FAILED);
+    CHECK(HWPlugin_Enumerate() == nullptr);
+}
 
 TEST_CASE("plugin: MSXGCA profile errors are HW_ERR_INVALID_ARG")
 {

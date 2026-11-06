@@ -147,6 +147,12 @@ if(_NLOHMANN_FOUND)
     target_link_libraries(msxgca PUBLIC nlohmann_json::nlohmann_json Threads::Threads)
     set_target_properties(msxgca PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+    # ─── RE:Birth のモジュール定義 (RE1・RE4・SPFM Light) ───────────────────
+    add_library(rebirth STATIC src/rebirth/RebirthModules.cpp)
+    target_include_directories(rebirth PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(rebirth PUBLIC nlohmann_json::nlohmann_json)
+    set_target_properties(rebirth PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
     add_library(fitom_hw SHARED src/HWPluginImpl.cpp)
 
     target_compile_definitions(fitom_hw PRIVATE FITOM_HW_PLUGIN_EXPORTS)
@@ -164,13 +170,17 @@ if(_NLOHMANN_FOUND)
         Boost::system
         nlohmann_json::nlohmann_json
         msxgca
+        rebirth
     )
 
-    # MSXGCA のカートリッジ定義は DLL と同じディレクトリから探せるよう、隣に置く
+    # 定義ファイルは DLL と同じディレクトリから探せるよう、隣に置く
     add_custom_command(TARGET fitom_hw POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
                 ${CMAKE_CURRENT_SOURCE_DIR}/msxgca_cartridges.json
-                $<TARGET_FILE_DIR:fitom_hw>/msxgca_cartridges.json)
+                $<TARGET_FILE_DIR:fitom_hw>/msxgca_cartridges.json
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                ${CMAKE_CURRENT_SOURCE_DIR}/rebirth_modules.json
+                $<TARGET_FILE_DIR:fitom_hw>/rebirth_modules.json)
 
     if(MSVC)
         target_compile_options(fitom_hw PRIVATE /utf-8)

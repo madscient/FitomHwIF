@@ -89,6 +89,8 @@ public:
     const std::vector<CartridgeDef>& cartridges() const { return defs_; }
 
 private:
+    static CartridgeCatalog parseRoot(const nlohmann::json& root);
+
     std::vector<CartridgeDef> defs_;
 };
 

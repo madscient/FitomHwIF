@@ -16,19 +16,19 @@ FITOM core
         └── IHWPlugin C API  ← fitom_hw.dll（このライブラリ）
               ├── PluginRegistry  (static singleton, HWPlugin_Init で初期化・以後不変)
               │     ├── InterfaceInstance [RE1: serial=ABCD1234]
-              │     │     ├── hw::RE1Controller
-              │     │     ├── SlotInfo[0]  OPN  slot=0
-              │     │     └── SlotInfo[1]  OPNA slot=1
+              │     │     ├── hw::RebirthBusAdapter → hw::RE1Controller
+              │     │     ├── SlotInfo[0]  OPN  slot=0  (RE1-YM2203)
+              │     │     └── SlotInfo[1]  OPNA slot=1  (RE1-YM2608)
               │     ├── InterfaceInstance [RE4: serial=EFGH5678]
-              │     │     ├── hw::RE4Controller
-              │     │     └── SlotInfo[0]  OPM  slot=0
+              │     │     ├── hw::RebirthBusAdapter → hw::RE4Controller
+              │     │     └── SlotInfo[0]  OPM  slot=0  (RE1-YM2151)
               │     ├── InterfaceInstance [SPFM_TOWER: port=COM4]
               │     │     ├── hw::SPFMTower
               │     │     ├── SlotInfo[0]  OPM  slot=0
               │     │     └── SlotInfo[1]  OPNA slot=1
               │     ├── InterfaceInstance [SPFM_LIGHT: port=COM6]
-              │     │     ├── hw::SPFMLight
-              │     │     └── SlotInfo[0]  OPL2 slot=0
+              │     │     ├── hw::RebirthBusAdapter → hw::SPFMLight
+              │     │     └── SlotInfo[0]  OPL2 slot=0  (RE1-YM3812_3526)
               │     └── InterfaceInstance [MSXGCA: port=COM5]
               │           ├── hw::MSXGCAController
               │           ├── SlotInfo[0]  Y8950 slot=0  (MSE+FS-CA1)
@@ -62,13 +62,16 @@ FitomHwIF/
 │   ├── MSXGCAController.hpp        # MSXGCA コントローラ
 │   ├── MSXGCACatalog.hpp           # MSXGCA のカートリッジ定義
 │   ├── MSXGCAScript.hpp            # MGA のスクリプトの命令列
-│   └── MSXGCASerial.hpp            # MGA のシリアルポートと探索
+│   ├── MSXGCASerial.hpp            # MGA のシリアルポートと探索
+│   └── RebirthModules.hpp          # RE:Birth のモジュール定義と、バスの書き込みへの変換
 ├── plugin_sdk/
 │   └── include/fitom/
 │       └── IHWPlugin.h             # FITOM_X 提供 C API ヘッダ
 ├── src/
 │   ├── HWPluginImpl.cpp            # IHWPlugin 実装 (fitom_hw DLL)
-│   └── msxgca/                     # MSXGCA の実装
+│   ├── common/                     # 定義ファイルの読み込みに共通の部品
+│   ├── msxgca/                     # MSXGCA の実装
+│   └── rebirth/                    # RE:Birth のモジュール定義の実装
 ├── tests/                          # 試験 (Catch2)。MGA の偽物を含む
 ├── examples/
 │   └── example.cpp                 # 使用例
@@ -77,6 +80,7 @@ FitomHwIF/
 ├── docs/                           # 本ドキュメント一式
 ├── fitom_hw_profile.example.json   # プロファイルサンプル
 ├── msxgca_cartridges.json          # MSXGCA のカートリッジ定義 (既知のカートリッジ)
+├── rebirth_modules.json            # RE:Birth のモジュール定義 (既知のモジュール)
 ├── CMakeLists.txt
 ├── CMakePresets.json
 └── vcpkg.json
@@ -146,7 +150,7 @@ cmake -B build -DFITOM_SDK_INCLUDE_DIR=/path/to/fitom_x/plugin_sdk/include
 | `fitomhwif_example` | `fitomhwif_example.exe` | 動作確認用サンプル |
 | `fitomhwif_tests` | `fitomhwif_tests.exe` | 試験 (Catch2 があるときだけ組む) |
 
-`fitom_hw` を組むと、`msxgca_cartridges.json` が DLL と同じディレクトリに写される。
+`fitom_hw` を組むと、`msxgca_cartridges.json` と `rebirth_modules.json` が DLL と同じディレクトリに写される。
 
 ### 試験
 
@@ -154,7 +158,7 @@ cmake -B build -DFITOM_SDK_INCLUDE_DIR=/path/to/fitom_x/plugin_sdk/include
 ctest --test-dir build -C Release
 ```
 
-試験は実機を使わない。MGA の振る舞いを写した偽物を相手にする。
+試験は実機を使わない。MGA の振る舞いを写した偽物と、書き込みを記録するだけのコントローラを相手にする。
 
 ---
 
@@ -173,7 +177,7 @@ ctest --test-dir build -C Release
       "type":   "RE1",
       "serial": "ABCD1234",
       "slots": [
-        { "slot": 0, "chip": "OPNA", "clock": 7987200, "pan": 0 }
+        { "slot": 0, "module": "RE1-YM2608", "pan": 0 }
       ]
     }
   ]
@@ -233,6 +237,11 @@ MSXGCA で使えるカートリッジ: MoonSound (FM 部) は MGA に直接挿�
 SCC、SCC+ (SNATCHER / SD SNATCHER のサウンドカートリッジ) は、MSX SOUND ENHANCER のパススルースロットに挿して使う
 (MGA は音声出力・±12V・正確な 3.579545MHz を持たないため)。MSX SOUND ENHANCER 自身の OPLL と PSG も使える。
 互換機は `msxgca_cartridges.json` に書き足して使う (`docs/profile-reference.md` の「MSXGCA のカートリッジ定義」)。
+
+RE1・RE4・SPFM Light のスロットには、RE:Birth のモジュール規格に沿うモジュールを載せ、プロファイルの `module` に型番を書く。
+定義済みのモジュールは OPM・OPL3・PSG・OPN2・Y8950・OPN3・OPNA・OPN・OPLL・OPL2 のもの。SN76489 のモジュールと、
+専用のコマンドで動くモジュール (SPW2、RE1-EXT-MSCCX+) は使えない。新しいモジュールは `rebirth_modules.json` に書き足して使う
+(`docs/profile-reference.md` の「RE:Birth のモジュール定義」)。
 
 ---
 

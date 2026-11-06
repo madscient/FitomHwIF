@@ -1,0 +1,113 @@
+{
+  "_comment": [
+    "RE:Birth のモジュール規格に沿うモジュールの定義。RE1・RE4・SPFM Light のプロファイルの slots[].module にこの name を書く。",
+    "バスの A0〜A3 はチップにそのままつながる。ports はチップのポートごとに、レジスタ番号を書くバスの番地 (address) と値を書く番地 (data)。",
+    "clock はモジュールに付属のオシレータ。マザーのクロックを選んだときは、プロファイルの module_clock で上書きする。",
+    "FITOM に渡すクロックは clock を clock_divider で割った値。差し替えて載せられるチップは alternatives に並べる。",
+    "数値は 10 進の数か、\"0x\" で始まる 16 進の文字列で書く。"
+  ],
+  "modules": [
+    {
+      "name": "RE1-YM2151",
+      "description": "OPM (YM2151)。YM2164 (OPP) を載せられる。少しの改造で YM2414 (OPZ) も載る",
+      "clock": 3579545,
+      "chips": [
+        { "chip": "OPM", "alternatives": ["OPP", "OPZ"],
+          "ports": [ { "address": 0, "data": 1 } ] }
+      ]
+    },
+    {
+      "name": "RE1-YMF262-M",
+      "description": "OPL3 (YMF262-M)",
+      "clock": 14318180,
+      "chips": [
+        { "chip": "OPL3",
+          "ports": [ { "address": 0, "data": 1 }, { "address": 2, "data": 3 } ] }
+      ]
+    },
+    {
+      "name": "RE1-89XX",
+      "description": "PSG。AY-3-8910/8912/8913 (PSG)、YMZ294 (SSG)、AY-3-8930 (EPSG) を載せられる",
+      "_comment": "AY には基板の分周スイッチで 1/2 が入り、YMZ294 はそのまま入れて自分で 1/2 にする。どちらも FITOM には半分を渡す。",
+      "clock": 3579545,
+      "chips": [
+        { "chip": "PSG", "alternatives": ["SSG", "EPSG"], "clock_divider": 2,
+          "ports": [ { "address": 0, "data": 1 } ] }
+      ]
+    },
+    {
+      "name": "RE1-YM2612/3438",
+      "description": "OPN2 (YM2612)。YM3438 (OPN2C) も載せられる",
+      "_comment": "clock は利用者の記憶による値で、確かめていない。",
+      "clock": 4000000,
+      "chips": [
+        { "chip": "OPN2", "alternatives": ["OPN2C"],
+          "ports": [ { "address": 0, "data": 1 }, { "address": 2, "data": 3 } ] }
+      ]
+    },
+    {
+      "name": "RE1-Y8950",
+      "description": "MSX-AUDIO (Y8950)",
+      "clock": 3579545,
+      "chips": [
+        { "chip": "Y8950", "adpcm_ram_kb": 256,
+          "ports": [ { "address": 0, "data": 1 } ] }
+      ]
+    },
+    {
+      "name": "RE1-YMF288M+",
+      "description": "OPN3 (YMF288-M)。変換基板で YMF276-M (OPN2L) を載せられる",
+      "_comment": "OPN2L も 8MHz で動く。メガドライブと同じ音程にするときは 7.67MHz のオシレータに替え、module_clock に書く。",
+      "clock": 8000000,
+      "chips": [
+        { "chip": "OPN3", "alternatives": ["OPN2L"],
+          "ports": [ { "address": 0, "data": 1 }, { "address": 2, "data": 3 } ] }
+      ]
+    },
+    {
+      "name": "RE1-YM2608",
+      "description": "OPNA (YM2608)",
+      "clock": 8000000,
+      "chips": [
+        { "chip": "OPNA", "adpcm_ram_kb": 256,
+          "ports": [ { "address": 0, "data": 1 }, { "address": 2, "data": 3 } ] }
+      ]
+    },
+    {
+      "name": "RE1-YM2608 SMD",
+      "description": "OPNA (YM2608)、表面実装版",
+      "clock": 8000000,
+      "chips": [
+        { "chip": "OPNA", "adpcm_ram_kb": 256,
+          "ports": [ { "address": 0, "data": 1 }, { "address": 2, "data": 3 } ] }
+      ]
+    },
+    {
+      "name": "RE1-YM2203",
+      "description": "OPN (YM2203)",
+      "clock": 3579545,
+      "chips": [
+        { "chip": "OPN",
+          "ports": [ { "address": 0, "data": 1 } ] }
+      ]
+    },
+    {
+      "name": "RE1-YM2413",
+      "description": "OPLL (YM2413)。OPLLX・OPLL2・OPLLP を載せられる",
+      "clock": 3579545,
+      "chips": [
+        { "chip": "OPLL", "alternatives": ["OPLLX", "OPLL2", "OPLLP"],
+          "ports": [ { "address": 0, "data": 1 } ] }
+      ]
+    },
+    {
+      "name": "RE1-YM3812_3526",
+      "description": "OPL2 (YM3812)。YM3526 (OPL) も載せられる",
+      "clock": 3579545,
+      "chips": [
+        { "chip": "OPL2", "alternatives": ["OPL"],
+          "ports": [ { "address": 0, "data": 1 } ] }
+      ]
+    }
+  ]
+}
