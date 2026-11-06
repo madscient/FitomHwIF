@@ -5,10 +5,11 @@
  * MSXPLAYer Game Cartridge Adapter（MGA）に挿した音源カートリッジを鳴らすコントローラ
  *
  * FITOM の書き込みを MGA のスクリプト（4 バイトの命令列）に直して貯め、BRCV で MGA の
- * バッファへ送り、BSCR で実行させる。待ちはチップの口ごとの値でスクリプトの Wait を挟んで作る。
+ * バッファへ送り、BSCR で実行させる。待ちはチップの待ちの表の値でスクリプトの Wait を挟んで作る。
  * 送受信は内部のスレッドが行い、write() は貯めるだけで戻る。
  */
 
+#include "ChipWaits.hpp"
 #include "HWControllerBase.hpp"
 #include "MSXGCACatalog.hpp"
 #include "MSXGCAScript.hpp"
@@ -28,10 +29,11 @@ namespace hw {
 
 // FITOM のスロットひとつ。カートリッジのチップひとつに当たる
 struct MSXGCASlotConfig {
-    uint8_t      slotNo        = 0;
-    int          cartridgeSlot = 1;  // MGA のスロット（1 か 2）
-    CartridgeDef cartridge;
-    std::size_t  chipIndex     = 0;  // cartridge.chips の添字
+    uint8_t       slotNo        = 0;
+    int           cartridgeSlot = 1;  // MGA のスロット（1 か 2）
+    CartridgeDef  cartridge;
+    std::size_t   chipIndex     = 0;  // cartridge.chips の添字
+    ChipWaitTable waits;              // 既定は待たない
 
     const CartridgeChip& chip() const { return cartridge.chips.at(chipIndex); }
 };

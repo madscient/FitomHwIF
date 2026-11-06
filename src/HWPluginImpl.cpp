@@ -76,6 +76,7 @@
 #include "RE1Controller.hpp"
 #include "RE4Controller.hpp"
 #include "RebirthModules.hpp"
+#include "ChipWaits.hpp"
 #include "FTDIDeviceInfo.hpp"
 #include "AdpcmLoader.hpp"
 #include "fitom/IHWPlugin.h"
@@ -460,16 +461,21 @@ private:
         // カートリッジ定義は MSXGCA があるときだけ要るので、最初に要ったときに読む
         std::optional<hw::CartridgeCatalog> cartridges;
         std::optional<hw::RebirthCatalog>   modules;
+        std::optional<hw::ChipWaitCatalog>  waits;
         std::unordered_map<std::string, int> type_index_counter;
         for (auto& if_json : root.at("interfaces")) {
             const std::string type = if_json.at("type").get<std::string>();
             if (type == "MSXGCA") {
                 if (!cartridges) cartridges = load_catalog<hw::CartridgeCatalog>(root, profile_dir, "msxgca_cartridges");
-                load_msxgca(if_json, type_index_counter, catalog, *cartridges);
+                if (!waits) waits = load_catalog<hw::ChipWaitCatalog>(root, profile_dir, "chip_waits");
+                load_msxgca(if_json, type_index_counter, catalog, *cartridges, *waits);
             } else {
-                if ((type == "RE1" || type == "RE4" || type == "SPFM_LIGHT") && !modules)
-                    modules = load_catalog<hw::RebirthCatalog>(root, profile_dir, "rebirth_modules");
-                load_interface(if_json, type_index_counter, catalog, modules ? &*modules : nullptr);
+                if (type == "RE1" || type == "RE4" || type == "SPFM_LIGHT") {
+                    if (!modules) modules = load_catalog<hw::RebirthCatalog>(root, profile_dir, "rebirth_modules");
+                    if (!waits) waits = load_catalog<hw::ChipWaitCatalog>(root, profile_dir, "chip_waits");
+                }
+                load_interface(if_json, type_index_counter, catalog, modules ? &*modules : nullptr,
+                               waits ? &*waits : nullptr);
             }
         }
     }
@@ -494,8 +500,10 @@ private:
 
     // RE1・RE4・SPFM Light の slots[]。スロット 1 つが、そこに載ったモジュールのチップ 1 つにあたる
     static void read_module_slots(const std::string& if_type, const json& if_json, const hw::RebirthCatalog& modules,
+                                  const hw::ChipWaitCatalog& waits,
                                   std::vector<SlotInfo>& slots,
-                                  std::map<uint8_t, std::vector<hw::RebirthPort>>& ports)
+                                  std::map<uint8_t, std::vector<hw::RebirthPort>>& ports,
+                                  std::map<uint8_t, hw::ChipWaitTable>& wait_tables)
     {
         const int max_slot = (if_type == "SPFM_LIGHT") ? 1 : (if_type == "RE4") ? 15 : 3;
         for (auto& slot_json : if_json.at("slots")) {
@@ -539,7 +547,8 @@ private:
             s.panpot          = slot_json.value("pan", 0);
             s.adpcm_ram_bytes = static_cast<std::size_t>(ram_kb) * 1024;
             slots.push_back(std::move(s));
-            ports[static_cast<uint8_t>(slot_no)] = chip.ports;
+            ports[static_cast<uint8_t>(slot_no)]       = chip.ports;
+            wait_tables[static_cast<uint8_t>(slot_no)] = waits.forChip(choice.chip);
         }
     }
 
@@ -548,7 +557,8 @@ private:
     void load_msxgca(const json& if_json,
                      std::unordered_map<std::string, int>& type_index_counter,
                      const std::optional<PcmCatalog>& catalog,
-                     const hw::CartridgeCatalog& cartridges)
+                     const hw::CartridgeCatalog& cartridges,
+                     const hw::ChipWaitCatalog& waits)
     {
         auto inst = std::make_unique<InterfaceInstance>();
         inst->if_type = "MSXGCA";
@@ -633,6 +643,7 @@ private:
             c.cartridgeSlot = cartridge_slot;
             c.cartridge     = *def;
             c.chipIndex     = chip_index;
+            c.waits         = waits.forChip(def->chips[chip_index].chip);
             configs.push_back(std::move(c));
         }
 
@@ -670,7 +681,8 @@ private:
     void load_interface(const json& if_json,
                         std::unordered_map<std::string, int>& type_index_counter,
                         const std::optional<PcmCatalog>& catalog,
-                        const hw::RebirthCatalog* modules)
+                        const hw::RebirthCatalog* modules,
+                        const hw::ChipWaitCatalog* waits)
     {
         std::string if_type = if_json.at("type").get<std::string>();
 
@@ -692,9 +704,10 @@ private:
         // ── スロット定義の読み込み (装置を開く前に、プロファイルの不備を見つける) ──
         const bool uses_modules = (if_type != "SPFM_TOWER");
         std::map<uint8_t, std::vector<hw::RebirthPort>> module_ports;
+        std::map<uint8_t, hw::ChipWaitTable>            wait_tables;
         if (uses_modules) {
-            if (!modules) throw std::runtime_error(if_type + ": module definitions are not loaded");
-            read_module_slots(if_type, if_json, *modules, inst->slots, module_ports);
+            if (!modules || !waits) throw std::runtime_error(if_type + ": module definitions are not loaded");
+            read_module_slots(if_type, if_json, *modules, *waits, inst->slots, module_ports, wait_tables);
         } else {
             for (auto& slot_json : if_json.at("slots")) {
                 SlotInfo s;
@@ -745,7 +758,8 @@ private:
         if (uses_modules) {
             const auto mode = (if_type == "SPFM_LIGHT") ? hw::RebirthBusAdapter::Mode::SpfmLight
                                                          : hw::RebirthBusAdapter::Mode::Bus;
-            inst->ctrl = std::make_unique<hw::RebirthBusAdapter>(std::move(inst->ctrl), mode, std::move(module_ports));
+            inst->ctrl = std::make_unique<hw::RebirthBusAdapter>(std::move(inst->ctrl), mode, std::move(module_ports),
+                                                                 std::move(wait_tables));
         }
 
         // ── PCM カタログと照合して ADPCM をロード ───────────────────────────

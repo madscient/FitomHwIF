@@ -1,4 +1,5 @@
 #include "AdpcmLoader.hpp"
+#include "ChipWaits.hpp"
 #include "MSXGCAController.hpp"
 #include "fake/FakeMga.hpp"
 
@@ -43,7 +44,12 @@ CartridgeCatalog presets()
     return CartridgeCatalog::load(std::filesystem::path(FITOMHWIF_SOURCE_DIR) / "msxgca_cartridges.json");
 }
 
-// chip が空なら、カートリッジの最初のチップ
+hw::ChipWaitCatalog presetWaits()
+{
+    return hw::ChipWaitCatalog::load(std::filesystem::path(FITOMHWIF_SOURCE_DIR) / "chip_waits.json");
+}
+
+// chip が空なら、カートリッジの最初のチップ。待ちはプリセットの chip_waits.json から引く
 MSXGCASlotConfig slotOf(const CartridgeCatalog& cat, const std::string& name, const std::string& chip = "",
                         uint8_t slotNo = 0, int cartridgeSlot = 1)
 {
@@ -54,6 +60,7 @@ MSXGCASlotConfig slotOf(const CartridgeCatalog& cat, const std::string& name, co
     c.cartridgeSlot = cartridgeSlot;
     c.cartridge     = *d;
     c.chipIndex     = chip.empty() ? 0 : d->chipIndex(chip);
+    c.waits         = presetWaits().forChip(c.chip().chip);
     return c;
 }
 
@@ -370,6 +377,26 @@ TEST_CASE("latch: address and data go to the mapped registers with the chip's wa
     CHECK(w[3].timeUs - w[2].timeUs >= 4);
 }
 
+// YM2608 のアプリケーションマニュアル 14 頁：リズムの $10 はデータの後 576 サイクル (8MHz で 72us)
+TEST_CASE("latch: the OPNA's rhythm key-on waits longer than other registers")
+{
+    auto f = std::make_shared<FakeMga>();
+    CartridgeCatalog cat = presets();
+    auto c = open(f, {slotOf(cat, "MSE+Makoto", "OPNA")});
+    {
+        auto lk = f->lock();
+        f->bus.clear();
+    }
+    c->write(0, 0x11, 0x3F);
+    c->write(0, 0x10, 0x01);
+    c->write(0, 0x11, 0x3F);
+    c->flush();
+    auto w = writes(*f);
+    REQUIRE(w.size() == 6);
+    CHECK(w[2].timeUs - w[1].timeUs < 72);   // $11 の後は 83 サイクル
+    CHECK(w[4].timeUs - w[3].timeUs >= 72);  // $10 の後
+}
+
 TEST_CASE("latch: waits are not inserted between different chips")
 {
     auto f = std::make_shared<FakeMga>();
@@ -380,13 +407,13 @@ TEST_CASE("latch: waits are not inserted between different chips")
         auto lk = f->lock();
         f->bus.clear();
     }
-    c->write(0, 0x01, 0x20);  // Y8950
+    c->write(0, 0x20, 0x01);  // Y8950 ($20 以降はデータの後 24us)
     c->write(1, 0x0E, 0x20);  // OPLL：Y8950 のデータの後の 24us を待たずに書ける
     c->flush();
     auto w = writes(*f);
     REQUIRE(w.size() == 4);
-    CHECK(isWrite(w[0], false, 0xC0, 0x01));
-    CHECK(isWrite(w[1], false, 0xC1, 0x20));
+    CHECK(isWrite(w[0], false, 0xC0, 0x20));
+    CHECK(isWrite(w[1], false, 0xC1, 0x01));
     CHECK(isWrite(w[2], true, 0x7FF4, 0x0E));
     CHECK(w[2].slot == 2);
     CHECK(w[2].timeUs - w[1].timeUs < 24);
@@ -531,9 +558,12 @@ TEST_CASE("pipeline: many writes span regions without overwriting a pending scri
         if (!inOrder) INFO("mismatch at write " << i);
     }
     CHECK(inOrder);
+    // Y8950 のデータの後は 84 サイクル (3.58MHz で約 23.5us)。$00〜$1A だけ 12 サイクル (約 3.4us)
     for (std::size_t i = 1; i + 1 < w.size(); i += 2) {
-        if (w[i + 1].timeUs - w[i].timeUs < 24) {
-            FAIL("data-to-next-address gap below 24us at " << i);
+        const uint8_t reg = w[i - 1].data;
+        const unsigned need = reg <= 0x1A ? 4 : 24;
+        if (w[i + 1].timeUs - w[i].timeUs < need) {
+            FAIL("data-to-next-address gap below " << need << "us after register " << int(reg) << " at " << i);
         }
     }
     auto lk = f->lock();

@@ -42,7 +42,7 @@ virtual void write(uint8_t slot, uint8_t addr, uint8_t data,
 
 | 引数 | 型 | 説明 |
 |---|---|---|
-| `slot` | `uint8_t` | スロット番号 (0–3)。RE1/RE4 は /EXSEL0-3、SPFM は CS に対応 |
+| `slot` | `uint8_t` | スロット番号。RE1 は /EXSEL0-3 (0–3)、RE4 は BSEL0-3 に出すモジュールの番号 (0–15)、SPFM は CS に対応 |
 | `addr` | `uint8_t` | RE1/RE4: バスの A3–A0 の値 (0x00–0x0F)。SPFM 系・`MSXGCAController`・`RebirthBusAdapter`: チップのレジスタ番号 |
 | `data` | `uint8_t` | 書き込みデータ |
 | `a_high` | `uint8_t` | 拡張アドレスビット。RE1/RE4 では無視される。SPFMTower: bit0=A1, bit1=A2。SPFMLight: bit1=A1, bit2=A2, bit3=A3。`MSXGCAController`・`RebirthBusAdapter`: FITOM のポート番号 |
@@ -56,6 +56,14 @@ virtual void reset(unsigned int pulseUs = 10u) = 0;
 [[nodiscard]] virtual bool isOpen() const noexcept = 0;
 ```
 デバイスが使用可能状態かを返す。
+
+```cpp
+[[nodiscard]] virtual uint64_t streamTimeUs() const;
+virtual void padUs(unsigned us);
+```
+チップの書き込みの後の待ちを作るための 2 つ。`streamTimeUs` は書き込みの流れの時刻 [µs] で、2 回呼んだ値の差が、
+その間にチップの側で少なくとも経った時間になる。`padUs` は流れに少なくとも `us` の間を入れる。
+既定はホストの時計とホストでの空回り。`SPFMLight` は送ったバイト数で時刻を数え、80h を詰めて間を入れる。
 
 ```cpp
 virtual void writeBlock(uint8_t slot, uint8_t startAddr,
@@ -242,7 +250,7 @@ std::unique_ptr<hw::HWControllerBase> spfmAutoDetect(const std::string& portName
 `HWControllerBase` を継承。コピー不可。
 
 書き込みを MGA のスクリプト (4 バイトの命令列) に直して貯め、内部のスレッドが MGA へ送って実行させる。
-チップごとの待ちはスクリプトの Wait 命令で挟む。`write()` は貯めるだけで戻る。
+チップごとの待ち (`MSXGCASlotConfig::waits`) はスクリプトの Wait 命令で挟む。`write()` は貯めるだけで戻る。
 
 ```cpp
 MSXGCAController(const std::string& port, std::vector<MSXGCASlotConfig> slots);
@@ -254,10 +262,11 @@ MGA を開き、カートリッジの有無を確かめ (`SCHK`)、スロット�
 
 ```cpp
 struct MSXGCASlotConfig {
-    uint8_t      slotNo;         // write() の slot に渡す番号
-    int          cartridgeSlot;  // MGA のスロット (1 か 2)
-    CartridgeDef cartridge;      // カートリッジ定義 (CartridgeCatalog から写す)
-    std::size_t  chipIndex;      // cartridge.chips の添字
+    uint8_t       slotNo;         // write() の slot に渡す番号
+    int           cartridgeSlot;  // MGA のスロット (1 か 2)
+    CartridgeDef  cartridge;      // カートリッジ定義 (CartridgeCatalog から写す)
+    std::size_t   chipIndex;      // cartridge.chips の添字
+    ChipWaitTable waits;          // チップの待ち (ChipWaitCatalog::forChip から写す)。既定は待たない
 };
 ```
 
@@ -338,7 +347,8 @@ RE1・RE4・SPFM Light のコントローラを包み、FITOM のレジスタの
 ```cpp
 enum class Mode { Bus, SpfmLight };
 RebirthBusAdapter(std::unique_ptr<HWControllerBase> inner, Mode mode,
-                  std::map<uint8_t, std::vector<RebirthPort>> portsBySlot);
+                  std::map<uint8_t, std::vector<RebirthPort>> portsBySlot,
+                  std::map<uint8_t, ChipWaitTable> waitsBySlot);
 ```
 
 | `Mode` | 1 回のレジスタの書き込み |
@@ -348,6 +358,30 @@ RebirthBusAdapter(std::unique_ptr<HWControllerBase> inner, Mode mode,
 
 `portsBySlot` に無いスロット、モジュールに無いポートへの書き込みは `hw::HWError`。`SpfmLight` で、`address` が偶数で
 `data` が `address + 1` でないポートを渡すと、コンストラクタが `hw::HWError` を送出する。`writeBlock` はレジスタ番号を切り詰めない。
+
+待ちは `waitsBySlot` のそのスロットの表から引き、`inner` の `streamTimeUs` と `padUs` で作る。`Bus` ではアドレスと値の
+間に「アドレスの後」を置く。同じスロットへの次の書き込みの前には、「データの後」のうち、まだ経っていない分を置く。
+`waitsBySlot` に無いスロットは待たない。`SpfmLight` では、アドレスと値を台が続けて書くので、「アドレスの後」は置けない。
+
+---
+
+### `hw::ChipWaitCatalog`
+
+**ヘッダ:** `ChipWaits.hpp`
+
+チップの書き込みの後の待ちのファイル (`chip_waits.json`) を読む。書式は `profile-reference.md` の「チップの書き込みの後の待ち」。
+
+```cpp
+static ChipWaitCatalog load(const std::filesystem::path& path);
+static ChipWaitCatalog parse(const nlohmann::json& root);
+ChipWaitTable forChip(const std::string& chip) const;  // 無ければ既定値で、範囲の上書きを持たない表
+bool          contains(const std::string& chip) const;
+
+// ChipWaitTable
+WriteWait lookup(uint8_t port, uint8_t reg) const;      // { afterAddressUs, afterDataUs }
+```
+書式が違えば、どこが違うかを添えて `hw::HWError` を送出する。`lookup` は、`port` と `reg` に当たる範囲があれば
+その値でチップの値を上書きして返す。
 
 ---
 

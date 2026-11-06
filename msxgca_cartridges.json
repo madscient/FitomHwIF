@@ -6,7 +6,7 @@
     "パススルースロットに挿した組み合わせ (MSE+製品名) としてだけ定義する。MSE には外部電源と自前のクロックが要る。",
     "\"clock\": \"slot\" のチップは、カートリッジの slot_clock (MSE のクロック) を clock_divider で割った値で動く。",
     "数値は 10 進の数か、\"0x\" で始まる 16 進の文字列で書く。",
-    "待ち (wait_*) はデータシートの値に余裕を足したもの。実機で確かめていない。"
+    "書き込みの後の待ちは、チップの性質なのでここには書かない。chip_waits.json がチップ名で持つ。"
   ],
   "cartridges": [
     {
@@ -18,13 +18,10 @@
           "chip": "OPL4", "clock": 33868800,
           "ports": [
             { "type": "latch", "space": "io", "address": "0xC4", "data": "0xC5",
-              "wait_after_address_us": 2, "wait_after_data_us": 3,
               "busy": { "space": "io", "address": "0xC4", "mask": "0x01" } },
             { "type": "latch", "space": "io", "address": "0xC6", "data": "0xC7",
-              "wait_after_address_us": 2, "wait_after_data_us": 3,
               "busy": { "space": "io", "address": "0xC4", "mask": "0x01" } },
             { "type": "latch", "space": "io", "address": "0x7E", "data": "0x7F",
-              "wait_after_address_us": 2, "wait_after_data_us": 3,
               "busy": { "space": "io", "address": "0xC4", "mask": "0x01" } }
           ]
         }
@@ -39,15 +36,13 @@
         {
           "name": "MSE/OPLL", "chip": "OPLL", "clock": "slot",
           "ports": [
-            { "type": "latch", "space": "io", "address": "0x7C", "data": "0x7D",
-              "wait_after_address_us": 4, "wait_after_data_us": 24 }
+            { "type": "latch", "space": "io", "address": "0x7C", "data": "0x7D" }
           ]
         },
         {
           "name": "MSE/SSG", "chip": "SSG", "clock": "slot", "clock_divider": 2,
           "ports": [
-            { "type": "latch", "space": "io", "address": "0xA0", "data": "0xA1",
-              "wait_after_address_us": 1, "wait_after_data_us": 1 }
+            { "type": "latch", "space": "io", "address": "0xA0", "data": "0xA1" }
           ]
         }
       ]
@@ -61,22 +56,19 @@
         {
           "name": "MSE/OPLL", "chip": "OPLL", "clock": "slot",
           "ports": [
-            { "type": "latch", "space": "io", "address": "0x7C", "data": "0x7D",
-              "wait_after_address_us": 4, "wait_after_data_us": 24 }
+            { "type": "latch", "space": "io", "address": "0x7C", "data": "0x7D" }
           ]
         },
         {
           "name": "MSE/SSG", "chip": "SSG", "clock": "slot", "clock_divider": 2,
           "ports": [
-            { "type": "latch", "space": "io", "address": "0xA0", "data": "0xA1",
-              "wait_after_address_us": 1, "wait_after_data_us": 1 }
+            { "type": "latch", "space": "io", "address": "0xA0", "data": "0xA1" }
           ]
         },
         {
           "name": "FM-PAC/OPLL", "chip": "OPLL", "clock": "slot",
           "ports": [
-            { "type": "latch", "space": "mem", "address": "0x7FF4", "data": "0x7FF5",
-              "wait_after_address_us": 4, "wait_after_data_us": 24 }
+            { "type": "latch", "space": "mem", "address": "0x7FF4", "data": "0x7FF5" }
           ]
         }
       ]
@@ -93,22 +85,19 @@
         {
           "name": "MSE/OPLL", "chip": "OPLL", "clock": "slot",
           "ports": [
-            { "type": "latch", "space": "io", "address": "0x7C", "data": "0x7D",
-              "wait_after_address_us": 4, "wait_after_data_us": 24 }
+            { "type": "latch", "space": "io", "address": "0x7C", "data": "0x7D" }
           ]
         },
         {
           "name": "MSE/SSG", "chip": "SSG", "clock": "slot", "clock_divider": 2,
           "ports": [
-            { "type": "latch", "space": "io", "address": "0xA0", "data": "0xA1",
-              "wait_after_address_us": 1, "wait_after_data_us": 1 }
+            { "type": "latch", "space": "io", "address": "0xA0", "data": "0xA1" }
           ]
         },
         {
           "name": "FS-CA1/Y8950", "chip": "Y8950", "clock": "slot", "adpcm_ram_kb": 32,
           "ports": [
-            { "type": "latch", "space": "io", "address": "0xC0", "data": "0xC1",
-              "wait_after_address_us": 4, "wait_after_data_us": 24 }
+            { "type": "latch", "space": "io", "address": "0xC0", "data": "0xC1" }
           ]
         }
       ]
@@ -122,22 +111,19 @@
         {
           "name": "MSE/OPLL", "chip": "OPLL", "clock": "slot",
           "ports": [
-            { "type": "latch", "space": "io", "address": "0x7C", "data": "0x7D",
-              "wait_after_address_us": 4, "wait_after_data_us": 24 }
+            { "type": "latch", "space": "io", "address": "0x7C", "data": "0x7D" }
           ]
         },
         {
           "name": "MSE/SSG", "chip": "SSG", "clock": "slot", "clock_divider": 2,
           "ports": [
-            { "type": "latch", "space": "io", "address": "0xA0", "data": "0xA1",
-              "wait_after_address_us": 1, "wait_after_data_us": 1 }
+            { "type": "latch", "space": "io", "address": "0xA0", "data": "0xA1" }
           ]
         },
         {
           "name": "SFG-01/OPM", "chip": "OPM", "clock": "slot",
           "ports": [
-            { "type": "latch", "space": "mem", "address": "0x3FF0", "data": "0x3FF1",
-              "wait_after_address_us": 2, "wait_after_data_us": 20 }
+            { "type": "latch", "space": "mem", "address": "0x3FF0", "data": "0x3FF1" }
           ]
         }
       ]
@@ -151,22 +137,19 @@
         {
           "name": "MSE/OPLL", "chip": "OPLL", "clock": "slot",
           "ports": [
-            { "type": "latch", "space": "io", "address": "0x7C", "data": "0x7D",
-              "wait_after_address_us": 4, "wait_after_data_us": 24 }
+            { "type": "latch", "space": "io", "address": "0x7C", "data": "0x7D" }
           ]
         },
         {
           "name": "MSE/SSG", "chip": "SSG", "clock": "slot", "clock_divider": 2,
           "ports": [
-            { "type": "latch", "space": "io", "address": "0xA0", "data": "0xA1",
-              "wait_after_address_us": 1, "wait_after_data_us": 1 }
+            { "type": "latch", "space": "io", "address": "0xA0", "data": "0xA1" }
           ]
         },
         {
           "name": "SFG-05/OPM", "chip": "OPM", "clock": "slot",
           "ports": [
-            { "type": "latch", "space": "mem", "address": "0x3FF0", "data": "0x3FF1",
-              "wait_after_address_us": 2, "wait_after_data_us": 20 }
+            { "type": "latch", "space": "mem", "address": "0x3FF0", "data": "0x3FF1" }
           ]
         }
       ]
@@ -179,24 +162,20 @@
         {
           "name": "MSE/OPLL", "chip": "OPLL", "clock": "slot",
           "ports": [
-            { "type": "latch", "space": "io", "address": "0x7C", "data": "0x7D",
-              "wait_after_address_us": 4, "wait_after_data_us": 24 }
+            { "type": "latch", "space": "io", "address": "0x7C", "data": "0x7D" }
           ]
         },
         {
           "name": "MSE/SSG", "chip": "SSG", "clock": "slot", "clock_divider": 2,
           "ports": [
-            { "type": "latch", "space": "io", "address": "0xA0", "data": "0xA1",
-              "wait_after_address_us": 1, "wait_after_data_us": 1 }
+            { "type": "latch", "space": "io", "address": "0xA0", "data": "0xA1" }
           ]
         },
         {
           "name": "Makoto/OPNA", "chip": "OPNA", "clock": 8000000, "adpcm_ram_kb": 256,
           "ports": [
-            { "type": "latch", "space": "io", "address": "0x14", "data": "0x15",
-              "wait_after_address_us": 3, "wait_after_data_us": 12 },
-            { "type": "latch", "space": "io", "address": "0x16", "data": "0x17",
-              "wait_after_address_us": 3, "wait_after_data_us": 12 }
+            { "type": "latch", "space": "io", "address": "0x14", "data": "0x15" },
+            { "type": "latch", "space": "io", "address": "0x16", "data": "0x17" }
           ]
         }
       ]
@@ -210,28 +189,23 @@
         {
           "name": "MSE/OPLL", "chip": "OPLL", "clock": "slot",
           "ports": [
-            { "type": "latch", "space": "io", "address": "0x7C", "data": "0x7D",
-              "wait_after_address_us": 4, "wait_after_data_us": 24 }
+            { "type": "latch", "space": "io", "address": "0x7C", "data": "0x7D" }
           ]
         },
         {
           "name": "MSE/SSG", "chip": "SSG", "clock": "slot", "clock_divider": 2,
           "ports": [
-            { "type": "latch", "space": "io", "address": "0xA0", "data": "0xA1",
-              "wait_after_address_us": 1, "wait_after_data_us": 1 }
+            { "type": "latch", "space": "io", "address": "0xA0", "data": "0xA1" }
           ]
         },
         {
           "name": "MoonSound/OPL4", "chip": "OPL4", "clock": 33868800,
           "ports": [
             { "type": "latch", "space": "io", "address": "0xC4", "data": "0xC5",
-              "wait_after_address_us": 2, "wait_after_data_us": 3,
               "busy": { "space": "io", "address": "0xC4", "mask": "0x01" } },
             { "type": "latch", "space": "io", "address": "0xC6", "data": "0xC7",
-              "wait_after_address_us": 2, "wait_after_data_us": 3,
               "busy": { "space": "io", "address": "0xC4", "mask": "0x01" } },
             { "type": "latch", "space": "io", "address": "0x7E", "data": "0x7F",
-              "wait_after_address_us": 2, "wait_after_data_us": 3,
               "busy": { "space": "io", "address": "0xC4", "mask": "0x01" } }
           ]
         }
@@ -249,15 +223,13 @@
         {
           "name": "MSE/OPLL", "chip": "OPLL", "clock": "slot",
           "ports": [
-            { "type": "latch", "space": "io", "address": "0x7C", "data": "0x7D",
-              "wait_after_address_us": 4, "wait_after_data_us": 24 }
+            { "type": "latch", "space": "io", "address": "0x7C", "data": "0x7D" }
           ]
         },
         {
           "name": "MSE/SSG", "chip": "SSG", "clock": "slot", "clock_divider": 2,
           "ports": [
-            { "type": "latch", "space": "io", "address": "0xA0", "data": "0xA1",
-              "wait_after_address_us": 1, "wait_after_data_us": 1 }
+            { "type": "latch", "space": "io", "address": "0xA0", "data": "0xA1" }
           ]
         },
         {
@@ -281,15 +253,13 @@
         {
           "name": "MSE/OPLL", "chip": "OPLL", "clock": "slot",
           "ports": [
-            { "type": "latch", "space": "io", "address": "0x7C", "data": "0x7D",
-              "wait_after_address_us": 4, "wait_after_data_us": 24 }
+            { "type": "latch", "space": "io", "address": "0x7C", "data": "0x7D" }
           ]
         },
         {
           "name": "MSE/SSG", "chip": "SSG", "clock": "slot", "clock_divider": 2,
           "ports": [
-            { "type": "latch", "space": "io", "address": "0xA0", "data": "0xA1",
-              "wait_after_address_us": 1, "wait_after_data_us": 1 }
+            { "type": "latch", "space": "io", "address": "0xA0", "data": "0xA1" }
           ]
         },
         {

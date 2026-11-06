@@ -36,21 +36,17 @@ ChipPort parsePort(const json& j, const std::string& where)
     const std::string type = readString(j, "type", where);
     ChipPort p;
     if (type == "latch") {
-        checkKeys(j, where, {"type", "space", "address", "data",
-                             "wait_after_address_us", "wait_after_data_us", "busy"});
-        p.kind               = ChipPort::Kind::Latch;
-        p.space              = readSpace(j, where);
-        p.address            = static_cast<uint16_t>(readNumber(j, "address", where, 0xFFFF));
-        p.data               = static_cast<uint16_t>(readNumber(j, "data", where, 0xFFFF));
-        p.waitAfterAddressUs = static_cast<uint16_t>(readNumberOr(j, "wait_after_address_us", where, 0xFFFF, 0));
-        p.waitAfterDataUs    = static_cast<uint16_t>(readNumberOr(j, "wait_after_data_us", where, 0xFFFF, 0));
+        checkKeys(j, where, {"type", "space", "address", "data", "busy"});
+        p.kind    = ChipPort::Kind::Latch;
+        p.space   = readSpace(j, where);
+        p.address = static_cast<uint16_t>(readNumber(j, "address", where, 0xFFFF));
+        p.data    = static_cast<uint16_t>(readNumber(j, "data", where, 0xFFFF));
     } else if (type == "window") {
-        checkKeys(j, where, {"type", "space", "base", "size", "wait_us", "busy"});
-        p.kind            = ChipPort::Kind::Window;
-        p.space           = readSpace(j, where);
-        p.address         = static_cast<uint16_t>(readNumber(j, "base", where, 0xFFFF));
-        p.size            = static_cast<uint16_t>(readNumber(j, "size", where, 0x100));
-        p.waitAfterDataUs = static_cast<uint16_t>(readNumberOr(j, "wait_us", where, 0xFFFF, 0));
+        checkKeys(j, where, {"type", "space", "base", "size", "busy"});
+        p.kind    = ChipPort::Kind::Window;
+        p.space   = readSpace(j, where);
+        p.address = static_cast<uint16_t>(readNumber(j, "base", where, 0xFFFF));
+        p.size    = static_cast<uint16_t>(readNumber(j, "size", where, 0x100));
         if (p.size == 0) bad(where + ".size", "must not be 0");
         if (static_cast<unsigned long>(p.address) + p.size > 0x10000)
             bad(where, "window runs past FFFFh");

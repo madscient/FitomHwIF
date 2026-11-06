@@ -11,6 +11,7 @@ add_executable(fitomhwif_tests
     test_plugin.cpp
     test_rebirth.cpp
     test_re4.cpp
+    test_chipwaits.cpp
 )
 target_include_directories(fitomhwif_tests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
@@ -19,7 +20,8 @@ target_include_directories(fitomhwif_tests PRIVATE
 target_compile_definitions(fitomhwif_tests PRIVATE
     FITOMHWIF_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
 )
-target_link_libraries(fitomhwif_tests PRIVATE msxgca rebirth fitom_hw RE4Controller Catch2::Catch2WithMain)
+target_link_libraries(fitomhwif_tests PRIVATE msxgca rebirth chipwaits fitom_hw RE4Controller SPFMController
+                      Catch2::Catch2WithMain)
 # fitom_hw.dll と同じディレクトリに置き、DLL を探せるようにする
 set_target_properties(fitomhwif_tests PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY $<TARGET_FILE_DIR:fitom_hw>

@@ -130,6 +130,12 @@ set(FITOM_SDK_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/plugin_sdk/include"
     CACHE PATH "FITOM plugin_sdk/include ディレクトリ")
 
 if(_NLOHMANN_FOUND)
+    # ─── チップの書き込みの後の待ち (RE1・RE4・SPFM Light・MSXGCA で共有) ────
+    add_library(chipwaits STATIC src/common/ChipWaits.cpp)
+    target_include_directories(chipwaits PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(chipwaits PUBLIC nlohmann_json::nlohmann_json)
+    set_target_properties(chipwaits PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
     # ─── MSXGCA (MSXPLAYer Game Cartridge Adapter) ─────────────────────────
     find_package(Threads REQUIRED)
     add_library(msxgca STATIC
@@ -144,13 +150,13 @@ if(_NLOHMANN_FOUND)
         target_sources(msxgca PRIVATE src/msxgca/MSXGCASerialPosix.cpp)
     endif()
     target_include_directories(msxgca PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-    target_link_libraries(msxgca PUBLIC nlohmann_json::nlohmann_json Threads::Threads)
+    target_link_libraries(msxgca PUBLIC nlohmann_json::nlohmann_json Threads::Threads chipwaits)
     set_target_properties(msxgca PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
     # ─── RE:Birth のモジュール定義 (RE1・RE4・SPFM Light) ───────────────────
     add_library(rebirth STATIC src/rebirth/RebirthModules.cpp)
     target_include_directories(rebirth PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-    target_link_libraries(rebirth PUBLIC nlohmann_json::nlohmann_json)
+    target_link_libraries(rebirth PUBLIC nlohmann_json::nlohmann_json chipwaits)
     set_target_properties(rebirth PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
     add_library(fitom_hw SHARED src/HWPluginImpl.cpp)
@@ -180,7 +186,10 @@ if(_NLOHMANN_FOUND)
                 $<TARGET_FILE_DIR:fitom_hw>/msxgca_cartridges.json
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
                 ${CMAKE_CURRENT_SOURCE_DIR}/rebirth_modules.json
-                $<TARGET_FILE_DIR:fitom_hw>/rebirth_modules.json)
+                $<TARGET_FILE_DIR:fitom_hw>/rebirth_modules.json
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                ${CMAKE_CURRENT_SOURCE_DIR}/chip_waits.json
+                $<TARGET_FILE_DIR:fitom_hw>/chip_waits.json)
 
     if(MSVC)
         target_compile_options(fitom_hw PRIVATE /utf-8)

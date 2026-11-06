@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ChipWaits.hpp"
 #include "HWControllerBase.hpp"
 
 #include <nlohmann/json.hpp>
@@ -64,7 +65,8 @@ private:
     std::vector<RebirthModule> modules_;
 };
 
-// FITOM のレジスタの書き込みを、スロットに載ったモジュールのポートの定義でバスの書き込みに直す
+// FITOM のレジスタの書き込みを、スロットに載ったモジュールのポートの定義でバスの書き込みに直す。
+// チップの待ちは、包んだコントローラの streamTimeUs と padUs で作る
 class RebirthBusAdapter final : public HWControllerBase {
 public:
     enum class Mode {
@@ -72,15 +74,19 @@ public:
         SpfmLight  // SPFM Light: 台のファームがラッチを受け持つ。A1〜A3 を a_high で渡す
     };
 
-    // portsBySlot に無いスロットへの書き込みは HWError。
-    // SpfmLight では、どのポートも address が偶数で data == address + 1 でなければ HWError
+    // portsBySlot に無いスロットへの書き込みは HWError。waitsBySlot に無いスロットは待たない。
+    // SpfmLight では、どのポートも address が偶数で data == address + 1 でなければ HWError。
+    // SpfmLight ではアドレスと値をファームが続けて書くので、アドレスの後の待ちは入れられない
     RebirthBusAdapter(std::unique_ptr<HWControllerBase> inner, Mode mode,
-                      std::map<uint8_t, std::vector<RebirthPort>> portsBySlot);
+                      std::map<uint8_t, std::vector<RebirthPort>> portsBySlot,
+                      std::map<uint8_t, ChipWaitTable> waitsBySlot);
 
     void write(uint8_t slot, uint8_t addr, uint8_t data, uint8_t a_high = 0) override;
     void writeBlock(uint8_t slot, uint8_t startAddr, const uint8_t* data, std::size_t len) override;
     void reset(unsigned int pulseUs = 10u) override { inner_->reset(pulseUs); }
     [[nodiscard]] bool isOpen() const noexcept override { return inner_->isOpen(); }
+    [[nodiscard]] uint64_t streamTimeUs() const override { return inner_->streamTimeUs(); }
+    void padUs(unsigned us) override { inner_->padUs(us); }
 
     HWControllerBase& inner() { return *inner_; }
 
@@ -88,6 +94,8 @@ private:
     std::unique_ptr<HWControllerBase>            inner_;
     Mode                                         mode_;
     std::map<uint8_t, std::vector<RebirthPort>> ports_;
+    std::map<uint8_t, ChipWaitTable>             waits_;
+    std::map<uint8_t, uint64_t>                  readyAtUs_;  // そのスロットのチップへ次に書いてよい流れの時刻
 };
 
 } // namespace hw

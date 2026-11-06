@@ -1,6 +1,6 @@
 #pragma once
 
-// 定義ファイル (msxgca_cartridges.json、rebirth_modules.json) の読み込みに共通の部品。
+// 定義ファイル (msxgca_cartridges.json、rebirth_modules.json、chip_waits.json) の読み込みに共通の部品。
 // 誤りは「どこが・何が」だけを添えて HWError にする。ファイル名は呼び出し側の parse が前に付ける
 
 #include "HWControllerBase.hpp"

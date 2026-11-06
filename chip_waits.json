@@ -1,0 +1,47 @@
+{
+  "_comment": [
+    "チップの書き込みの後の待ち。チップ名 (FITOM のチップの種類) で引く。RE1・RE4・SPFM Light・MSXGCA で共有する。",
+    "単位は µs。after_address_us はレジスタ番号を書いてから値を書くまで、after_data_us は値を書いてから同じチップへ次に書くまで。",
+    "値は、そのチップを動かすいちばん遅いクロックで足りるように取る (データシートの待ちはマスタークロックのサイクル数)。",
+    "registers は、ポート (FITOM の a_high) とレジスタ番号の範囲ごとに、チップの値を上書きする。同じポートの中で範囲は重ねない。",
+    "chips に無いチップは default の値で動く。",
+    "数値は 10 進の数か、\"0x\" で始まる 16 進の文字列で書く。"
+  ],
+  "default": { "after_address_us": 10, "after_data_us": 50 },
+  "chips": [
+    {
+      "chip": "OPNA",
+      "_comment": "YM2608 アプリケーションマニュアル 14 頁 (8MHz)。アドレスの後 17 サイクル、データの後 83 サイクル。リズムの $10 はデータの後 576 サイクル (約 72µs)",
+      "after_address_us": 3, "after_data_us": 12,
+      "registers": [ { "port": 0, "from": "0x10", "to": "0x10", "after_data_us": 80 } ]
+    },
+    {
+      "chip": "OPLL",
+      "_comment": "YM2413 アプリケーションマニュアル 5 頁 (3.58MHz)。アドレスの後 12 サイクル、データの後 84 サイクル",
+      "after_address_us": 4, "after_data_us": 24
+    },
+    {
+      "chip": "Y8950",
+      "_comment": "Y8950 アプリケーションマニュアル 10 頁 (3.58MHz)。アドレスの後 12 サイクル、データの後 84 サイクル ($00〜$1A は 12 サイクル)",
+      "after_address_us": 4, "after_data_us": 24,
+      "registers": [ { "port": 0, "from": "0x00", "to": "0x1A", "after_data_us": 4 } ]
+    },
+    {
+      "chip": "OPM",
+      "_comment": "出所の記録が無い。YM2151 のデータシートには待ちの時間の記述が無い",
+      "after_address_us": 2, "after_data_us": 20
+    },
+    {
+      "chip": "OPL4",
+      "_comment": "出所の記録が無い。MSXGCA の定義では、書く前ごとにビジーを見る",
+      "after_address_us": 2, "after_data_us": 3
+    },
+    {
+      "chip": "SSG",
+      "_comment": "出所の記録が無い (YMZ294 のデータシートは読んでいない)",
+      "after_address_us": 1, "after_data_us": 1
+    },
+    { "chip": "SCC",  "after_address_us": 0, "after_data_us": 0 },
+    { "chip": "SCCP", "after_address_us": 0, "after_data_us": 0 }
+  ]
+}

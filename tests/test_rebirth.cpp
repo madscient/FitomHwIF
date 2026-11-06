@@ -1,8 +1,10 @@
 #include "AdpcmLoader.hpp"
+#include "ChipWaits.hpp"
 #include "RebirthModules.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -26,8 +28,15 @@ public:
             return std::tie(slot, addr, data, a_high) == std::tie(o.slot, o.addr, o.data, o.a_high);
         }
     };
-    std::vector<W>* log = nullptr;
-    int*            resets = nullptr;
+    struct Pad {
+        std::size_t afterWrites;  // その時点で記録済みの書き込みの数
+        unsigned    us;
+        bool operator==(const Pad& o) const { return afterWrites == o.afterWrites && us == o.us; }
+    };
+    std::vector<W>*   log    = nullptr;
+    std::vector<Pad>* pads   = nullptr;
+    int*              resets = nullptr;
+    uint64_t*         now    = nullptr;  // 偽の流れの時刻。padUs だけが進める
 
     void write(uint8_t slot, uint8_t addr, uint8_t data, uint8_t a_high = 0) override
     {
@@ -35,6 +44,12 @@ public:
     }
     void reset(unsigned int) override { ++*resets; }
     [[nodiscard]] bool isOpen() const noexcept override { return true; }
+    [[nodiscard]] uint64_t streamTimeUs() const override { return *now; }
+    void padUs(unsigned us) override
+    {
+        pads->push_back({log->size(), us});
+        *now += us;
+    }
 };
 
 RebirthCatalog presets()
@@ -44,17 +59,27 @@ RebirthCatalog presets()
 
 struct Rig {
     std::vector<Recorder::W>           log;
+    std::vector<Recorder::Pad>         pads;
     int                                resets = 0;
+    uint64_t                           now    = 0;
     std::unique_ptr<RebirthBusAdapter> bus;
 
-    Rig(RebirthBusAdapter::Mode mode, std::map<uint8_t, std::vector<hw::RebirthPort>> ports)
+    Rig(RebirthBusAdapter::Mode mode, std::map<uint8_t, std::vector<hw::RebirthPort>> ports,
+        std::map<uint8_t, hw::ChipWaitTable> waits = {})
     {
         auto r    = std::make_unique<Recorder>();
         r->log    = &log;
+        r->pads   = &pads;
         r->resets = &resets;
-        bus       = std::make_unique<RebirthBusAdapter>(std::move(r), mode, std::move(ports));
+        r->now    = &now;
+        bus       = std::make_unique<RebirthBusAdapter>(std::move(r), mode, std::move(ports), std::move(waits));
     }
 };
+
+hw::ChipWaitCatalog presetWaits()
+{
+    return hw::ChipWaitCatalog::load(std::filesystem::path(FITOMHWIF_SOURCE_DIR) / "chip_waits.json");
+}
 
 const std::vector<hw::RebirthPort>& portsOf(const RebirthCatalog& cat, const char* module)
 {
@@ -210,7 +235,69 @@ TEST_CASE("rebirth spfm light: the register goes through and the port becomes A1
 
     std::vector<hw::RebirthPort> odd = {{1, 2}};
     auto r = std::make_unique<Recorder>();
-    CHECK_THROWS_AS(RebirthBusAdapter(std::move(r), RebirthBusAdapter::Mode::SpfmLight, {{0, odd}}), hw::HWError);
+    CHECK_THROWS_AS(RebirthBusAdapter(std::move(r), RebirthBusAdapter::Mode::SpfmLight, {{0, odd}}, {}), hw::HWError);
+}
+
+// ─── 書き込みの後の待ち ──────────────────────────────────────────────────────
+
+// 期待値は YM2608 のアプリケーションマニュアル 14 頁のサイクル数を 8MHz で µs に直した値:
+// アドレスの後 17 (2.125us)、FM のデータの後 83 (10.375us)、リズムの $10 のデータの後 576 (72us)
+TEST_CASE("rebirth bus: the OPNA's waits come from the chip table")
+{
+    RebirthCatalog cat = presets();
+    Rig rig(RebirthBusAdapter::Mode::Bus, {{0, portsOf(cat, "RE1-YM2608")}}, {{0, presetWaits().forChip("OPNA")}});
+    rig.bus->write(0, 0x28, 0xF0, 0);  // FM のキーオン
+    rig.bus->write(0, 0x10, 0x01, 0);  // リズムのキーオン
+    rig.bus->write(0, 0x11, 0x3F, 0);
+    REQUIRE(rig.log.size() == 6);
+    REQUIRE(rig.pads.size() == 5);
+    // アドレスとデータの間
+    for (int i : {0, 2, 4}) {
+        CHECK(rig.pads[i].afterWrites == static_cast<std::size_t>(i + 1));
+        CHECK(rig.pads[i].us >= 2.125);
+    }
+    // 次の書き込みの前
+    CHECK(rig.pads[1].afterWrites == 2);
+    CHECK(rig.pads[1].us >= 10.375);
+    CHECK(rig.pads[3].afterWrites == 4);
+    CHECK(rig.pads[3].us >= 72);
+}
+
+TEST_CASE("rebirth bus: time spent on another chip counts toward the wait")
+{
+    RebirthCatalog cat = presets();
+    const hw::ChipWaitCatalog waits = presetWaits();
+    Rig rig(RebirthBusAdapter::Mode::Bus, {{0, portsOf(cat, "RE1-YM2413")}, {1, portsOf(cat, "RE1-YM2151")}},
+            {{0, waits.forChip("OPLL")}, {1, waits.forChip("OPM")}});
+    const unsigned opllData = waits.forChip("OPLL").base.afterDataUs;
+    rig.bus->write(0, 0x30, 0x00);
+    rig.pads.clear();
+    rig.now += opllData;              // 別のチップへの書き込みで、その分の時間が経った
+    rig.bus->write(1, 0x08, 0x00);    // OPM：OPLL の待ちには関わらない
+    rig.bus->write(0, 0x31, 0x00);    // OPLL：待ちはもう満ちている
+    for (const auto& p : rig.pads) CHECK(p.us != opllData);
+    CHECK(std::none_of(rig.pads.begin(), rig.pads.end(), [&](const Recorder::Pad& p) { return p.afterWrites == 4; }));
+}
+
+TEST_CASE("rebirth bus: a slot without a table is not delayed")
+{
+    RebirthCatalog cat = presets();
+    Rig rig(RebirthBusAdapter::Mode::Bus, {{0, portsOf(cat, "RE1-YM2151")}});
+    rig.bus->write(0, 0x08, 0x00);
+    rig.bus->write(0, 0x08, 0x01);
+    CHECK(rig.pads.empty());
+}
+
+TEST_CASE("rebirth spfm light: only the wait after data can be inserted")
+{
+    RebirthCatalog cat = presets();
+    Rig rig(RebirthBusAdapter::Mode::SpfmLight, {{0, portsOf(cat, "RE1-YM2413")}}, {{0, presetWaits().forChip("OPLL")}});
+    rig.bus->write(0, 0x30, 0x00);
+    rig.bus->write(0, 0x31, 0x00);
+    REQUIRE(rig.log.size() == 2);
+    REQUIRE(rig.pads.size() == 1);
+    CHECK(rig.pads[0].afterWrites == 1);
+    CHECK(rig.pads[0].us >= 23.47);  // YM2413：データの後 84 サイクル (3.58MHz で約 23.47us)
 }
 
 TEST_CASE("rebirth bus: ADPCM of the OPNA module goes to port 1")

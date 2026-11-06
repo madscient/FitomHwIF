@@ -143,8 +143,9 @@ const RebirthModule* RebirthCatalog::find(const std::string& name) const
 // ─── RebirthBusAdapter ──────────────────────────────────────────────────────
 
 RebirthBusAdapter::RebirthBusAdapter(std::unique_ptr<HWControllerBase> inner, Mode mode,
-                                     std::map<uint8_t, std::vector<RebirthPort>> portsBySlot)
-    : inner_(std::move(inner)), mode_(mode), ports_(std::move(portsBySlot))
+                                     std::map<uint8_t, std::vector<RebirthPort>> portsBySlot,
+                                     std::map<uint8_t, ChipWaitTable> waitsBySlot)
+    : inner_(std::move(inner)), mode_(mode), ports_(std::move(portsBySlot)), waits_(std::move(waitsBySlot))
 {
     if (!inner_) throw HWError("RebirthBusAdapter: no controller");
     if (mode_ == Mode::SpfmLight) {
@@ -164,12 +165,24 @@ void RebirthBusAdapter::write(uint8_t slot, uint8_t addr, uint8_t data, uint8_t 
     if (a_high >= it->second.size())
         throw HWError("RebirthBusAdapter: slot " + std::to_string(slot) + " has no port " + std::to_string(a_high));
     const RebirthPort& p = it->second[a_high];
+
+    WriteWait w;
+    if (auto wt = waits_.find(slot); wt != waits_.end()) w = wt->second.lookup(a_high, addr);
+
+    // 別のチップへの書き込みで経った時間は、流れの時刻の差として差し引かれる
+    if (auto r = readyAtUs_.find(slot); r != readyAtUs_.end()) {
+        const uint64_t now = inner_->streamTimeUs();
+        if (now < r->second) inner_->padUs(static_cast<unsigned>(r->second - now));
+    }
+
     if (mode_ == Mode::Bus) {
         inner_->write(slot, p.address, addr);
+        if (w.afterAddressUs > 0) inner_->padUs(w.afterAddressUs);
         inner_->write(slot, p.data, data);
     } else {
         inner_->write(slot, addr, data, static_cast<uint8_t>(p.address & 0x0E));
     }
+    readyAtUs_[slot] = inner_->streamTimeUs() + w.afterDataUs;
 }
 
 void RebirthBusAdapter::writeBlock(uint8_t slot, uint8_t startAddr, const uint8_t* data, std::size_t len)

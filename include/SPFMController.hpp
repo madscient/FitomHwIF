@@ -15,6 +15,9 @@
 #include <boost/asio.hpp>
 #include <boost/asio/serial_port.hpp>
 
+#include <algorithm>
+#include <iterator>
+
 namespace hw {
 
 // ─── 「FM の塔」用スロット定数 ───────────────────────────────────────────────
@@ -59,11 +62,15 @@ protected:
 
     void writeByte(uint8_t b) {
         boost::asio::write(port_, boost::asio::buffer(&b, 1));
+        ++bytesSent_;
     }
 
     void writeBytes(const uint8_t* buf, std::size_t len) {
         boost::asio::write(port_, boost::asio::buffer(buf, len));
+        bytesSent_ += len;
     }
+
+    uint64_t bytesSent_ = 0;
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -134,9 +141,37 @@ private:
 
 class SPFMLight final : public SPFMBase {
 public:
+    static constexpr uint32_t kBaud    = 1500000;
+    static constexpr uint8_t  kNop     = 0x80;
+    static constexpr uint64_t kBitsPerByte = 10;  // 8N1
+
     explicit SPFMLight(const std::string& portName) {
-        openPort(portName, 1500000);
+        openPort(portName, kBaud);
         initSequence();
+    }
+
+    // 台の側の時刻は、送ったバイト数 × 1 バイトの UART の時間で数える。ホストの時計は使えない
+    // (書いたバイトはドライバに貯まるだけで、台に届く間隔を決めない)。台のファームが受信に
+    // 追いついている間だけ下限になる (未検証。ファームの書き込みは 4 バイトの送信時間より速い見込み)
+    [[nodiscard]] uint64_t streamTimeUs() const override { return bytesToUs(bytesSent_); }
+
+    // 80h の長さは分からないので、UART の時間だけを数えて詰める
+    void padUs(unsigned us) override {
+        uint8_t buf[64];
+        std::fill(std::begin(buf), std::end(buf), kNop);
+        for (uint64_t n = nopCountFor(us); n > 0;) {
+            const std::size_t k = static_cast<std::size_t>(std::min<uint64_t>(n, sizeof(buf)));
+            writeBytes(buf, k);
+            n -= k;
+        }
+    }
+
+    static constexpr uint64_t bytesToUs(uint64_t bytes) {
+        return bytes * kBitsPerByte * 1000000u / kBaud;
+    }
+
+    static constexpr uint64_t nopCountFor(unsigned us) {
+        return (static_cast<uint64_t>(us) * kBaud + kBitsPerByte * 1000000u - 1) / (kBitsPerByte * 1000000u);
     }
 
     ~SPFMLight() override {
@@ -170,7 +205,7 @@ public:
         writeBytes(buf, 4);
     }
 
-    void nop() { writeByte(0x80); }
+    void nop() { writeByte(kNop); }
 
     void writeSN76489(uint8_t data) {
         const uint8_t buf[5] = {0x20, data, 0x00, 0x00, 0x00};

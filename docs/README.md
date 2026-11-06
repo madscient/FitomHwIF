@@ -59,6 +59,7 @@ FitomHwIF/
 │   ├── SPFMController.hpp          # SPFM Tower / SPFM Light コントローラ
 │   ├── FTDIDeviceInfo.hpp          # FTDIデバイス列挙ユーティリティ
 │   ├── AdpcmLoader.hpp             # ADPCM メモリローダー (PCM カタログ連携)
+│   ├── ChipWaits.hpp               # チップの書き込みの後の待ち
 │   ├── MSXGCAController.hpp        # MSXGCA コントローラ
 │   ├── MSXGCACatalog.hpp           # MSXGCA のカートリッジ定義
 │   ├── MSXGCAScript.hpp            # MGA のスクリプトの命令列
@@ -81,6 +82,7 @@ FitomHwIF/
 ├── fitom_hw_profile.example.json   # プロファイルサンプル
 ├── msxgca_cartridges.json          # MSXGCA のカートリッジ定義 (既知のカートリッジ)
 ├── rebirth_modules.json            # RE:Birth のモジュール定義 (既知のモジュール)
+├── chip_waits.json                 # チップの書き込みの後の待ち (既知のチップ)
 ├── CMakeLists.txt
 ├── CMakePresets.json
 └── vcpkg.json
@@ -150,7 +152,7 @@ cmake -B build -DFITOM_SDK_INCLUDE_DIR=/path/to/fitom_x/plugin_sdk/include
 | `fitomhwif_example` | `fitomhwif_example.exe` | 動作確認用サンプル |
 | `fitomhwif_tests` | `fitomhwif_tests.exe` | 試験 (Catch2 があるときだけ組む) |
 
-`fitom_hw` を組むと、`msxgca_cartridges.json` と `rebirth_modules.json` が DLL と同じディレクトリに写される。
+`fitom_hw` を組むと、`msxgca_cartridges.json`、`rebirth_modules.json`、`chip_waits.json` が DLL と同じディレクトリに写される。
 
 ### 試験
 
@@ -242,6 +244,9 @@ RE1・RE4・SPFM Light のスロットには、RE:Birth のモジュール規格
 定義済みのモジュールは OPM・OPL3・PSG・OPN2・Y8950・OPN3・OPNA・OPN・OPLL・OPL2 のもの。SN76489 のモジュールと、
 専用のコマンドで動くモジュール (SPW2、RE1-EXT-MSCCX+) は使えない。新しいモジュールは `rebirth_modules.json` に書き足して使う
 (`docs/profile-reference.md` の「RE:Birth のモジュール定義」)。
+
+チップに書いた後の待ちは、チップ名で `chip_waits.json` から引く。載っていないチップは、大きめの既定値で動く
+(`docs/profile-reference.md` の「チップの書き込みの後の待ち」)。
 
 ---
 

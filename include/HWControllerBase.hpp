@@ -14,6 +14,7 @@
  *         └── SPFMLight
  */
 
+#include <chrono>
 #include <cstdint>
 #include <stdexcept>
 #include <string>
@@ -50,6 +51,28 @@ public:
 
     /** @brief デバイスが使用可能状態かを返す */
     [[nodiscard]] virtual bool isOpen() const noexcept = 0;
+
+    /**
+     * @brief 書き込みの流れの時刻 [µs]
+     *
+     * 2 回呼んだ値の差は、その間にチップの側で少なくとも経った時間になる。既定はホストの時計で、
+     * 1 回の書き込みを同期の転送で送り終えてから戻るコントローラ (RE1・RE4) に当てはまる
+     */
+    [[nodiscard]] virtual uint64_t streamTimeUs() const {
+        using namespace std::chrono;
+        return static_cast<uint64_t>(duration_cast<microseconds>(steady_clock::now().time_since_epoch()).count());
+    }
+
+    /**
+     * @brief 書き込みの流れに、少なくとも us の間を入れる
+     *
+     * 既定はホストで空回りして待つ。待ちは数十 µs の桁で、眠る API の粒度 (Windows では ms) では粗すぎる
+     */
+    virtual void padUs(unsigned us) {
+        using namespace std::chrono;
+        const auto end = steady_clock::now() + microseconds(us);
+        while (steady_clock::now() < end) {}
+    }
 
     /**
      * @brief 連続アドレスへの複数バイト書き込み (write() による共通実装)

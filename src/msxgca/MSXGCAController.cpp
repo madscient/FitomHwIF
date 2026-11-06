@@ -329,11 +329,12 @@ void MSXGCAController::write(uint8_t slot, uint8_t addr, uint8_t data, uint8_t a
     Batch& b = batchFor(mgaSlot, kMaxBytesPerWrite);
     MgaScript& s = b.script;
 
+    const WriteWait w = st.config.waits.lookup(a_high, addr);
     if (p.busy) s.pollUntilClear(*p.busy);
     emitWait(s, st);
     if (p.kind == ChipPort::Kind::Latch) {
         s.write(p.space, p.address, addr);
-        st.owedUs = p.waitAfterAddressUs;
+        st.owedUs = w.afterAddressUs;
         emitWait(s, st);
         s.write(p.space, p.data, data);
     } else {
@@ -341,7 +342,7 @@ void MSXGCAController::write(uint8_t slot, uint8_t addr, uint8_t data, uint8_t a
             throw HWError("MSXGCA: register " + hex(addr) + "h is outside the window of " + chip.chip);
         s.write(p.space, static_cast<uint16_t>(p.address + addr), data);
     }
-    st.owedUs = p.waitAfterDataUs;
+    st.owedUs = w.afterDataUs;
     cv_.notify_all();
 }
 

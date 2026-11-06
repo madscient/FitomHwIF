@@ -40,9 +40,6 @@ struct ChipPort {
     uint16_t data    = 0;  // Latch: データのレジスタ
     uint16_t size    = 0;  // Window: 窓の大きさ（1〜0x100）
 
-    uint16_t waitAfterAddressUs = 0;  // Latch だけ
-    uint16_t waitAfterDataUs    = 0;  // Window では 1 回の書き込みの後の待ち
-
     std::optional<BusyPoll> busy;  // 書く前ごとに見る
 };
 

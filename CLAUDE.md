@@ -73,6 +73,7 @@ FitomHwIF/
 │   ├── SPFMController.hpp          # SPFM Tower/Light (hw::SPFMTower, hw::SPFMLight, hw::SPFMBase)
 │   ├── FTDIDeviceInfo.hpp          # FTDI デバイス列挙 (hw::ftdiEnumerate, hw::FTDIDeviceInfo)
 │   ├── AdpcmLoader.hpp             # ADPCM メモリローダー (hw::loadAdpcmDelta 等)
+│   ├── ChipWaits.hpp               # チップの書き込みの後の待ち (hw::ChipWaitCatalog, hw::ChipWaitTable)
 │   ├── MSXGCAController.hpp        # MSXGCA (hw::MSXGCAController, hw::MSXGCASlotConfig)
 │   ├── MSXGCACatalog.hpp           # カートリッジ定義 (hw::CartridgeCatalog ほか)
 │   ├── MSXGCAScript.hpp            # MGA のスクリプトの命令列 (hw::MgaScript)
@@ -82,7 +83,7 @@ FitomHwIF/
 │   └── IHWPlugin.h                 # FITOM_X 提供 C API ヘッダ (変更禁止)
 ├── src/
 │   ├── HWPluginImpl.cpp            # IHWPlugin 実装本体
-│   ├── common/                     # 定義ファイルの読み込みに共通の部品 (CatalogJson.hpp)
+│   ├── common/                     # 定義ファイルの読み込みに共通の部品 (CatalogJson.hpp)、待ちの表 (静的ライブラリ chipwaits)
 │   ├── msxgca/                     # MSXGCA の実装 (静的ライブラリ msxgca)
 │   └── rebirth/                    # RE:Birth のモジュール定義の実装 (静的ライブラリ rebirth)
 ├── tests/                          # 試験 (Catch2)。fake/ に MGA の偽物
@@ -91,6 +92,7 @@ FitomHwIF/
 │   └── hwtest/                     # MSXGCA の実機の試験：試験用パッチ、エミュレータの対照、測る道具 (Python)
 ├── msxgca_cartridges.json          # MSXGCA のカートリッジ定義 (プリセット)。ビルドで DLL の隣に写す
 ├── rebirth_modules.json            # RE:Birth のモジュール定義 (プリセット)。ビルドで DLL の隣に写す
+├── chip_waits.json                 # チップの書き込みの後の待ち (プリセット)。ビルドで DLL の隣に写す
 ├── examples/
 │   └── example.cpp                 # 動作確認用サンプル
 ├── extern/
@@ -151,6 +153,7 @@ cmake --build build
 | `fitomhwif_tests` | 試験 (`fitom_hw.dll` と同じディレクトリに出る) |
 | `msxgca` | MSXGCA の静的ライブラリ (`fitom_hw` と試験が使う) |
 | `rebirth` | RE:Birth のモジュール定義の静的ライブラリ (`fitom_hw` と試験が使う) |
+| `chipwaits` | チップの書き込みの後の待ちの静的ライブラリ (`msxgca` と `rebirth` が使う) |
 
 ---
 
@@ -160,20 +163,22 @@ cmake --build build
 サブ名前空間は使用しない。
 
 ```
-hw::HWControllerBase          (純粋仮想: write / reset / isOpen, 共通実装: writeBlock)
+hw::HWControllerBase          (純粋仮想: write / reset / isOpen, 共通実装: writeBlock / streamTimeUs / padUs)
 ├── hw::RE1Controller          FT245R — 2フェーズ転送 (コントロールバイト + データバイト)
 ├── hw::RE4Controller          FT2232D MCU Host Bus Emulation — チャネル A でコマンド。1 回の書き込みは 93h 1 回、/IC は 82h
 ├── hw::SPFMBase               Boost.Asio VCP シリアル
 │     ├── hw::SPFMTower        625000 / 1500000 bps 自動判別
 │     └── hw::SPFMLight        1500000 bps 固定、"LT" 応答で確認
 ├── hw::MSXGCAController       MGA (USB CDC)。書き込みをスクリプトに直して BRCV/BSCR で送る。送受信スレッドを持つ
-└── hw::RebirthBusAdapter      RE1・RE4・SPFM Light を包み、FITOM のレジスタの書き込みをモジュールのポートの定義で直す
+└── hw::RebirthBusAdapter      RE1・RE4・SPFM Light を包み、FITOM のレジスタの書き込みをモジュールのポートの定義で直す。
+                               チップの待ちは包んだコントローラの streamTimeUs / padUs で作る
 ```
 
 MSXGCA の作りの要点 (理由と前提は `dev/plan.md` の「決めたこと」):
 - スクリプトを置く領域は MGA のバッファの先頭寄りに 8 個 (各 2KB)。領域を使い回すのは、その `BSCR` の
   終端を受け取った後だけ (ファームは `BRCV` の本体を受信した時点でバッファに書く)
 - 待ちはチップ (FITOM のスロット) ごとに「次に書く前に要る µs」を持ち、足りない分だけ Wait を挟む。
+  値は `chip_waits.json` からチップ名で引く (カートリッジ定義には書かない)。
   送ったスクリプトがすべて終わったら 0 に戻す
 - `HWPlugin_Shutdown` は遅延送出スレッドを止めた後、`MSXGCAController::shutdown()` で送受信スレッドを
   止めて `SPOFF` を送る
@@ -195,7 +200,8 @@ HWPlugin_Init(profile_path)
         └── PluginRegistry::load()
               ├── "pcm_catalog" キーが あれば PcmCatalog::load()
               └── interfaces[] をループ
-                    │     RE1・RE4・SPFM_LIGHT があれば rebirth_modules.json、MSXGCA があれば msxgca_cartridges.json を読む
+                    │     RE1・RE4・SPFM_LIGHT があれば rebirth_modules.json、MSXGCA があれば msxgca_cartridges.json を読む。
+                    │     どちらかがあれば chip_waits.json も読む
                     ├── SlotInfo 読み込み (プロファイルの不備は、装置を開く前に HW_ERR_INVALID_ARG にする)
                     ├── InterfaceInstance 生成・コントローラオープン
                     │     識別優先順: description > serial > index
@@ -399,7 +405,7 @@ void HWPlugin_Shutdown();
   再度呼ぶと `HW_ERR_OPEN_FAILED` になる。
 - MSXGCA で、実機が無いため確かめていないもの (未検証。試験は偽の MGA でだけ通している):
   - MGA の実機での開く手順、スクリプトの送受信、`SPOFF`
-  - カートリッジ定義のプリセットの待ちの値 (データシートの値に余裕を足したもの) と、各カートリッジの配置
+  - 各カートリッジの配置
   - 応答の往復がどのチップの待ちよりも長いという前提 (`dev/plan.md` の「決めたこと」の 6)
   - Linux の `findMgaPorts` (兄弟の `y8960upd_gca` では WSL で確認済みのコードの写し)
 - RE1・RE4・SPFM Light のモジュール定義で、確かめていないもの (未検証。試験は書き込みを記録するだけの偽のコントローラでだけ通している):
@@ -408,6 +414,12 @@ void HWPlugin_Shutdown();
   - プラグインが、モジュールのクロックと分周から `HWPlugin_GetClock` の値を作ること (どの試験も見ていない)
 - `RE4Controller` は FT2232D のデータシートと AN_108 に照らして書いた。試験は送るバイト列だけを見ている。
   実機で確かめていないもの (未検証) と根拠は `dev/plan.md` の「試験のときに疑う範囲」の RE4 の項
+- チップの書き込みの後の待ち (`chip_waits.json`) で、確かめていないもの (未検証。試験は偽のコントローラと偽の MGA でだけ通している):
+  - プリセットの OPM・OPL4・SSG の値 (出所の記録が無い)。資料の無いチップは既定値 (10µs・50µs) で動く
+  - RE1・RE4 で、ホストで空回りした間隔がチップに届く間隔の下限になること
+  - SPFM Light のファームが受信に追いつき、80h を詰めた数だけ間が空くこと。アドレスと値の間の待ちは置けない
+  - プラグインが、スロットのチップ名で引いた表を変換層と MSXGCA に渡すこと (プラグインの試験は装置を開く前で止まる)
+  詳しくは `dev/plan.md` の「チップの書き込みの後の待ち」
 - MSXGCA の `HWPlugin_Shutdown` の後は、`write` が `hw::HWError` を投げるので、遅延なしのデバイスへの
   `HWPlugin_Write` は `HW_ERR_IO` を返す (未検証。コードの読解)
 - `plugin_sdk/include/fitom/IHWPlugin.h` は FITOM_X の同名ファイルの写し。差し替えるときは
