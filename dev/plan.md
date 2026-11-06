@@ -172,6 +172,13 @@
 - 書き直す前の RE1 のコード（参考。同じ資料で読んだ）は、FIFO のモードのまま「/EXSEL（スロット n で /EXSELn だけを Low）
   と A3〜A0 の 1 バイト、データの 1 バイト」を送っていた。/WR・/BSEL・/IC は動いていなかった（`RE1_IC_RESET` は 0 の
   プレースホルダー）。チップには何も届かない見込みだった
+- **次の作業：初期の実装で、まだ資料と照らしていない部分を領域ごとに見る**（利用者の了承、2026-11-06。RE1・RE4 は
+  初期の実装が回路と全面で食い違っていたため）。新しいセッションで、次の順に見る：
+  1. `SPFMController.hpp`（塔と Light）と `AdpcmLoader.hpp` の OPNB の部分（`loadAdpcmOpnbA/B`）を一緒に。OPNB の転送は
+     SPFM の受け口が前提なので、同じ仕様で照らす。SPFM の通信の仕様は利用者に渡してもらう
+  2. `HWPluginImpl.cpp` の残り（遅延送出のキュー、`Write` の経路、`Close` など。`IHWPlugin.h` に照らす）
+  3. `FTDIDeviceInfo.hpp`（libftdi のソースに照らす）
+  4. `examples/example.cpp`（上に合わせる）
 - SPFM Light は `a_high & 0x0E` を A1〜A3 として送る（`SPFMLight::write`）。FITOM はポート番号 1 を `a_high` 1 で渡すので、
   2 つ目のポートはポート 0 に書かれる見込みだった。2026-11-06 に、モジュールの定義のポートから A1〜A3 を作るようにした。
   SPFM の塔は `a_high & 0x03`（bit0 が A1）で、ポート 1 は A1 に出る（塔は今回の範囲の外）
