@@ -16,15 +16,31 @@
 #include <boost/asio/serial_port.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <iterator>
+#include <string>
 
 namespace hw {
 
-// ─── 「FM の塔」用スロット定数 ───────────────────────────────────────────────
+// ─── 「FM の塔」の構成 ───────────────────────────────────────────────────────
 
-static constexpr uint8_t SPFM_TOWER_DEVICE1 = 0x60u;
-static constexpr uint8_t SPFM_TOWER_DEVICE2 = 0x50u;
-static constexpr uint8_t SPFM_TOWER_DEVICE3 = 0x30u;
+// 塔は、どの CS にどのチップが載り、どのクロックで動くかが基板で決まっている。スロット番号はこの表の添字。
+// 定位も固定で、プロファイルで指定させない。FITOM に返す pan は 0 (ステレオ) としている (未確認)
+struct SPFMTowerChip {
+    const char* chip;
+    int         clock;
+    uint8_t     cs;          // コマンドのバイトの上位。出力する CS だけが 0
+    unsigned    adpcmRamKb;  // ADPCM-B の RAM。0 なら制限しない
+};
+
+// OPNA の 256KB は ADPCM-B が指せる上限 (16 bit の番地 × 32 bit)。実際の容量は未確認
+inline constexpr SPFMTowerChip kSpfmTowerChips[] = {
+    {"OPNA", 8000000, 0x60, 256},
+    {"OPM",  4000000, 0x50, 0},
+    {"OPNB", 8000000, 0x30, 0},
+};
+
+inline constexpr std::size_t kSpfmTowerSlots = sizeof(kSpfmTowerChips) / sizeof(kSpfmTowerChips[0]);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SPFMBase
@@ -37,6 +53,9 @@ public:
     [[nodiscard]] bool isOpen() const noexcept override {
         return port_.is_open();
     }
+
+    // SPFMPlayer の ReadTotalTimeoutConstant 100ms + Multiplier 50ms × 2 バイトと同じ長さ
+    static constexpr std::chrono::milliseconds kResponseTimeout{200};
 
 protected:
     boost::asio::io_context  io_;
@@ -56,8 +75,32 @@ protected:
             boost::asio::serial_port_base::flow_control::none));
     }
 
-    void readExact(uint8_t* buf, std::size_t len) {
-        boost::asio::read(port_, boost::asio::buffer(buf, len));
+    // 応答の無い装置 (速度の違う塔、SPFM でない装置) で止まらないように、時間を切って読む。
+    // serial_port の同期の read には時間切れが無いので、非同期で読んで io_ を時間で止める
+    bool readExactFor(uint8_t* buf, std::size_t len, std::chrono::milliseconds timeout) {
+        bool done = false;
+        boost::system::error_code result;
+        std::size_t got = 0;
+        io_.restart();
+        boost::asio::async_read(port_, boost::asio::buffer(buf, len),
+            [&](const boost::system::error_code& ec, std::size_t n) { result = ec; got = n; done = true; });
+        io_.run_for(timeout);
+        if (!done) {
+            boost::system::error_code ec;
+            port_.cancel(ec);
+            io_.restart();
+            io_.run();  // 取り消した読み込みのハンドラを済ませてから buf の持ち主に返す
+            return false;
+        }
+        return !result && got == len;
+    }
+
+    // 1 バイトのコマンドを送り、2 バイトの応答が expected と一致するかを返す
+    bool command(uint8_t cmd, const char (&expected)[3]) {
+        writeByte(cmd);
+        uint8_t resp[2] = {};
+        if (!readExactFor(resp, 2, kResponseTimeout)) return false;
+        return resp[0] == static_cast<uint8_t>(expected[0]) && resp[1] == static_cast<uint8_t>(expected[1]);
     }
 
     void writeByte(uint8_t b) {
@@ -99,24 +142,28 @@ public:
 
     /** @note pulseUs は無視 (ソフトウェアコマンド方式) */
     void reset(unsigned int /*pulseUs*/ = 10u) override {
-        writeByte(0xff);
-        uint8_t resp[2] = {};
-        readExact(resp, 2);
-        if (resp[0] != 'O' || resp[1] != 'K')
-            throw HWError("SPFMTower: リセット応答が不正です");
+        if (!command(0xff, "OK"))
+            throw HWError("SPFMTower: リセットの応答がありません");
     }
 
     /**
-     * @param slot    SPFM_TOWER_DEVICE1/2/3
+     * @param slot    kSpfmTowerChips の添字 (0〜2)
      * @param a_high  A1/A2 ビット (bit0=A1, bit1=A2)
      */
     void write(uint8_t slot, uint8_t addr, uint8_t data,
                uint8_t a_high = 0) override {
-        const uint8_t cmd = static_cast<uint8_t>((slot & 0x70) | (a_high & 0x03));
-        const uint8_t buf[3] = {cmd, addr, data};
+        const uint8_t buf[3] = {commandByte(slot, a_high), addr, data};
         writeBytes(buf, 3);
     }
 
+    // bit7 は仕様書どおり 0 にする。SPFMPlayer は bit7 を立てた E0h・D0h・B0h を送っている
+    static uint8_t commandByte(uint8_t slot, uint8_t a_high) {
+        if (slot >= kSpfmTowerSlots)
+            throw HWError("SPFMTower: slot " + std::to_string(slot) + " がありません (0〜2)");
+        return static_cast<uint8_t>(kSpfmTowerChips[slot].cs | (a_high & 0x03));
+    }
+
+    /** @note 高速版 (1500000 bps) のファームだけが受け付ける */
     void nop() { writeByte(0x80); }
 
 private:
@@ -127,10 +174,7 @@ private:
                 port_.close(ec);
             }
             openPort(portName, baud);
-            writeByte(0xff);
-            uint8_t resp[2] = {};
-            readExact(resp, 2);
-            return (resp[0] == 'O' && resp[1] == 'K');
+            return command(0xff, "OK");
         } catch (...) { return false; }
     }
 };
@@ -183,11 +227,8 @@ public:
 
     /** @note pulseUs は無視 (ソフトウェアコマンド方式) */
     void reset(unsigned int /*pulseUs*/ = 10u) override {
-        writeByte(0xfe);
-        uint8_t resp[2] = {};
-        readExact(resp, 2);
-        if (resp[0] != 'O' || resp[1] != 'K')
-            throw HWError("SPFMLight: リセット応答が不正です");
+        if (!command(0xfe, "OK"))
+            throw HWError("SPFMLight: リセットの応答がありません");
     }
 
     /**
@@ -207,18 +248,10 @@ public:
 
     void nop() { writeByte(kNop); }
 
-    void writeSN76489(uint8_t data) {
-        const uint8_t buf[5] = {0x20, data, 0x00, 0x00, 0x00};
-        writeBytes(buf, 5);
-    }
-
 private:
     void initSequence() {
-        writeByte(0xff);
-        uint8_t resp[2] = {};
-        readExact(resp, 2);
-        if (resp[0] != 'L' || resp[1] != 'T')
-            throw HWError("SPFMLight: インターフェース確認応答が不正です");
+        if (!command(0xff, "LT"))
+            throw HWError("SPFMLight: インターフェース確認の応答がありません");
         reset();
     }
 };

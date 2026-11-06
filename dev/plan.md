@@ -176,6 +176,7 @@
   初期の実装が回路と全面で食い違っていたため）。新しいセッションで、次の順に見る：
   1. `SPFMController.hpp`（塔と Light）と `AdpcmLoader.hpp` の OPNB の部分（`loadAdpcmOpnbA/B`）を一緒に。OPNB の転送は
      SPFM の受け口が前提なので、同じ仕様で照らす。SPFM の通信の仕様は利用者に渡してもらう
+     → 2026-11-06 に照らした（「SPFM の仕様との照合」）
   2. `HWPluginImpl.cpp` の残り（遅延送出のキュー、`Write` の経路、`Close` など。`IHWPlugin.h` に照らす）
   3. `FTDIDeviceInfo.hpp`（libftdi のソースに照らす）
   4. `examples/example.cpp`（上に合わせる）
@@ -737,3 +738,120 @@ RE1・RE4・SPFM Light のスロットに載ったモジュールに、FITOM の
 - 2026-11-06：利用者が、RE4 の書き直しの後の残りの候補（書き込みの後の待ちが無い）を受けて、チップごとに自動で待ちを
   入れる案を出した。単位・既定値・MSXGCA の寄せ方を利用者が決め、YM2608・YM2413・Y8950・YM2151 のマニュアルを読んで
   値を確かめた。OPNA のリズムの $10 の 576 サイクルが見つかり、範囲で上書きする書式を足して了承を得た。利用者の go で実装した
+
+---
+
+## SPFM の仕様との照合
+
+### 目的
+
+初期の実装の `SPFMController.hpp`（塔と Light）と、`AdpcmLoader.hpp` の OPNB の部分を、SPFM の仕様書と参照実装に照らす
+（「試験のときに疑う範囲」の次の作業の 1）。
+
+### 参照した資料
+
+- 「ＳＰＦＭインターフェース仕様書」（2015-08-26 版。利用者から渡された PDF。リポジトリには置いていない）
+- SPFMPlayer のソース（`SPFMplayer_src20140814.zip`。SCCI の作者による参照実装。利用者から渡された。リポジトリには置いていない）。
+  読んだのは `SpfmIf.cpp`、`SpfmIf/Spfm_YM2610.h`、`vgm.cpp`、`SoundInterfaceCtrl.h`
+- 旧 FITOM（FITOMApp。SCCI を介して実機を鳴らしていた）の `YMDeltaT.cpp`、`FITOMCfgWin.cpp`、`SCCIWrapper.cpp`、`scci/scci.h`
+- FITOM_X 0dff97b の `core/src/ADPCM_new.cpp`・`core/src/CFITOM.cpp`、FitomEmuIF 3d16a0f の `src/FmEmuIfImpl.cpp`、
+  YMEngine 3600db7 の `src/FmChip.h`
+
+### 照らした結果（2026-11-06。どれも資料とソースを読んだもので、実機では確かめていない）
+
+食い違っていたもの：
+
+1. **塔のスロット番号が CS に直されていなかった。** プロファイルの `slot` 0〜2 をそのまま `SPFMTower::write` に渡し、
+   `slot & 0x70` で 0 になって CS1〜CS3 を全部 0 にしていた。仕様書の「出力対象以外の CS は '1'」に反し、3 台に同時に
+   書く見込みだった。→ 直した（決めたことの 1）
+2. **OPNB の ADPCM の転送（ポート 200h〜204h）は仕様書に無い。** 旧 FITOM は SCCI のポートの 200h〜204h に書き、変換を
+   SCCI に任せていた。SCCI のソースは公開されていない（利用者）。SPFMPlayer は VGM のデータブロック 82h（ADPCM-A）・
+   83h（ADPCM-B）を、塔の YM2610 の装置へ A2=1 で送る（00h に 0、01h・02h に先頭の番地の bit8〜23、03h に 1 か 0、04h に
+   データ）。`loadAdpcmOpnbA/B` が出すバイトはこれと一致していた。→ 手順は変えず、説明と経路の選び方を直した
+3. **`SPFMLight::writeSN76489` にスロットのバイトが無かった。** 仕様書のデータ送受信は先頭が 0nh（スロット番号）で、
+   20h はその次に来る。ダミーの 0 を含めた全体のバイト数は仕様書から決まらず、SPFMPlayer は Light を扱わない。
+   → 外した（決めたことの 4）
+4. **応答待ちに時間切れが無かった。** 仕様書の「625000bps で検出できなければ 1500000bps」は、失敗を検出できる前提の
+   手順。SPFMPlayer は `ReadTotalTimeoutConstant` 100ms・`Multiplier` 50ms で 2 バイトを読む。→ 入れた（決めたことの 3）
+5. **Linux では 625000・1500000 bps を設定できない見込み。** vcpkg が入れた Boost.Asio の `serial_port_base.ipp` の
+   POSIX の速度の表に、どちらも無い（`invalid_argument` になる）。直していない
+6. 塔の NOP（80h）は高速版のファームだけが受け付ける（仕様書・SPFMPlayer とも）。`SPFMTower::nop()` は速度を見ずに
+   送るが、どこからも呼ばれていない
+7. 塔のコマンドの bit7 は、仕様書は 0（60h・50h・30h）、SPFMPlayer は 1（E0h・D0h・B0h）。仕様書に従う
+
+一致していたもの：通信の形式（8 ビット・パリティ無し・ストップビット 1・フロー制御無し）と速度、塔と Light の初期化の
+手順、塔のコマンドの A1・A2 と CS の位置（FITOM の `a_high` 1 は A1 に出て、仕様書の例「拡張 FM 部は 61h」と一致）、
+Light の 4 バイトの書き込み（スロット、A1〜A3、アドレス、データ）、Light のスロット 0〜1。
+
+塔の構成（SPFMPlayer の `SoundInterfaceCtrl.h` のチップのコマンドと `SpfmIf.cpp` の CS への変換）：デバイス 1（CS1）が
+YM2608、2（CS2）が YM2151、3（CS3）が YM2610。SPFMPlayer は YM2608 の ADPCM-B のデータブロック（81h）もチップの
+レジスタ経由で書く。
+
+### ADPCM のメモリの経路（2026-11-06。ソースの読解）
+
+- メモリはアプリケーションが制御せず、ハードウェアの拡張として扱う（FITOM_X の設計。利用者）。FITOM_X は波形を
+  メモリに書かず、`pcm_banks` の配置から開始・終了のアドレスのレジスタだけを書く（`ADPCM_new.cpp` の `initPcmData`）。
+  `IHWPlugin.h` にもメモリの関数は無い
+- FitomEmuIF は `HWPlugin_Init` で `pcm_catalog` を読み、エンジンにチップのメモリの名前を聞き、チップ名の表
+  （`pcm_mappings_for_chip`）でカタログのキーを決めて `FmEngine_SetMemory` に渡す。OPNB は 1 つのチップから
+  `ADPCM_A` と `ADPCM_B` を両方書く
+- FITOM_X は OPNB を 1 つのハンドルで開き、ADPCM-A のレジスタを同じハンドルの 100h 以降に書く（`getHighBankOffset`）。
+  前の FitomHwIF のように ADPCM-A と ADPCM-B を 2 つのスロットに分ける書き方とは合わない
+
+### 決めたこと
+
+1. **塔は全部決め打ちにする**（利用者、2026-11-06）。スロット 0 = OPNA 8MHz（CS1）、1 = OPM 4MHz（CS2）、2 = OPNB
+   8MHz（CS3）（`hw::kSpfmTowerChips`）。構成は SPFMPlayer から、クロックは利用者から。定位も固定で、プロファイルでは
+   指定させない（利用者）。プロファイルに `slots` を書くと `HW_ERR_INVALID_ARG`。理由：塔はチップの構成もスロット番号も
+   決まったハードウェアで、OPNB は今のところ塔にしか無い。前提：塔のチップの構成が変わらないこと
+2. **ADPCM のメモリはチップで決め、書き方はインターフェースとチップの組でコードの表から選ぶ**（`hw::chipMemories`・
+   `hw::memoryPath`）。メモリの名前とカタログのキーは FitomEmuIF と同じ。`adpcm_type` は廃止し、書くと
+   `HW_ERR_INVALID_ARG`（黙って無視すると、古いプロファイルが別の動きをする）。理由：経路の判断はプラグインの責務で
+   （利用者）、書き方は今 2 種類（チップのレジスタ経由と塔の A2 側）しか無い。前提：A2 側の書き込み口が塔の OPNB にしか
+   無いこと。2 例目が出たら、表を定義ファイルに移す（見送った案の 3）
+3. **応答待ちは 200ms で切る**（利用者の了承）。SPFMPlayer の設定で 2 バイトを読むときの長さ
+4. **`SPFMLight::writeSN76489` を外す**（利用者の了承）。バイト列を決められる資料が無い
+
+### 外に出る値
+
+- `SPFM_TOWER` のプロファイルは `type` と `port` だけ。`HWPlugin_Open` の `slot` は 0〜2
+- スロットの `adpcm_type` は書けない
+- `hw::SPFMTower::write` の `slot` は 0〜2。`SPFM_TOWER_DEVICE1/2/3` は無くした
+
+### 見送った案
+
+1. **SPFM で OPNB の ADPCM を指定したらエラーにする案。** SPFMPlayer で手順が分かったので取り下げた
+2. **塔のスロットに装置の番号を別のキーで持たせる案と、`slot` を装置の番号にして OPNB を 1 スロットで書く案。**
+   塔の構成が固定なので、決め打ちにした
+3. **OPNB-MEMORY のような仮想モジュールで、書き方を定義ファイルに持つ案**（利用者の案）。書き方が 1 例しか無く、
+   定義の書式を 1 例から決めることになる。2 例目（RE:Birth の OPNB のモジュール、MoonSound の SRAM など）が出たら移す
+4. **応答を読む前に受信バッファを空にする案。** 今回は入れていない（未決事項）
+
+### 未決事項
+
+- 塔の OPNA の ADPCM-B の RAM の容量。利用者の答えは「16MB かな」だったが、OPNA の ADPCM-B が指せるのは 256KB
+  （16 bit の番地 × 32 bit）までなので、256KB にした。実際の容量は確認待ち
+- 塔の定位として FITOM に返す値。0（Stereo）にした（未確認）
+- `examples/fitom_hw_profile.example.json` は、モジュールの書き方に直す前の古い写しで、どこからも参照されていない
+  （RE1 に `chip` を書き、行末のカンマが欠けて JSON として読めない）。消すか直すか
+- 応答を読む前に受信バッファを空にするか（625000bps で失敗した後の化けたバイトが残る見込み。推測）
+- 塔の書き込みの後の待ち。SPFMPlayer は高速版のときだけ、YM2610 の一部のレジスタの後に 80h を 1 つ挟む。塔は
+  `hw::RebirthBusAdapter` を通らないので、待ちを入れていない
+- Linux の速度の設定（照らした結果の 5）
+
+### 確かめたこと（2026-11-06、このマシン）
+
+- `ctest --test-dir build -C Release` が全部通る
+- 新しい試験の判別力：次の 6 通りの改変で、該当する試験が落ちる。塔のコマンドを前の `slot & 0x70` に戻す、塔の
+  `slots` を受け付ける、`adpcm_type` を黙って無視する（RE:Birth と MSXGCA の 2 本が落ちる）、OPNB の書き込み口を
+  どのインターフェースでも選ぶ、ADPCM-A の書き先を 0 にする、OPNB のメモリを ADPCM-A だけにする
+- 期待値は、塔のコマンドが仕様書の 3-2 の値、OPNB の転送が SPFMPlayer の `vgm.cpp` が送る並び
+- 例のプロファイル（`fitom_hw_profile.example.json`）を読む試験は、RE1 のスロットに `adpcm_type` を足す改変と、
+  塔に `slots` を足す改変で落ちる
+
+### 経緯
+
+- 2026-11-06：利用者から仕様書を受け取って照らし、食い違いを報告した。OPNB の 200h〜204h は、仕様書だけからは
+  手順が分からなかった。利用者から SCCI のソースが公開されていないこと、SPFMPlayer のソースを受け取り、手順を
+  確かめた。FITOM_X・FitomEmuIF・YMEngine の経路を読み、メモリは FITOM_X が制御しない設計だと確かめた（利用者も
+  同じことを思い出した）。塔の決め打ちと仮想モジュールの案を比べ、利用者が決め打ちを選んだ

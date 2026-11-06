@@ -82,6 +82,7 @@ TEST_CASE("plugin: RE:Birth module profile errors are HW_ERR_INVALID_ARG")
         {"RE4", R"({ "slot": 0, "module": "RE1-Y8950", "adpcm_ram_kb": 300 })"},
         {"RE4", R"({ "slot": 16, "module": "RE1-YM2151" })"},                            // 0〜15
         {"SPFM_LIGHT", R"({ "slot": 2, "module": "RE1-YM2151" })"},                      // 台は 0 と 1
+        {"RE1", R"({ "slot": 0, "module": "RE1-YM2608", "adpcm_type": "OPNA" })"},       // メモリはチップで決まる
     };
     for (const auto& [type, slots] : cases) {
         INFO(type << " " << slots);
@@ -121,8 +122,28 @@ TEST_CASE("plugin: an SPFM Light port that does not exist is not opened")
     CHECK(HWPlugin_Enumerate() == nullptr);
 }
 
+TEST_CASE("plugin: the SPFM tower takes no slots from the profile")
+{
+    const std::string port = std::string(R"("port": ")") + kNotMga + R"(")";
+    {
+        TempProfile p(R"({ "interfaces": [ { "type": "SPFM_TOWER", )" + port +
+                      R"(, "slots": [ { "slot": 0, "chip": "OPNA", "clock": 8000000 } ] } ] })");
+        CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_INVALID_ARG);
+    }
+    {
+        // スロットを書かなければプロファイルは通り、存在しないポートを開くところで止まる
+        TempProfile p(R"({ "interfaces": [ { "type": "SPFM_TOWER", )" + port + R"( } ] })");
+        CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_OPEN_FAILED);
+    }
+    CHECK(HWPlugin_Enumerate() == nullptr);
+}
+
 TEST_CASE("plugin: MSXGCA profile errors are HW_ERR_INVALID_ARG")
 {
+    {
+        TempProfile p(profile(R"({ "slot": 0, "cartridge": "MSE+FS-CA1", "chip": "Y8950", "adpcm_type": "Y8950" })"));
+        CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_INVALID_ARG);
+    }
     {
         TempProfile p(profile(R"({ "slot": 0, "cartridge": "NO-SUCH-CARTRIDGE" })"));
         CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_INVALID_ARG);

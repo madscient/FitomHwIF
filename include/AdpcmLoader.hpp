@@ -14,26 +14,13 @@
  *    アドレス単位: bit (÷32 でチップアドレス)
  *    境界: 256Kbit (= 32768 byte) ごとに新しい境界に揃える
  *
- *  OPNB ADPCM-B (YM2610):
- *    CAdPcm2610B::LoadVoice() に相当。
- *    SPFM コンテナの特殊コマンド (writeRaw 0x200–0x204, mode=0) を使用。
- *    アドレス単位: byte (256byte アライン)
- *
- *  OPNB ADPCM-A (YM2610):
- *    CAdPcm2610A::LoadVoice() に相当。
- *    SPFM コンテナの特殊コマンド (writeRaw 0x200–0x204, mode=1) を使用。
- *    アドレス単位: byte (256byte アライン、1MB 境界あり)
- *
- * ─── writeRaw(addr, data) の実装 ─────────────────────────────────────────────
- *
- *  YMDeltaT.cpp の port->writeRaw(rawAddr, data) は
- *  IHWPlugin/HWControllerBase の write(slot, reg, data, a_high) に対応する:
- *
- *    rawAddr = 0x0200 → a_high = 0x02, reg = 0x00
- *    rawAddr = 0x0201 → a_high = 0x02, reg = 0x01
- *    ... 等
- *
- *  つまり: a_high = rawAddr >> 8, reg = rawAddr & 0xFF
+ *  OPNB ADPCM-B / ADPCM-A (YM2610):
+ *    CAdPcm2610B / CAdPcm2610A の LoadVoice() に相当。
+ *    SPFM FM の塔の YM2610 の装置は、A2=1 の側にメモリへの書き込み口を持つ。
+ *    00h〜02h に先頭の番地、03h に書き先 (0 = ADPCM-B、1 = ADPCM-A)、04h にデータを順に書く。
+ *    SPFM の仕様書には載っておらず、SPFMPlayer (vgm.cpp のデータブロック 82h・83h) が同じ手順で書く。
+ *    旧 FITOM は SCCI のポートの 200h〜204h に書き、変換を SCCI に任せていた。
+ *    アドレス単位: byte (256byte アライン。ADPCM-A は 1MB 境界あり)
  */
 
 #include "HWControllerBase.hpp"
@@ -42,6 +29,7 @@
 #include <cstdint>
 #include <cstddef>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 namespace hw {
@@ -187,17 +175,14 @@ inline void loadAdpcmDelta(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// OPNB ADPCM-B (YM2610): SPFM コンテナ経由の書き込み
+// OPNB ADPCM-B (YM2610): 塔の A2 側の書き込み口
 // CAdPcm2610B::LoadVoice() 相当
-//
-// writeRaw(0x200, addr_lo) → ctrl.write(slot, 0x00, val, 0x02)
-// writeRaw(0x204, data)    → ctrl.write(slot, 0x04, val, 0x02)
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * @brief OPNB (YM2610) の ADPCM-B メモリへ SPFM コンテナ経由でデータを書き込む
+ * @brief OPNB (YM2610) の ADPCM-B メモリへ、塔の A2 側の書き込み口からデータを書き込む
  *
- * @param ctrl     コントローラ (SPFMTower または SPFMLight)
+ * @param ctrl     コントローラ (SPFMTower)
  * @param slot_no  物理スロット番号
  * @param voices   ボイステーブル
  * @param prog     書き込み先ボイス番号
@@ -228,9 +213,6 @@ inline void loadAdpcmOpnbB(
     voices[prog].staddr = st;
     voices[prog].length = static_cast<uint32_t>(blk);
 
-    // SPFM コンテナ特殊コマンド: writeRaw(0x200~0x204)
-    // a_high = 0x02, reg = 0x00~0x04
-    // mode = 0 (ADPCM-B)
     ctrl.write(slot_no, 0x00, static_cast<uint8_t>((st)       & 0xff), 0x02);
     ctrl.write(slot_no, 0x01, static_cast<uint8_t>((st >> 8)  & 0xff), 0x02);
     ctrl.write(slot_no, 0x02, static_cast<uint8_t>((st >> 16) & 0xff), 0x02);
@@ -243,14 +225,14 @@ inline void loadAdpcmOpnbB(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// OPNB ADPCM-A (YM2610): SPFM コンテナ経由の書き込み
+// OPNB ADPCM-A (YM2610): 塔の A2 側の書き込み口
 // CAdPcm2610A::LoadVoice() 相当
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * @brief OPNB (YM2610) の ADPCM-A メモリへ SPFM コンテナ経由でデータを書き込む
+ * @brief OPNB (YM2610) の ADPCM-A メモリへ、塔の A2 側の書き込み口からデータを書き込む
  *
- * @param ctrl     コントローラ (SPFMTower または SPFMLight)
+ * @param ctrl     コントローラ (SPFMTower)
  * @param slot_no  物理スロット番号
  * @param voices   ボイステーブル
  * @param prog     書き込み先ボイス番号
@@ -286,7 +268,6 @@ inline void loadAdpcmOpnbA(
     voices[prog].staddr = st;
     voices[prog].length = static_cast<uint32_t>(blk);
 
-    // SPFM コンテナ特殊コマンド: mode = 1 (ADPCM-A)
     ctrl.write(slot_no, 0x00, static_cast<uint8_t>((st)       & 0xff), 0x02);
     ctrl.write(slot_no, 0x01, static_cast<uint8_t>((st >> 8)  & 0xff), 0x02);
     ctrl.write(slot_no, 0x02, static_cast<uint8_t>((st >> 16) & 0xff), 0x02);
@@ -296,6 +277,41 @@ inline void loadAdpcmOpnbA(
         ctrl.write(slot_no, 0x04,
                    (i < length) ? data[i] : uint8_t(0x80), 0x02);
     }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// チップのメモリと、書く経路
+// ─────────────────────────────────────────────────────────────────────────────
+
+// メモリの名前とカタログのキーは FitomEmuIF の pcm_mappings_for_chip に揃える。同じカタログを両方のプラグインが読む
+struct ChipMemory {
+    const char* memory;
+    const char* catalogKey;
+};
+
+inline std::vector<ChipMemory> chipMemories(const std::string& chip) {
+    if (chip == "OPNA" || chip == "Y8950") return {{"ADPCM_B", "ADPCM-B"}};
+    if (chip == "OPNB") return {{"ADPCM_A", "ADPCM-A"}, {"ADPCM_B", "OPNB_ADPCM-B"}};
+    return {};
+}
+
+enum class MemoryPath {
+    None,            // このインターフェースからは書けない
+    OpnaRegisters,   // loadAdpcmDelta + ChipAdpcmRegmap::opna()
+    Y8950Registers,  // loadAdpcmDelta + ChipAdpcmRegmap::y8950()
+    SpfmTowerOpnbA,  // loadAdpcmOpnbA
+    SpfmTowerOpnbB,  // loadAdpcmOpnbB
+};
+
+// 経路はインターフェースとチップの組で決まる。OPNB の書き込み口は塔の YM2610 の装置にしか無い
+inline MemoryPath memoryPath(const std::string& ifType, const std::string& chip, const std::string& memory) {
+    if (memory == "ADPCM_B" && chip == "OPNA")  return MemoryPath::OpnaRegisters;
+    if (memory == "ADPCM_B" && chip == "Y8950") return MemoryPath::Y8950Registers;
+    if (ifType == "SPFM_TOWER" && chip == "OPNB") {
+        if (memory == "ADPCM_A") return MemoryPath::SpfmTowerOpnbA;
+        if (memory == "ADPCM_B") return MemoryPath::SpfmTowerOpnbB;
+    }
+    return MemoryPath::None;
 }
 
 } // namespace hw

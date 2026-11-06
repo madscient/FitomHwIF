@@ -22,43 +22,18 @@
  *
  *    { "pcm_catalog": "samples/pcm_image_catalog.json" }
  *
- *  PCM カタログ (pcm_image_catalog.schema.json 準拠) の種別キー:
- *    "ADPCM-B"      ... OPNA (YM2608) / Y8950 用
- *    "OPNB_ADPCM-B" ... OPNB/OPNBB (YM2610/YM2610B) の ADPCM-B 専用
- *                       (OPNA とはバウンダリが異なるため別イメージ必須)
- *    "ADPCM-A"      ... OPNB/OPNBB の ADPCM-A 用
- *
- *  チップ種別 (slot.chip) → カタログキー → adpcm.type のマッピング:
- *    OPNA          → "ADPCM-B"       → OPNA  (チップ直接書き込み)
- *    Y8950         → "ADPCM-B"       → Y8950 (チップ直接書き込み)
- *    OPNB/OPNBB (ADPCM-B 側スロット) → "OPNB_ADPCM-B" → OPNB_B (SPFM コンテナ経由)
- *    OPNB/OPNBB (ADPCM-A 側スロット) → "ADPCM-A"      → OPNB_A (SPFM コンテナ経由)
- *
- *  スロット定義に "adpcm_type" フィールドを追加することで、
- *  カタログキーと adpcm.type を明示的に指定できる (省略時はチップ名から自動推定)。
+ *  FITOM_X はチップのメモリに波形を書かない (置くのは hwif の責務)。プラグインは HWPlugin_Init で、
+ *  スロットのチップが持つメモリ (hw::chipMemories) ごとにカタログのイメージを書く。書く経路は
+ *  インターフェースとチップの組で決める (hw::memoryPath)。カタログのキーとメモリの名前は FitomEmuIF と同じ。
  *
  * ─── プロファイル JSON (fitom_hw_profile.json) ────────────────────────────
  *
  *  {
  *    "pcm_catalog": "samples/pcm_image_catalog.json",
  *    "interfaces": [
- *      {
- *        "type": "RE1", "description": "RE1MB00GS",
- *        "slots": [
- *          { "slot": 0, "chip": "OPNA", "clock": 7987200, "pan": 0 }
- *          // adpcm_type 省略時 → chip="OPNA" から自動推定
- *          // → catalog["ADPCM-B"] を OPNA 方式でロード
- *        ]
- *      },
- *      {
- *        "type": "SPFM_TOWER", "port": "COM4",
- *        "slots": [
- *          { "slot": 0, "chip": "OPNB", "clock": 8000000, "pan": 0,
- *            "adpcm_type": "OPNB_A" },  // 明示: カタログの "ADPCM-A" を ADPCM-A 方式でロード
- *          { "slot": 1, "chip": "OPNB", "clock": 8000000, "pan": 0,
- *            "adpcm_type": "OPNB_B" }   // 明示: カタログの "OPNB_ADPCM-B" を ADPCM-B 方式でロード
- *        ]
- *      }
+ *      { "type": "RE1", "description": "RE1MB00GS",
+ *        "slots": [ { "slot": 0, "module": "RE1-YM2608", "pan": 0 } ] },
+ *      { "type": "SPFM_TOWER", "port": "COM4" }   // スロットは基板で決まっている (hw::kSpfmTowerChips)
  *    ]
  *  }
  *
@@ -167,55 +142,24 @@ struct PcmCatalog {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
-// チップ種別 → (カタログキー, adpcm_type) マッピング
-//
-// adpcm_type はスロット定義で明示しない場合にチップ名から自動推定する。
-// OPNB/OPNBB は ADPCM-A と ADPCM-B を持つが、どちらをロードするかは
-// "adpcm_type" フィールドで明示する必要がある (自動推定では ADPCM-A を選択)。
-// ─────────────────────────────────────────────────────────────────────────────
-
-struct ChipAdpcmMapping {
-    std::string catalog_key; ///< PcmCatalog の images キー
-    std::string adpcm_type;  ///< AdpcmLoader の type 文字列
-};
-
-// chip 名から推定マッピングを返す。対応なしの場合は nullopt。
-static std::optional<ChipAdpcmMapping> chip_to_adpcm_mapping(
-    const std::string& chip, const std::string& adpcm_type_hint)
-{
-    // adpcm_type が明示されている場合はそちらを優先
-    if (!adpcm_type_hint.empty()) {
-        if (adpcm_type_hint == "OPNA")   return ChipAdpcmMapping{"ADPCM-B",      "OPNA"};
-        if (adpcm_type_hint == "Y8950")  return ChipAdpcmMapping{"ADPCM-B",      "Y8950"};
-        if (adpcm_type_hint == "OPNB_A") return ChipAdpcmMapping{"ADPCM-A",      "OPNB_A"};
-        if (adpcm_type_hint == "OPNB_B") return ChipAdpcmMapping{"OPNB_ADPCM-B", "OPNB_B"};
-        return std::nullopt; // 不明な adpcm_type
-    }
-
-    // チップ名から自動推定
-    if (chip == "OPNA")              return ChipAdpcmMapping{"ADPCM-B",      "OPNA"};
-    if (chip == "Y8950")             return ChipAdpcmMapping{"ADPCM-B",      "Y8950"};
-    if (chip == "OPNB" ||
-        chip == "OPNBB")             return ChipAdpcmMapping{"ADPCM-A",      "OPNB_A"};
-
-    return std::nullopt; // ADPCM を持たないチップ
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
 // SlotInfo
 // ─────────────────────────────────────────────────────────────────────────────
 
 struct SlotInfo {
     uint8_t     slot_no   = 0;
     std::string chip;
-    std::string adpcm_type_hint; ///< プロファイルの "adpcm_type" フィールド (省略可)
     int         clock     = 0;
     int         panpot    = 0;
     bool        in_use    = false;
-    std::size_t adpcm_ram_bytes = 0;         ///< 0 なら制限しない (MSXGCA 以外は常に 0)
-
-    std::vector<hw::AdpcmVoice> adpcm_voices; ///< ADPCM ボイステーブル
+    std::size_t adpcm_ram_bytes = 0;         ///< ADPCM-B の RAM の大きさ。0 なら制限しない
 };
+
+// 古い書き方のプロファイルを黙って通さない。ADPCM のメモリはチップで決まる
+static void reject_adpcm_type(const json& slot_json, const std::string& at)
+{
+    if (slot_json.contains("adpcm_type"))
+        throw std::runtime_error(at + ": \"adpcm_type\" is not used; the chip decides which ADPCM memories are written");
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 遅延キュー
@@ -327,35 +271,29 @@ static std::vector<uint8_t> read_binary_file(const fs::path& path) {
     return {std::istreambuf_iterator<char>(ifs), {}};
 }
 
-// スロットのチップ種別と PCM カタログを照合し、対応するイメージをロードする。
-// カタログに該当キーがなければ何もしない (エラーにしない)。
-static void load_adpcm_for_slot(InterfaceInstance& iface, SlotInfo& slot,
-                                 const PcmCatalog& catalog)
+// メモリ 1 つにカタログのイメージを書く。イメージ全体を prog 0 として書くので、ボイスの表は 1 つで足りる
+static void load_memory(InterfaceInstance& iface, const SlotInfo& slot, hw::MemoryPath path,
+                        const fs::path& file_path)
 {
-    auto mapping = chip_to_adpcm_mapping(slot.chip, slot.adpcm_type_hint);
-    if (!mapping) return;                        // ADPCM 不要なチップ
-    if (!catalog.has(mapping->catalog_key)) return; // カタログに該当エントリなし
-
-    const fs::path& file_path = catalog.get(mapping->catalog_key);
-    slot.adpcm_voices.resize(128);
-
-    auto data = read_binary_file(file_path);
-    const std::string& t = mapping->adpcm_type;
-
-    if (t == "OPNA") {
-        hw::loadAdpcmDelta(*iface.ctrl, slot.slot_no,
-                           hw::ChipAdpcmRegmap::opna(),
-                           slot.adpcm_voices, 0, data.data(), data.size(), slot.adpcm_ram_bytes);
-    } else if (t == "Y8950") {
-        hw::loadAdpcmDelta(*iface.ctrl, slot.slot_no,
-                           hw::ChipAdpcmRegmap::y8950(),
-                           slot.adpcm_voices, 0, data.data(), data.size(), slot.adpcm_ram_bytes);
-    } else if (t == "OPNB_A") {
-        hw::loadAdpcmOpnbA(*iface.ctrl, slot.slot_no,
-                           slot.adpcm_voices, 0, data.data(), data.size());
-    } else if (t == "OPNB_B") {
-        hw::loadAdpcmOpnbB(*iface.ctrl, slot.slot_no,
-                           slot.adpcm_voices, 0, data.data(), data.size());
+    const auto data = read_binary_file(file_path);
+    std::vector<hw::AdpcmVoice> voices(1);
+    switch (path) {
+    case hw::MemoryPath::OpnaRegisters:
+        hw::loadAdpcmDelta(*iface.ctrl, slot.slot_no, hw::ChipAdpcmRegmap::opna(),
+                           voices, 0, data.data(), data.size(), slot.adpcm_ram_bytes);
+        break;
+    case hw::MemoryPath::Y8950Registers:
+        hw::loadAdpcmDelta(*iface.ctrl, slot.slot_no, hw::ChipAdpcmRegmap::y8950(),
+                           voices, 0, data.data(), data.size(), slot.adpcm_ram_bytes);
+        break;
+    case hw::MemoryPath::SpfmTowerOpnbA:
+        hw::loadAdpcmOpnbA(*iface.ctrl, slot.slot_no, voices, 0, data.data(), data.size());
+        break;
+    case hw::MemoryPath::SpfmTowerOpnbB:
+        hw::loadAdpcmOpnbB(*iface.ctrl, slot.slot_no, voices, 0, data.data(), data.size());
+        break;
+    case hw::MemoryPath::None:
+        break;
     }
 }
 
@@ -512,6 +450,7 @@ private:
             if (slot_no < 0 || slot_no > max_slot) throw std::runtime_error(at + ": out of range");
             if (ports.count(static_cast<uint8_t>(slot_no))) throw std::runtime_error(at + ": duplicate");
             if (!slot_json.contains("module")) throw std::runtime_error(at + ": \"module\" is required");
+            reject_adpcm_type(slot_json, at);
 
             const std::string name = slot_json.at("module").get<std::string>();
             const hw::RebirthModule* def = modules.find(name);
@@ -542,7 +481,6 @@ private:
             SlotInfo s;
             s.slot_no         = static_cast<uint8_t>(slot_no);
             s.chip            = choice.chip;
-            s.adpcm_type_hint = slot_json.value("adpcm_type", "");
             s.clock           = slot_json.value("clock", module_clock / chip.clockDivider);
             s.panpot          = slot_json.value("pan", 0);
             s.adpcm_ram_bytes = static_cast<std::size_t>(ram_kb) * 1024;
@@ -590,6 +528,7 @@ private:
                 throw std::runtime_error("MSXGCA: slot out of range: " + std::to_string(slot_no));
             if (!seen_slots.insert(slot_no).second)
                 throw std::runtime_error("MSXGCA: duplicate slot " + std::to_string(slot_no));
+            reject_adpcm_type(slot_json, "MSXGCA: slot " + std::to_string(slot_no));
 
             const std::string name = slot_json.at("cartridge").get<std::string>();
             const hw::CartridgeDef* def = cartridges.find(name);
@@ -622,7 +561,6 @@ private:
             SlotInfo s;
             s.slot_no         = static_cast<uint8_t>(slot_no);
             s.chip            = def->chips[chip_index].chip;
-            s.adpcm_type_hint = slot_json.value("adpcm_type", "");
             s.clock           = slot_json.value("clock", def->chipClock(chip_index, slot_clock));
             unsigned ram_kb = def->chips[chip_index].adpcmRamKb;
             if (slot_json.contains("adpcm_ram_kb")) {
@@ -665,15 +603,21 @@ private:
         interfaces.push_back(std::move(inst));
     }
 
+    // カタログにイメージが無いメモリと、このインターフェースから書けないメモリは何もしない
     static void load_adpcm_all(InterfaceInstance& inst, const std::optional<PcmCatalog>& catalog)
     {
         if (!catalog) return;
-        for (auto& slot : inst.slots) {
-            try {
-                load_adpcm_for_slot(inst, slot, *catalog);
-            } catch (const std::exception&) {
-                // ロード失敗は警告扱い。インターフェース自体は使用可能。
-                // TODO: ロギング機構があればここで出力する
+        for (const auto& slot : inst.slots) {
+            for (const auto& m : hw::chipMemories(slot.chip)) {
+                if (!catalog->has(m.catalogKey)) continue;
+                const hw::MemoryPath path = hw::memoryPath(inst.if_type, slot.chip, m.memory);
+                if (path == hw::MemoryPath::None) continue;
+                try {
+                    load_memory(inst, slot, path, catalog->get(m.catalogKey));
+                } catch (const std::exception&) {
+                    // ロード失敗は警告扱い。インターフェース自体は使用可能。
+                    // TODO: ロギング機構があればここで出力する
+                }
             }
         }
     }
@@ -709,13 +653,16 @@ private:
             if (!modules || !waits) throw std::runtime_error(if_type + ": module definitions are not loaded");
             read_module_slots(if_type, if_json, *modules, *waits, inst->slots, module_ports, wait_tables);
         } else {
-            for (auto& slot_json : if_json.at("slots")) {
+            // 塔はチップ・クロック・定位が基板で決まっているので、プロファイルにスロットを書かせない
+            if (if_json.contains("slots"))
+                throw std::runtime_error("SPFM_TOWER: \"slots\" is not used; the tower's chips are fixed");
+            for (std::size_t i = 0; i < hw::kSpfmTowerSlots; ++i) {
+                const hw::SPFMTowerChip& c = hw::kSpfmTowerChips[i];
                 SlotInfo s;
-                s.slot_no        = static_cast<uint8_t>(slot_json.at("slot").get<int>());
-                s.chip           = slot_json.at("chip").get<std::string>();
-                s.adpcm_type_hint = slot_json.value("adpcm_type", "");
-                s.clock          = slot_json.value("clock", 0);
-                s.panpot         = slot_json.value("pan",   0);
+                s.slot_no         = static_cast<uint8_t>(i);
+                s.chip            = c.chip;
+                s.clock           = c.clock;
+                s.adpcm_ram_bytes = static_cast<std::size_t>(c.adpcmRamKb) * 1024;
                 inst->slots.push_back(std::move(s));
             }
         }

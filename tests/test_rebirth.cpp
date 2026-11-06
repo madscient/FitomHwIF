@@ -335,6 +335,9 @@ TEST_CASE("profile example: reads as JSON and its modules resolve")
     int modules = 0;
     for (const auto& iface : root.at("interfaces")) {
         const std::string type = iface.at("type").get<std::string>();
+        INFO(type);
+        if (type == "SPFM_TOWER") CHECK_FALSE(iface.contains("slots"));
+        for (const auto& slot : iface.value("slots", json::array())) CHECK_FALSE(slot.contains("adpcm_type"));
         if (type != "RE1" && type != "RE4" && type != "SPFM_LIGHT") continue;
         for (const auto& slot : iface.at("slots")) {
             const std::string name = slot.at("module").get<std::string>();

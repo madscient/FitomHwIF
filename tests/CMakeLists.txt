@@ -13,6 +13,7 @@ add_executable(fitomhwif_tests
     test_re1.cpp
     test_re4.cpp
     test_chipwaits.cpp
+    test_spfm.cpp
 )
 target_include_directories(fitomhwif_tests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}

@@ -167,7 +167,7 @@ hw::HWControllerBase          (純粋仮想: write / reset / isOpen, 共通実�
 ├── hw::RE1Controller          FT245R の非同期ビットバング — 3 つの 74HC574 に 4 bit ずつ詰め、/BSEL と /WR を動かす。1 回の書き込みは 16 バイト
 ├── hw::RE4Controller          FT2232D MCU Host Bus Emulation — チャネル A でコマンド。1 回の書き込みは 93h 1 回、/IC は 82h
 ├── hw::SPFMBase               Boost.Asio VCP シリアル
-│     ├── hw::SPFMTower        625000 / 1500000 bps 自動判別
+│     ├── hw::SPFMTower        625000 / 1500000 bps 自動判別。スロット 0〜2 は固定の構成 (kSpfmTowerChips) の CS1〜CS3
 │     └── hw::SPFMLight        1500000 bps 固定、"LT" 応答で確認
 ├── hw::MSXGCAController       MGA (USB CDC)。書き込みをスクリプトに直して BRCV/BSCR で送る。送受信スレッドを持つ
 └── hw::RebirthBusAdapter      RE1・RE4・SPFM Light を包み、FITOM のレジスタの書き込みをモジュールのポートの定義で直す。
@@ -317,29 +317,32 @@ void HWPlugin_Shutdown();
       "slots": [
         {
           // RE1・RE4・SPFM_LIGHT は module (rebirth_modules.json の name) を書く。チップとクロックはそこから決まる。
-          // SPFM_TOWER は chip と clock を直接書く。MSXGCA は cartridge を書く
-          "slot": 0, "module": "RE1-YM2608", "pan": 0,
-          // adpcm_type 省略時はチップ名から自動推定
-          // 明示する場合: "OPNA" / "Y8950" / "OPNB_A" / "OPNB_B"
-          "adpcm_type": "OPNA"
+          // MSXGCA は cartridge を書く
+          "slot": 0, "module": "RE1-YM2608", "pan": 0
         }
       ]
-    }
+    },
+    // SPFM_TOWER は slots を書かない。チップ・クロック・定位は基板で決まっている (hw::kSpfmTowerChips)
+    { "type": "SPFM_TOWER", "port": "COM4" }
   ]
 }
 ```
 
-### チップ → PCMカタログキー → ADPCM ロード方式
+### チップ → メモリ → PCM カタログキー → 書き方
 
-| `chip` | `adpcm_type` | カタログキー | ロード方式 |
-|---|---|---|---|
-| `OPNA` | `OPNA` (自動推定) | `ADPCM-B` | チップ直接 (`loadAdpcmDelta` + `ChipAdpcmRegmap::opna()`) |
-| `Y8950` | `Y8950` (自動推定) | `ADPCM-B` | チップ直接 (`loadAdpcmDelta` + `ChipAdpcmRegmap::y8950()`) |
-| `OPNB`/`OPNBB` ADPCM-A | `OPNB_A` (要明示) | `ADPCM-A` | SPFM コンテナ経由 (`loadAdpcmOpnbA`, mode=1) |
-| `OPNB`/`OPNBB` ADPCM-B | `OPNB_B` (要明示) | `OPNB_ADPCM-B` | SPFM コンテナ経由 (`loadAdpcmOpnbB`, mode=0) |
+FITOM_X はチップのメモリに波形を書かない (FITOM_X の `core/src/ADPCM_new.cpp` の `initPcmData`)。プラグインが
+`HWPlugin_Init` で、スロットのチップが持つメモリごとに書く (`hw::chipMemories`)。書き方はインターフェースとチップの組で
+選ぶ (`hw::memoryPath`)。メモリの名前とカタログキーは FitomEmuIF の `pcm_mappings_for_chip` と同じ。
+
+| チップ | メモリ | カタログキー | 書けるインターフェース | 書き方 |
+|---|---|---|---|---|
+| `OPNA` | `ADPCM_B` | `ADPCM-B` | すべて | `loadAdpcmDelta` + `ChipAdpcmRegmap::opna()` |
+| `Y8950` | `ADPCM_B` | `ADPCM-B` | すべて | `loadAdpcmDelta` + `ChipAdpcmRegmap::y8950()` |
+| `OPNB` | `ADPCM_A` | `ADPCM-A` | `SPFM_TOWER` | 塔の YM2610 の装置の A2 側 (`loadAdpcmOpnbA`, 03h = 1) |
+| `OPNB` | `ADPCM_B` | `OPNB_ADPCM-B` | `SPFM_TOWER` | 塔の YM2610 の装置の A2 側 (`loadAdpcmOpnbB`, 03h = 0) |
 
 `OPNB_ADPCM-B` は `ADPCM-B` とアドレッシング境界が異なるため別カタログキー。
-`OPNB` は ADPCM-A と ADPCM-B を別スロットとして 2 エントリ定義して `adpcm_type` で使い分ける。
+スロットに `adpcm_type` を書くと `HW_ERR_INVALID_ARG`。
 
 ### `HWPlugin_Open` `params_json`
 
@@ -385,8 +388,14 @@ void HWPlugin_Shutdown();
     (1 台目が開けて 2 台目が開けない構成が要る)
   - FITOM_X からのロード (FITOM_X のローダーが探すシンボルが DLL に揃っていることまでは確認済み)
   - Linux でのビルド
-- `adpcm_voices` テーブルは現在 prog=0 の 1 エントリのみ使用している（ダンプイメージ全体を
-  prog=0 として連続書き込み）。複数 prog への分割ロードは未実装。
+- ADPCM のメモリには、カタログのイメージ全体を prog=0 として連続して書く。複数 prog への分割ロードは未実装。
+- SPFM で、実機が無いため確かめていないもの (未検証。試験はコマンドのバイトと書き込みの並びだけを見ている):
+  - 応答待ちの時間切れ (200ms。非同期の読み込みを `run_for` で止めて `cancel` する)。塔の 625000 → 1500000 の判別がこれに頼る
+  - 塔の YM2610 の A2 側の書き込み口 (SPFM の仕様書に無い。SPFMPlayer の `vgm.cpp` の写し)
+  - 塔の OPNA の ADPCM-B の RAM を 256KB (チップが指せる上限) としていること。定位を pan 0 で返すこと
+  - Linux では 625000・1500000 bps を設定できない見込み (Boost.Asio の POSIX の速度の表に無い)
+  - 塔は書き込みの後の待ちを入れない。SPFMPlayer は高速版のときだけ、YM2610 の一部のレジスタの後に 80h を 1 つ挟む
+  詳しくは `dev/plan.md` の「SPFM の仕様との照合」
 - 部位ごとのゲイン (`HWPlugin_GetPartCount` ほか 3 関数) は、どのデバイスにも「部位は無い」と
   答える固定実装。前提 (利用者の指定): このプラグインが扱うインターフェースに、ゲインを
   調整できるものが無いこと。調整できるインターフェースを追加するときは、スロットごとの

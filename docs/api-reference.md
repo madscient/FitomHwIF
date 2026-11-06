@@ -42,7 +42,7 @@ virtual void write(uint8_t slot, uint8_t addr, uint8_t data,
 
 | 引数 | 型 | 説明 |
 |---|---|---|
-| `slot` | `uint8_t` | スロット番号。RE1 は /EXSEL0-3、RE4 は BSEL0-3 に出すモジュールの番号 (0–15)、SPFM は CS に対応 |
+| `slot` | `uint8_t` | スロット番号。RE1 は /EXSEL0-3、RE4 は BSEL0-3 に出すモジュールの番号 (0–15)、SPFMTower は 0–2 (CS1–CS3)、SPFMLight は 0–1 |
 | `addr` | `uint8_t` | RE1/RE4: バスの A3–A0 の値 (0x00–0x0F)。SPFM 系・`MSXGCAController`・`RebirthBusAdapter`: チップのレジスタ番号 |
 | `data` | `uint8_t` | 書き込みデータ |
 | `a_high` | `uint8_t` | 拡張アドレスビット。RE1/RE4 では無視される。SPFMTower: bit0=A1, bit1=A2。SPFMLight: bit1=A1, bit2=A2, bit3=A3。`MSXGCAController`・`RebirthBusAdapter`: FITOM のポート番号 |
@@ -185,6 +185,8 @@ FT2232D を MCU Host Bus Emulation モード (`BITMODE_MCU`) で使う。この�
 
 `isOpen()` はシリアルポートの open 状態を返す。
 
+初期化とリセットで装置の応答 (2 バイト) を待つのは `kResponseTimeout` (200 ms) まで。応答が無ければ失敗として扱う。
+
 ---
 
 ### `hw::SPFMTower`
@@ -205,20 +207,29 @@ SPFMTower(const std::string& portName, uint32_t baud);
 ```cpp
 void write(uint8_t slot, uint8_t addr, uint8_t data, uint8_t a_high = 0) override;
 ```
-`slot` には `SPFM_TOWER_DEVICE1` / `SPFM_TOWER_DEVICE2` / `SPFM_TOWER_DEVICE3` を指定する。`a_high` の bit0=A1, bit1=A2 (OPNA 拡張 FM 部アクセス時に使用)。
+`slot` は `kSpfmTowerChips` の添字 (0〜2)。それ以外は `hw::HWError`。`a_high` の bit0=A1, bit1=A2 (OPNA 拡張 FM 部アクセス時に使用)。
+
+```cpp
+static uint8_t commandByte(uint8_t slot, uint8_t a_high);
+```
+データ送信コマンドの 1 バイト目 (出力する CS だけを 0 にし、A1・A2 を下位 2 bit に置いた値) を返す。
 
 ```cpp
 void reset(unsigned int pulseUs = 10u) override;  // pulseUs 無視
 void nop();                                         // NOP コマンド送信 (高速版のみ有効)
 ```
 
-#### スロット定数
+#### 塔の構成
 
 ```cpp
-hw::SPFM_TOWER_DEVICE1  // = 0x60  CS1選択
-hw::SPFM_TOWER_DEVICE2  // = 0x50  CS2選択
-hw::SPFM_TOWER_DEVICE3  // = 0x30  CS3選択
+struct SPFMTowerChip { const char* chip; int clock; uint8_t cs; unsigned adpcmRamKb; };
+inline constexpr SPFMTowerChip kSpfmTowerChips[] = {
+    {"OPNA", 8000000, 0x60, 256},   // スロット 0: CS1
+    {"OPM",  4000000, 0x50, 0},     // スロット 1: CS2
+    {"OPNB", 8000000, 0x30, 0},     // スロット 2: CS3
+};
 ```
+塔のチップ・クロック・CS は基板で決まっている。プラグインはこの表から塔のスロットを作る。
 
 ---
 
@@ -240,7 +251,6 @@ void write(uint8_t slot, uint8_t addr, uint8_t data, uint8_t a_high = 0) overrid
 ```cpp
 void reset(unsigned int pulseUs = 10u) override;  // pulseUs 無視
 void nop();
-void writeSN76489(uint8_t data);  // SN76489 (DCSG) への書き込み
 ```
 
 ---
@@ -406,7 +416,7 @@ WriteWait lookup(uint8_t port, uint8_t reg) const;      // { afterAddressUs, aft
 **ヘッダ:** `AdpcmLoader.hpp`  
 **依存:** `HWControllerBase.hpp` のみ
 
-チップ種別ごとの ADPCM メモリ書き込みユーティリティ。プラグイン層 (`HWPluginImpl.cpp` の `PcmCatalog`/`load_adpcm_for_slot`) から利用され、PCM カタログの各エントリをチップに転送する際の下請けとして働く。詳細なプロファイル連携は [プロファイルリファレンス](profile-reference.md#pcm-カタログとの連携) を参照。
+チップ種別ごとの ADPCM メモリ書き込みユーティリティ。プラグイン層 (`HWPluginImpl.cpp`) から利用され、PCM カタログの各エントリをチップに転送する際の下請けとして働く。詳細なプロファイル連携は [プロファイルリファレンス](profile-reference.md#pcm-カタログとの連携) を参照。
 
 ```cpp
 struct AdpcmVoice {
@@ -432,7 +442,7 @@ void loadAdpcmDelta(HWControllerBase& ctrl, uint8_t slot_no,
                      const uint8_t* data, size_t length,
                      size_t ramBytes = 0);
 ```
-OPNA / Y8950 の ADPCM-B メモリへレジスタ経由で直接書き込む。PCM カタログの `"ADPCM-B"` エントリに対応 (`adpcm_type` = `"OPNA"` / `"Y8950"`)。アドレス単位は bit (÷32)、256Kbit (32KB) 境界ごとに新しい境界へ揃える。
+OPNA / Y8950 の ADPCM-B メモリへレジスタ経由で直接書き込む。PCM カタログの `"ADPCM-B"` エントリに対応。アドレス単位は bit (÷32)、256Kbit (32KB) 境界ごとに新しい境界へ揃える。
 `ramBytes` が 0 でなければ、RAM に入らない分のデータは書かない。
 
 ```cpp
@@ -443,7 +453,16 @@ void loadAdpcmOpnbA(HWControllerBase& ctrl, uint8_t slot_no,
                      std::vector<AdpcmVoice>& voices, int prog,
                      const uint8_t* data, size_t length);
 ```
-OPNB/OPNBB (YM2610/YM2610B) の ADPCM-B / ADPCM-A メモリへ、SPFM コンテナ特殊コマンド (`writeRaw` 0x200–0x204 相当、`a_high=0x02`) 経由で書き込む。PCM カタログの `"OPNB_ADPCM-B"` / `"ADPCM-A"` エントリに対応 (`adpcm_type` = `"OPNB_B"` / `"OPNB_A"`)。256byte アライン。`loadAdpcmOpnbA` のみ 1MB 境界チェックを行う。
+SPFM FM の塔の OPNB (YM2610) の ADPCM-B / ADPCM-A メモリへ、YM2610 の装置の A2 側の書き込み口 (`a_high` = 2) から書き込む。00h〜02h に先頭の番地、03h に書き先 (0 = ADPCM-B、1 = ADPCM-A)、04h にデータを順に書く。PCM カタログの `"OPNB_ADPCM-B"` / `"ADPCM-A"` エントリに対応。256byte アライン。`loadAdpcmOpnbA` のみ 1MB 境界チェックを行う。
+
+```cpp
+struct ChipMemory { const char* memory; const char* catalogKey; };
+std::vector<ChipMemory> chipMemories(const std::string& chip);
+
+enum class MemoryPath { None, OpnaRegisters, Y8950Registers, SpfmTowerOpnbA, SpfmTowerOpnbB };
+MemoryPath memoryPath(const std::string& ifType, const std::string& chip, const std::string& memory);
+```
+`chipMemories` はチップが持つメモリの名前 (`"ADPCM_A"` / `"ADPCM_B"`) とカタログキーの一覧を返す。OPNA・Y8950 は ADPCM_B だけ、OPNB は ADPCM_A と ADPCM_B。`memoryPath` は、インターフェースの種類 (プロファイルの `type`) とチップとメモリの組から書き方を返す。書けない組は `MemoryPath::None`。
 
 ---
 

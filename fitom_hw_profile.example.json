@@ -25,7 +25,7 @@
       "slots": [
         {
           "slot": 0, "module": "RE1-YM2608", "pan": 0,
-          "_comment": "adpcm_type 省略時は OPNA から自動推定 → catalog['ADPCM-B'] を OPNA 方式でロード"
+          "_comment": "OPNA の ADPCM-B の RAM に catalog['ADPCM-B'] を書く"
         },
         {
           "slot": 1, "module": "RE1-YM2203", "pan": 0,
@@ -46,25 +46,12 @@
 
     {
       "_comment": [
-        "SPFM FM の塔: OPNB (YM2610) を 2 スロット (ADPCM-A / ADPCM-B) として定義する例。",
-        "OPNB は ADPCM-A (6ch) と ADPCM-B (1ch) を独立して持つ。",
-        "それぞれ adpcm_type を明示して別カタログキーから別イメージをロードする。",
-        "",
-        "OPNB_ADPCM-B は OPNA の ADPCM-B とはメモリバウンダリ(アドレッシング境界)が",
-        "異なるため、カタログ内で 'ADPCM-B' と 'OPNB_ADPCM-B' は別エントリとなっている。"
+        "SPFM FM の塔: チップ・クロック・定位は基板で決まっているので slots を書かない。",
+        "スロット 0 = OPNA (8MHz)、1 = OPM (4MHz)、2 = OPNB (8MHz)。",
+        "OPNA には catalog['ADPCM-B'] を、OPNB には catalog['ADPCM-A'] と catalog['OPNB_ADPCM-B'] を書く。"
       ],
       "type": "SPFM_TOWER",
-      "port": "COM4",
-      "slots": [
-        {
-          "slot": 0, "chip": "OPNB", "clock": 8000000, "pan": 0,
-          "adpcm_type": "OPNB_A"
-        },
-        {
-          "slot": 1, "chip": "OPNB", "clock": 8000000, "pan": 0,
-          "adpcm_type": "OPNB_B"
-        }
-      ]
+      "port": "COM4"
     },
 
     {

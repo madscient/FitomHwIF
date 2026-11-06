@@ -93,17 +93,16 @@ void exampleSPFMLight() {
     hw::SPFMLight light("COM4");        // Linux: "/dev/ttyUSB1"
     runDevice(light, "SPFMLight");
 
-    // SPFMLight 固有メソッド
+    // SPFMLight 固有: a_high の bit1〜3 が A1〜A3
     light.write(0, 0x00, 0x0f, /*a_high=*/2);
-    light.writeSN76489(0x9f);
 }
 
 void exampleSPFMTower() {
     hw::SPFMTower tower("COM3");        // Linux: "/dev/ttyUSB0"
     runDevice(tower, "SPFMTower");
 
-    // SPFMTower 固有: a_high で A1/A2 を指定
-    tower.write(hw::SPFM_TOWER_DEVICE1, 0x28, 0x3f, /*a_high=*/1);
+    // SPFMTower 固有: slot は hw::kSpfmTowerChips の添字 (0 = OPNA)。a_high で A1/A2 を指定
+    tower.write(0, 0x28, 0x3f, /*a_high=*/1);
 }
 
 void exampleAutoDetect() {
