@@ -9,6 +9,7 @@ FMEngineTest はチップの種類でデバイスを開くので、同じ種類�
 カートリッジは 1 回に 1 本。--port は必須（省くと fitom_hw.dll が VID:PID で MGA を探して電源を入れる）。
 RUN_DIR に fitom_hw.dll と隣のファイル、FMEngineTest.exe、パッチ、hw_<NAME>.json（プロファイル）、
 suite_hw_<NAME>.json を置く。スイートはリアルタイム再生（fitom_hw.dll はオフライン描画を持たない）。
+FM-PAC のチップには、先頭の空き（lead）を 3000ms に延ばしたパッチを書く（--lead-ms で変える）。
 
 HWPlugin_Open の JSON には port を書かず、インターフェースの番号で開く（プロファイルに 1 つだけ置く）。
 Open の port は、コントローラが返すポート名と文字列で比べるので、表記が違うと開けないため。
@@ -20,6 +21,9 @@ import notes
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+
+# FM-PAC は電源を入れてから約 1.5 秒は書き込みが効かず、プラグインは待たない。先頭の空き (lead) を延ばして吸収する
+LEAD_MS = {'FM-PAC/OPLL': 3000}
 
 
 def chip_name(c):
@@ -53,6 +57,8 @@ def main():
     ap.add_argument('--chip', action='append', default=[])
     ap.add_argument('--cartridge-slot', type=int, default=1)
     ap.add_argument('--repos', default=str(HERE.parents[2]))
+    ap.add_argument('--lead-ms', type=int, default=None,
+                    help='パッチの先頭の空き (lead、ch 99) の長さ [ms]。省略時は LEAD_MS、無ければパッチのまま')
     ap.add_argument('--plugin-dir', default=str(ROOT / 'build' / 'Release'))
     a = ap.parse_args()
     run, plugin_dir, repos = Path(a.run_dir), Path(a.plugin_dir), Path(a.repos)
@@ -91,11 +97,20 @@ def main():
         if pj['chips'][chip]['clock'] != clock:
             sys.exit(f'{chip}: パッチの clock {pj["chips"][chip]["clock"]} がカートリッジの {clock} と違う。'
                      'FMEngineTest はこのチップを飛ばす')
-        shutil.copy2(HERE / 'patches' / f'{patch}.json', run / 'patches' / f'{patch}.json')
+        dst = run / 'patches' / f'{patch}.json'
+        lead_ms = a.lead_ms if a.lead_ms is not None else LEAD_MS.get(chip_name(c))
+        if lead_ms is None:
+            shutil.copy2(HERE / 'patches' / f'{patch}.json', dst)
+        else:
+            lead = [ch for ch in pj['chips'][chip]['channels'] if ch['ch'] == 99]
+            if len(lead) != 1:
+                sys.exit(f'{patch}.json に lead (ch 99) が 1 つだけ無い')
+            lead[0]['note_ms'] = lead_ms
+            dst.write_text(json.dumps(pj, indent=2, ensure_ascii=False), encoding='utf-8')
         slots.append({'slot': i, 'cartridge': a.cartridge, 'chip': chip_name(c), 'cartridge_slot': a.cartridge_slot})
         opens[chip] = {'type': 'MSXGCA', 'slot': i}
         patches.append(f'patches/{patch}.json')
-        s = notes.schedule(HERE / 'patches' / f'{patch}.json')
+        s = notes.schedule(run / 'patches' / f'{patch}.json')
         total_ms += s[-1]['t_on'] + s[-1]['note'] + s[-1]['rest']
 
     safe = a.cartridge.replace('+', 'P')
