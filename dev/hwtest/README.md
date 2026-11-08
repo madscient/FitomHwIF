@@ -188,7 +188,7 @@ py bands.py --control control_wav/DSAemuEngine_OPLL.wav take1.wav take2.wav take
   （実測 − 対照）の中央値と範囲、回ごとの幅を出す。|中央値| が 6dB 以上の帯域に `!` を付ける（目安で、判定ではない）
 - 録音の雑音の床から 10dB 上がらない帯域は使わない。実機のアナログ段の帯域は引いていない
 - 対照の WAV は `listen.py` が `control_wav/` に描く
-- 確認済み：MSE 単体の OPLL の録音 3 回と DSAemuEngine で通した。録音に合成した音を足したコピーで、その帯域だけに
+- 確認済み：MSE 単体の OPLL の録音 3 回と、MSE+FM-PAC の OPLL の録音 3 回（先頭の空きを 3000ms に延ばしたもの）を、DSAemuEngine で通した。録音に合成した音を足したコピーで、その帯域だけに
   差が出ることを見た。ほかのチップとエンジンは未検証
 
 ## 実機を使うときの注意
