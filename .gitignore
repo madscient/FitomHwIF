@@ -6,3 +6,4 @@ bin/
 packages/
 build/
 __pycache__/
+dev/hwtest/control_wav/

@@ -291,7 +291,7 @@ def write_envelope(wav, path):
                           encoding='utf-8', newline='\n')
 
 
-def ref_lag_ms(m, ref_env, rate, max_lag_ms=10000):
+def ref_lag_ms(m, ref_env, rate, max_lag_ms=60000):
     """録音の包絡と対照の包絡の相互相関が最大になる遅れ（ms、録音が遅い側を正）。
     最初の音が鳴らなくても、全体の形で合わせられる。包絡は最大 − 50dB で切って、雑音の床の違いを消す。"""
     a = envelope_db(m, rate)

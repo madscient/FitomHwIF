@@ -75,7 +75,8 @@ def main():
     (run / 'patches').mkdir(parents=True, exist_ok=True)
     for f in plugin_dir.glob('*.dll'):
         shutil.copy2(f, run / f.name)
-    shutil.copy2(plugin_dir / 'msxgca_cartridges.json', run / 'msxgca_cartridges.json')
+    for f in ('msxgca_cartridges.json', 'chip_waits.json'):
+        shutil.copy2(plugin_dir / f, run / f)
     for f in ('FMEngineTest.exe', 'rtaudio.dll'):
         shutil.copy2(repos / 'FMEngineTest' / 'build' / 'bin' / 'Release' / f, run / f)
 
