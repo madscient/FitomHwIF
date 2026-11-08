@@ -181,7 +181,8 @@ py listen.py take1.wav --label MSE_OPLL_take1    # 既定：OPLL、DSAemuEngine�
 - 録音の再生部分には、電源を入れたときの衝撃音が頭に入ることがある
 - 聴感は、聞く人の聴力と再生系の帯域に依る。高域の違いを拾える保証が無いので、判定の根拠には使わない。音色は
   `compare.py` も比べていない（基音と倍音 h2〜h5 まで）ので、高域は測定でも未確認
-- 確認済み：MSE 単体の OPLL の録音 1 回と DSAemuEngine で通した。ほかのチップとエンジンは未検証
+- 確認済み：MSE 単体の OPLL の録音 1 回と DSAemuEngine で、MSE+FS-CA1 の Y8950 の録音 1 回と DSAemuEngine・YMFMEngine で
+  通した（描いた対照は `control/` の CSV と同じ値）。ほかのチップとエンジンは未検証
 
 ## 高域を帯域で比べる
 
@@ -195,7 +196,8 @@ py bands.py --control control_wav/DSAemuEngine_OPLL.wav take1.wav take2.wav take
   （実測 − 対照）の中央値と範囲、回ごとの幅を出す。|中央値| が 6dB 以上の帯域に `!` を付ける（目安で、判定ではない）
 - 録音の雑音の床から 10dB 上がらない帯域は使わない。実機のアナログ段の帯域は引いていない
 - 対照の WAV は `listen.py` が `control_wav/` に描く
-- 確認済み：MSE 単体の OPLL の録音 3 回と、MSE+FM-PAC の OPLL の録音 3 回（先頭の空きを 3000ms に延ばしたもの）を、DSAemuEngine で通した。録音に合成した音を足したコピーで、その帯域だけに
+- 確認済み：MSE 単体の OPLL の録音 3 回と、MSE+FM-PAC の OPLL の録音 3 回（先頭の空きを 3000ms に延ばしたもの）を、DSAemuEngine で通した。
+  MSE+FS-CA1 の Y8950 の録音 3 回（同じく 3000ms）を、DSAemuEngine と YMFMEngine で通した。録音に合成した音を足したコピーで、その帯域だけに
   差が出ることを見た。ほかのチップとエンジンは未検証
 
 ## 実機を使うときの注意
