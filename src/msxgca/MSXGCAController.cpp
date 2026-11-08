@@ -229,14 +229,20 @@ void MSXGCAController::resync()
     throw HWError("MSXGCA: cannot resync with MGA");
 }
 
-// SCHK の応答は SLOT3〜SLOT0 の順の "0010" の形で、挿してあるスロットが 1
+// SCHK の応答は SLOT3〜SLOT0 の順の "0010" の形で、挿してあるスロットが 1。
+// slot_detect が false のカートリッジ (MSE 単体) は、パススルーの SW1-2 の短絡を上書きしないよう
+// 自分では短絡しないので MGA が検出しない。そのスロットは見ず、どのスロットも見ないなら SCHK も送らない
 void MSXGCAController::checkCartridges()
 {
+    const bool needed = std::any_of(slots_.begin(), slots_.end(),
+                                    [](const auto& s) { return s.config.cartridge.slotDetect; });
+    if (!needed) return;
     auto lines = command("SCHK");
     if (lines.empty() || lines.front().size() != 4)
         throw HWError("MSXGCA: unexpected SCHK response");
     const std::string& s = lines.front();
     for (const auto& st : slots_) {
+        if (!st.config.cartridge.slotDetect) continue;
         const int n = st.config.cartridgeSlot;
         if (s[3 - n] != '1')
             throw HWError("MSXGCA: no cartridge in slot " + std::to_string(n) +

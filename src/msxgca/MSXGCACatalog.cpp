@@ -95,11 +95,15 @@ CartridgeChip parseChip(const json& j, const std::string& where)
 
 CartridgeDef parseCartridge(const json& j, const std::string& where)
 {
-    checkKeys(j, where, {"name", "description", "power_on_wait_ms", "slot_clock", "init", "chips"});
+    checkKeys(j, where, {"name", "description", "power_on_wait_ms", "slot_detect", "slot_clock", "init", "chips"});
     CartridgeDef d;
     d.name = readString(j, "name", where);
     if (j.contains("description")) d.description = readString(j, "description", where);
     d.powerOnWaitMs = static_cast<unsigned>(readNumberOr(j, "power_on_wait_ms", where, 60000, 0));
+    if (j.contains("slot_detect")) {
+        if (!j.at("slot_detect").is_boolean()) bad(where + ".slot_detect", "must be true or false");
+        d.slotDetect = j.at("slot_detect").get<bool>();
+    }
     d.slotClock     = static_cast<int>(readNumberOr(j, "slot_clock", where, 0x7FFFFFFF, 0));
     if (j.contains("slot_clock") && d.slotClock == 0) bad(where + ".slot_clock", "must not be 0");
     if (j.contains("init")) {

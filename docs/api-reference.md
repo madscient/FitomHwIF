@@ -282,7 +282,7 @@ std::unique_ptr<hw::HWControllerBase> spfmAutoDetect(const std::string& portName
 MSXGCAController(const std::string& port, std::vector<MSXGCASlotConfig> slots);
 MSXGCAController(const std::string& port, std::vector<MSXGCASlotConfig> slots, Options options);
 ```
-MGA を開き、カートリッジの有無を確かめ (`SCHK`)、スロットの電源を入れ (`SPON`)、スロットをリセットし (`SRST`)、カートリッジ定義の `init` を書く。
+MGA を開き、カートリッジの有無を確かめ (`SCHK`。カートリッジ定義の `slot_detect` が `false` のカートリッジだけなら送らない)、スロットの電源を入れ (`SPON`)、スロットをリセットし (`SRST`)、カートリッジ定義の `init` を書く。
 `port` が空なら USB の ID (VID:PID = 0B49:26D2) で MGA を探し、1 台だけ見つかったときに使う。
 `port` を指定しても、USB の ID が MGA でなければ開かずに `hw::HWError` を送出する。
 

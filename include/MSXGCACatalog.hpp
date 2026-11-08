@@ -59,6 +59,7 @@ struct CartridgeDef {
     std::string                name;
     std::string                description;
     unsigned                   powerOnWaitMs = 0;
+    bool                       slotDetect = true;  // false: MGA の SCHK がこのカートリッジを検出しないので、開くときに SCHK を要求しない
     int                        slotClock = 0;  // onSlotClock のチップが無ければ 0
     std::vector<BusWrite>      init;
     std::vector<CartridgeChip> chips;

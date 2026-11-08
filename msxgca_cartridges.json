@@ -30,7 +30,8 @@
     {
       "name": "MSE",
       "description": "MSX SOUND ENHANCER (YM2413B, YMZ294)",
-      "_comment": "YMZ294 は MSE のクロックを内部で 2 分周する。YMZ294 は書き込み専用。YMZ294 の待ちはデータシートを読まずに置いた。",
+      "_comment": "YMZ294 は MSE のクロックを内部で 2 分周する。YMZ294 は書き込み専用。YMZ294 の待ちはデータシートを読まずに置いた。MSE はパススルーのカートリッジの SW1-2 の短絡を上書きしないよう自分では短絡しないので、MGA の SCHK は MSE 単体を検出しない。",
+      "slot_detect": false,
       "slot_clock": 3579545,
       "chips": [
         {

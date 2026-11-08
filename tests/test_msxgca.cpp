@@ -98,6 +98,11 @@ TEST_CASE("presets: every listed cartridge parses")
         CHECK(cat.find(name) != nullptr);
     }
     CHECK(cat.cartridges().size() == 10);
+    // MSE 単体だけが SCHK を要求しない（SW1-2 を短絡しないので、MGA が検出しない）
+    for (const auto& d : cat.cartridges()) {
+        INFO(d.name);
+        CHECK(d.slotDetect == (d.name != "MSE"));
+    }
     // MGA に直接挿して使えないカートリッジは、単体では定義しない
     for (const char* name : {"FM-PAC", "FS-CA1", "SFG-01", "SFG-05", "Makoto", "SCC", "SCC+"}) {
         INFO(name);
@@ -236,6 +241,15 @@ TEST_CASE("catalog: malformed definitions are rejected")
     j["_comment"] = "ignored";
     j["cartridges"][0]["_note"] = "ignored";
     CHECK_NOTHROW(CartridgeCatalog::parse(j));
+
+    j = base();
+    CHECK(CartridgeCatalog::parse(j).cartridges()[0].slotDetect);
+    j["cartridges"][0]["slot_detect"] = false;
+    CHECK_FALSE(CartridgeCatalog::parse(j).cartridges()[0].slotDetect);
+    j["cartridges"][0]["slot_detect"] = 0;
+    CHECK_THROWS_AS(CartridgeCatalog::parse(j), hw::HWError);
+    j["cartridges"][0]["slot_detect"] = "false";
+    CHECK_THROWS_AS(CartridgeCatalog::parse(j), hw::HWError);
 }
 
 TEST_CASE("catalog: slot clock and chip names are checked")
@@ -344,6 +358,41 @@ TEST_CASE("open: missing cartridge stops before power on")
     CHECK_THROWS_AS(open(f, {slotOf(cat, "MSE+FM-PAC", "FM-PAC/OPLL")}), hw::HWError);
     auto lk = f->lock();
     CHECK(std::find(f->commands.begin(), f->commands.end(), "SPON") == f->commands.end());
+}
+
+TEST_CASE("open: a cartridge without slot_detect opens although SCHK sees nothing")
+{
+    auto f = std::make_shared<FakeMga>();
+    f->schk = "0000";
+    CartridgeCatalog cat = presets();
+    auto c = open(f, {slotOf(cat, "MSE", "MSE/OPLL")});
+    CHECK(c->isOpen());
+    auto lk = f->lock();
+    CHECK(f->powered);
+    CHECK(std::find(f->commands.begin(), f->commands.end(), "SCHK") == f->commands.end());
+}
+
+TEST_CASE("open: SCHK still checks the slots whose cartridge asks for it")
+{
+    CartridgeCatalog cat = presets();
+    auto slots = [&] {
+        return std::vector<MSXGCASlotConfig>{slotOf(cat, "MSE", "MSE/OPLL", 0, 1),
+                                             slotOf(cat, "MSE+FM-PAC", "FM-PAC/OPLL", 1, 2)};
+    };
+    {
+        auto f = std::make_shared<FakeMga>();
+        f->schk = "0000";
+        CHECK_THROWS_AS(open(f, slots()), hw::HWError);
+        auto lk = f->lock();
+        CHECK(std::find(f->commands.begin(), f->commands.end(), "SPON") == f->commands.end());
+    }
+    {
+        // スロット 2 だけ挿してある。スロット 1 の MSE は検出を要求しない
+        auto f = std::make_shared<FakeMga>();
+        f->schk = "0100";
+        auto c = open(f, slots());
+        CHECK(c->isOpen());
+    }
 }
 
 TEST_CASE("open: two cartridges in one MGA slot are rejected")
