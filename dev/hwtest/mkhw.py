@@ -9,7 +9,7 @@ FMEngineTest はチップの種類でデバイスを開くので、同じ種類�
 カートリッジは 1 回に 1 本。--port は必須（省くと fitom_hw.dll が VID:PID で MGA を探して電源を入れる）。
 RUN_DIR に fitom_hw.dll と隣のファイル、FMEngineTest.exe、パッチ、hw_<NAME>.json（プロファイル）、
 suite_hw_<NAME>.json を置く。スイートはリアルタイム再生（fitom_hw.dll はオフライン描画を持たない）。
-FM-PAC のチップには、先頭の空き（lead）を 3000ms に延ばしたパッチを書く（--lead-ms で変える）。
+FM-PAC と FS-CA1 のチップには、先頭の空き（lead）を 3000ms に延ばしたパッチを書く（--lead-ms で変える）。
 
 HWPlugin_Open の JSON には port を書かず、インターフェースの番号で開く（プロファイルに 1 つだけ置く）。
 Open の port は、コントローラが返すポート名と文字列で比べるので、表記が違うと開けないため。
@@ -22,8 +22,9 @@ import notes
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 
-# FM-PAC は電源を入れてから約 1.5 秒は書き込みが効かず、プラグインは待たない。先頭の空き (lead) を延ばして吸収する
-LEAD_MS = {'FM-PAC/OPLL': 3000}
+# 電源を入れてから音が出口に届くまでの間を、プラグインは待たない。先頭の空き (lead) を延ばして吸収する。
+# FM-PAC は約 1.5 秒、FS-CA1 は約 2.2 秒 (この間は約 49dB 絞られる。書き込みは届く)
+LEAD_MS = {'FM-PAC/OPLL': 3000, 'FS-CA1/Y8950': 3000}
 
 
 def chip_name(c):
