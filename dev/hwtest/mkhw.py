@@ -13,8 +13,14 @@ FM-PAC と FS-CA1 のチップには、先頭の空き（lead）を 3000ms に�
 
 HWPlugin_Open の JSON には port を書かず、インターフェースの番号で開く（プロファイルに 1 つだけ置く）。
 Open の port は、コントローラが返すポート名と文字列で比べるので、表記が違うと開けないため。
+
+写す実行物の素性を RUN_DIR/binaries.txt に書き、画面にも出す（元のリポジトリと HEAD、入力に未コミットの変更が
+あるか、sha256 の頭 16 桁、更新日時）。録音の道具（openMSX_Y8960 の tones-mga.ps1）は写さず、素性だけを書く。
+fitom_hw.dll と FMEngineTest.exe が、組むときの入力（INPUTS）のどれかより古ければ止まる。DLL の隣の
+msxgca_cartridges.json・chip_waits.json がリポジトリのものと違っても止まる。組み直しても止まるときは
+（入力に、その実行物を組み直させないファイルが入っている）、--allow-stale で通して INPUTS を直す。
 """
-import argparse, json, shutil, sys
+import argparse, datetime, hashlib, json, shutil, subprocess, sys
 from pathlib import Path
 from targets import TARGETS
 import notes
@@ -25,6 +31,53 @@ ROOT = HERE.parents[1]
 # 電源を入れてから音が出口に届くまでの間を、プラグインは待たない。先頭の空き (lead) を延ばして吸収する。
 # FM-PAC は約 1.5 秒、FS-CA1 は約 2.2 秒 (この間は約 49dB 絞られる。書き込みは届く)
 LEAD_MS = {'FM-PAC/OPLL': 3000, 'FS-CA1/Y8950': 3000}
+
+# 実行物を組むときの入力（リポジトリの中のパスの頭）。その実行物を組み直させるファイルだけを書く。
+# 組み直させないファイル（文書、試験、FMEngineTest の src/patches/）を入れると、組み直しても実行物の日時が
+# 進まず、検査が止まり続ける
+INPUTS = {
+    'fitom_hw.dll': ['src/', 'include/', 'plugin_sdk/', 'CMakeLists.txt'],
+    'FMEngineTest.exe': ['src/main.cpp', 'include/', 'third_party/', 'cmake/', 'CMakeLists.txt'],
+}
+RECORDER = ('openMSX_Y8960', 'doc/fork/y8960/level/tones-mga.ps1')
+
+
+def git(repo, *args):
+    return subprocess.run(['git', '-C', str(repo), *args], capture_output=True, text=True, encoding='utf-8',
+                          check=True).stdout
+
+
+def stamp(path):
+    return datetime.datetime.fromtimestamp(path.stat().st_mtime).strftime('%Y-%m-%d %H:%M:%S')
+
+
+def provenance(name, path, repo, paths):
+    """1 行の記録。repo が None なら、リポジトリで組んだ物ではない（vcpkg の依存）"""
+    h = hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+    if repo is None:
+        src = '依存（リポジトリの外）'
+    else:
+        head = git(repo, 'rev-parse', '--short', 'HEAD').strip()
+        dirty = ' (入力に未コミットの変更あり)' if git(repo, 'status', '--porcelain', '--', *paths).strip() else ''
+        src = f'{repo.name} {head}{dirty}'
+    return f'{name}\t{src}\tsha256 {h}\t{stamp(path)}'
+
+
+def newest_input(repo, prefixes):
+    """入力のうち、更新日時がいちばん新しいファイル（追跡していない新しいファイルも含める）"""
+    names = git(repo, 'ls-files', '-z', '--', *prefixes).split('\0')
+    names += git(repo, 'ls-files', '-z', '--others', '--exclude-standard', '--', *prefixes).split('\0')
+    files = [repo / n for n in names if n and (repo / n).is_file()]
+    return max(files, key=lambda f: f.stat().st_mtime)
+
+
+def check_fresh(binary, repo, prefixes):
+    """入力のどれかより古ければ、その理由を返す。新しければ None"""
+    f = newest_input(repo, prefixes)
+    if f.stat().st_mtime > binary.stat().st_mtime:
+        return (f'{binary} （{stamp(binary)}）が、入力の {f.relative_to(repo).as_posix()} （{stamp(f)}）より古い。'
+                f'{repo.name} を Release で組み直す')
+    return None
 
 
 def chip_name(c):
@@ -61,6 +114,8 @@ def main():
     ap.add_argument('--lead-ms', type=int, default=None,
                     help='パッチの先頭の空き (lead、ch 99) の長さ [ms]。省略時は LEAD_MS、無ければパッチのまま')
     ap.add_argument('--plugin-dir', default=str(ROOT / 'build' / 'Release'))
+    ap.add_argument('--allow-stale', action='store_true',
+                    help='入力より古い実行物があっても止めない（警告を出し、binaries.txt に書く）')
     a = ap.parse_args()
     run, plugin_dir, repos = Path(a.run_dir), Path(a.plugin_dir), Path(a.repos)
 
@@ -79,13 +134,39 @@ def main():
     if len(set(kinds)) != len(kinds):
         sys.exit(f'同じ種類のチップを 2 つ選んでいる（{", ".join(chip_name(c) for c in chips)}）。--chip で 1 つにする')
 
+    fmt = repos / 'FMEngineTest'
+    fmt_bin = fmt / 'build' / 'bin' / 'Release'
+    stale = [r for r in (check_fresh(plugin_dir / 'fitom_hw.dll', ROOT, INPUTS['fitom_hw.dll']),
+                         check_fresh(fmt_bin / 'FMEngineTest.exe', fmt, INPUTS['FMEngineTest.exe'])) if r]
+    for f in ('msxgca_cartridges.json', 'chip_waits.json'):
+        if (plugin_dir / f).read_bytes() != (ROOT / f).read_bytes():
+            stale.append(f'{plugin_dir / f} がリポジトリの {f} と違う。このリポジトリを Release で組み直す')
+    for s in stale:
+        print(('警告：' if a.allow_stale else '') + s, file=sys.stderr)
+    if stale and not a.allow_stale:
+        sys.exit('古い実行物がある。組み直すか、--allow-stale で通す')
+
     (run / 'patches').mkdir(parents=True, exist_ok=True)
-    for f in plugin_dir.glob('*.dll'):
+    record = []
+    for f in sorted(plugin_dir.glob('*.dll')):
         shutil.copy2(f, run / f.name)
+        own = f.name == 'fitom_hw.dll'
+        record.append(provenance(f.name, f, ROOT if own else None, INPUTS['fitom_hw.dll']))
     for f in ('msxgca_cartridges.json', 'chip_waits.json'):
         shutil.copy2(plugin_dir / f, run / f)
+        record.append(provenance(f, plugin_dir / f, ROOT, [f]))
     for f in ('FMEngineTest.exe', 'rtaudio.dll'):
-        shutil.copy2(repos / 'FMEngineTest' / 'build' / 'bin' / 'Release' / f, run / f)
+        shutil.copy2(fmt_bin / f, run / f)
+        own = f == 'FMEngineTest.exe'
+        record.append(provenance(f, fmt_bin / f, fmt if own else None, INPUTS['FMEngineTest.exe']))
+    rec = repos / RECORDER[0] / RECORDER[1]
+    if rec.is_file():
+        record.append(provenance(f'{rec.name}（写さない）', rec, repos / RECORDER[0], [RECORDER[1]]))
+    else:
+        record.append(f'{rec.name}\t無い（{rec}）')
+    if stale:
+        record += ['# --allow-stale で通した：'] + [f'# {s}' for s in stale]
+    (run / 'binaries.txt').write_text('\n'.join(record) + '\n', encoding='utf-8', newline='\n')
 
     slots, opens, patches, total_ms = [], {}, [], 0
     for i, c in enumerate(chips):
@@ -121,6 +202,9 @@ def main():
                              'patches': patches}]}
     (run / f'suite_hw_{safe}.json').write_text(json.dumps(suite, indent=2), encoding='utf-8')
     print(f'作った：{run / f"hw_{safe}.json"}、{run / f"suite_hw_{safe}.json"}')
+    print(f'素性（{run / "binaries.txt"}）：')
+    for r in record:
+        print('  ' + r)
     print(f'鳴らす時間は約 {total_ms / 1000:.1f} 秒（リアルタイム再生の眠りの誤差の分だけ延びる）')
     print(f'走らせる（RUN_DIR で）：FMEngineTest.exe suite_hw_{safe}.json')
 
