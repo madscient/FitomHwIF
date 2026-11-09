@@ -274,7 +274,8 @@
     {
       "name": "Y8960",
       "description": "Y8960 Cartridge (OPLL-EX, OPL2+ADPCM, SSG x2, SCC, OPM)",
-      "_comment": "直接 I/O はリセットで閉じていて開かない。メモリの窓 (7FF0h-7FFFh) と SCC の窓で書く。窓はマッパーがリセットの状態 (互換モード) のときに出る。9000h に 3Fh を書くと 9800h から SCC の窓、9900h-9904h に SCC の定位 (FITOM のポート 1) が出る。ミキサーの音量 (7FF7h-7FFEh) はリセットの値 (最大) のまま触らない。OPL2EX の ADPCM の RAM (256KB) への転送は未対応。",
+      "_comment": "直接 I/O はリセットで閉じていて開かない。メモリの窓 (7FF0h-7FFFh) と SCC の窓で書く。窓はマッパーがリセットの状態 (互換モード) のときに出る。9000h に 3Fh を書くと 9800h から SCC の窓、9900h-9904h に SCC の定位 (FITOM のポート 1) が出る。ミキサーの音量 (7FF7h-7FFEh) はリセットの値 (最大) のまま触らない。OPL2EX の ADPCM の RAM (256KB) への転送は未対応。電源を入れた直後は書き込みが届かない (Flash から SRAM へ BIOS を写している間とみている) ので、初期化の書き込みの前に 1000ms 待つ。",
+      "power_on_wait_ms": 1000,
       "init": [
         { "space": "mem", "address": "0x9000", "data": "0x3F" }
       ],
@@ -315,8 +316,9 @@
     {
       "name": "MSE+Y8960",
       "description": "MSX SOUND ENHANCER + Y8960 Cartridge",
-      "_comment": "Y8960 のチップは Y8960 単体と同じ。Y8960 の OPLL の I/O (7Ch/7Dh) は MSE の OPLL と重なるが、閉じたまま使わない。Y8960 の音は Y8960 の出力から出る (スロットに戻さない)。",
+      "_comment": "Y8960 のチップは Y8960 単体と同じ。Y8960 の OPLL の I/O (7Ch/7Dh) は MSE の OPLL と重なるが、閉じたまま使わない。Y8960 の音は Y8960 の出力から出る (スロットに戻さない)。電源を入れた後の待ちも Y8960 単体と同じ。",
       "slot_clock": 3579545,
+      "power_on_wait_ms": 1000,
       "init": [
         { "space": "mem", "address": "0x9000", "data": "0x3F" }
       ],

@@ -141,6 +141,7 @@ void FakeMga::runQueue()
         Queued q = std::move(queue_.front());
         queue_.pop_front();
         commands.push_back(q.line);
+        commandTimes.push_back(std::chrono::steady_clock::now());
         execute(q);
     }
 }

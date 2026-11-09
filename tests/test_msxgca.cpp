@@ -104,6 +104,12 @@ TEST_CASE("presets: every listed cartridge parses")
         INFO(d.name);
         CHECK(d.slotDetect == (d.name != "MSE"));
     }
+    // 電源を入れた後に BIOS を写す Y8960 だけが、初期化の書き込みの前に待つ
+    for (const auto& d : cat.cartridges()) {
+        INFO(d.name);
+        const bool y8960 = d.name == "Y8960" || d.name == "MSE+Y8960";
+        CHECK(d.powerOnWaitMs == (y8960 ? 1000u : 0u));
+    }
     // MGA に直接挿して使えないカートリッジは、単体では定義しない
     for (const char* name : {"FM-PAC", "FS-CA1", "SFG-01", "SFG-05", "Makoto", "SCC", "SCC+"}) {
         INFO(name);
@@ -695,6 +701,35 @@ TEST_CASE("reset: SRST then the init writes again")
     for (const auto& op : f->bus)
         if (isWrite(op, true, 0x7FFF, 0x01)) ++enables;
     CHECK(enables == 2);
+}
+
+TEST_CASE("power_on_wait_ms: the wait comes between SRST and the init writes, on open and on reset")
+{
+    auto f = std::make_shared<FakeMga>();
+    CartridgeCatalog cat = presets();
+    auto slot = slotOf(cat, "Y8960", "SCCEX");
+    // 試験を速くするため、プリセットの 1000ms より短くする
+    slot.cartridge.powerOnWaitMs = 150;
+    const auto wait = std::chrono::milliseconds(150);
+    auto c = open(f, {slot});
+    c->reset();
+    auto lk = f->lock();
+    REQUIRE(f->resets == 2);
+    REQUIRE(f->commandTimes.size() == f->commands.size());
+    int seen = 0;
+    for (std::size_t i = 0; i < f->commands.size(); ++i) {
+        if (f->commands[i] != "SRST") continue;
+        auto next = std::find_if(f->commands.begin() + static_cast<std::ptrdiff_t>(i) + 1, f->commands.end(),
+            [](const std::string& s) { return s.rfind("BSCR", 0) == 0; });
+        REQUIRE(next != f->commands.end());
+        CHECK(f->commandTimes[static_cast<std::size_t>(next - f->commands.begin())] - f->commandTimes[i] >= wait);
+        ++seen;
+    }
+    CHECK(seen == 2);
+    int inits = 0;
+    for (const auto& op : f->bus)
+        if (isWrite(op, true, 0x9000, 0x3F)) ++inits;
+    CHECK(inits == 2);
 }
 
 TEST_CASE("timeout: MGA that stops responding is reported")

@@ -9,6 +9,7 @@
 
 #include "MSXGCASerial.hpp"
 
+#include <chrono>
 #include <cstdint>
 #include <deque>
 #include <functional>
@@ -46,6 +47,7 @@ public:
     // 以下は試験から読む。読む前に lock() を取る
     std::unique_lock<std::mutex> lock() { return std::unique_lock<std::mutex>(mtx_); }
     std::vector<std::string> commands;  // 実行した順
+    std::vector<std::chrono::steady_clock::time_point> commandTimes;  // commands と同じ並び。実行した壁時計の時刻
     std::vector<BusOp>       bus;
     bool powered    = false;
     int  resets     = 0;
