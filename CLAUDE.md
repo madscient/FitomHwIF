@@ -342,6 +342,7 @@ FITOM_X はチップのメモリに波形を書かない (FITOM_X の `core/src/
 |---|---|---|---|---|
 | `OPNA` | `ADPCM_B` | `ADPCM-B` | すべて | `loadAdpcmDelta` + `ChipAdpcmRegmap::opna()` |
 | `Y8950` | `ADPCM_B` | `ADPCM-B` | すべて | `loadAdpcmDelta` + `ChipAdpcmRegmap::y8950()` |
+| `OPL2EX` | `ADPCM_B` | `ADPCM-B` | `MSXGCA` (Y8960) | `loadAdpcmDelta` + `ChipAdpcmRegmap::y8950()` |
 | `OPNB` | `ADPCM_A` | `ADPCM-A` | `SPFM_TOWER` | 塔の YM2610 の装置の A2 側 (`loadAdpcmOpnbA`, 03h = 1) |
 | `OPNB` | `ADPCM_B` | `OPNB_ADPCM-B` | `SPFM_TOWER` | 塔の YM2610 の装置の A2 側 (`loadAdpcmOpnbB`, 03h = 0) |
 
@@ -392,7 +393,8 @@ FITOM_X はチップのメモリに波形を書かない (FITOM_X の `core/src/
     (1 台目が開けて 2 台目が開けない構成が要る)
   - FITOM_X からのロード (FITOM_X のローダーが探すシンボルが DLL に揃っていることまでは確認済み)
   - Linux でのビルド
-- ADPCM のメモリには、カタログのイメージ全体を prog=0 として連続して書く。複数 prog への分割ロードは未実装。
+- ADPCM のメモリには、カタログのイメージ全体を prog=0 として、番地 0 から境界に寄せずに連続して書く
+  (FITOM_X はイメージの中の番地を先頭 0 から数える)。複数 prog への分割ロードは未実装。
 - SPFM で、実機が無いため確かめていないもの (未検証。試験はコマンドのバイトと書き込みの並びだけを見ている):
   - 応答待ちの時間切れ (200ms。非同期の読み込みを `run_for` で止めて `cancel` する)。塔の 625000 → 1500000 の判別がこれに頼る
   - 塔の YM2610 の A2 側の書き込み口 (SPFM の仕様書に無い。SPFMPlayer の `vgm.cpp` の写し)
@@ -456,7 +458,9 @@ FITOM_X はチップのメモリに波形を書かない (FITOM_X の `core/src/
   - OPL2EX の打楽器が対照より 1〜6dB 低い。原因は未確認 (`dev/plan.md` の「MSXGCA の実機の試験」の未決事項)
   - ミキサーはリセットの値 (最大) のままで、OPM はほかの音源より約 12dB 大きく出る (兄弟の実測、v0.9.10)。FITOM で使うときの値は
     未決 (同じ未決事項)
-  - OPL2EX の ADPCM の RAM への転送は未実装 (`hw::chipMemories` に OPL2EX が無い)
+  - OPL2EX の ADPCM の RAM への転送 (偽の MGA でだけ通している)。BUF_RDY を読まず、書き込みの後の待ち (データの後 24µs) で
+    1 バイトごとの間を空ける。それが SRAM への書き込みに足りるかは推測。256KB のイメージで、待ちの合計だけで約 7.3 秒
+    `HWPlugin_Init` が止まる (計算)。`dev/plan.md` の「MSXGCA 対応」の決めたことの 19
 - RE1・RE4・SPFM Light のモジュール定義で、確かめていないもの (未検証。試験は書き込みを記録するだけの偽のコントローラでだけ通している):
   - 実機で、レジスタの書き込みを「アドレス → データ」のバスの書き込みに直した並びが正しく届くこと
   - プリセットのモジュールのクロック (OPN2 の 4MHz は利用者の記憶)

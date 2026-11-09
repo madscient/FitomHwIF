@@ -765,12 +765,13 @@ namespace {
 
 using RegWrite = std::pair<uint8_t, uint8_t>;
 
-// I/O の latch の書き込みを (レジスタ, 値) の組に戻す
-std::vector<RegWrite> latchWrites(const std::vector<BusOp>& w, uint16_t addressPort, uint16_t dataPort)
+// latch の書き込みを (レジスタ, 値) の組に戻す。mem はメモリの窓の latch
+std::vector<RegWrite> latchWrites(const std::vector<BusOp>& w, uint16_t addressPort, uint16_t dataPort,
+                                  bool mem = false)
 {
     std::vector<RegWrite> out;
     for (std::size_t i = 0; i + 1 < w.size(); ++i) {
-        if (!w[i].mem && w[i].address == addressPort && !w[i + 1].mem && w[i + 1].address == dataPort) {
+        if (w[i].mem == mem && w[i].address == addressPort && w[i + 1].mem == mem && w[i + 1].address == dataPort) {
             out.emplace_back(w[i].data, w[i + 1].data);
             ++i;
         }
@@ -871,6 +872,61 @@ TEST_CASE("adpcm: OPNA writes the ADPCM-B registers on port 1")
     for (std::size_t i = 0; i < 64; ++i) CHECK(r[11 + i] == RegWrite{0x08, data[i]});
     CHECK(r[75] == RegWrite{0x00, 0x01});
     CHECK(r[76] == RegWrite{0x00, 0x00});
+}
+
+// メモリの名前とカタログのキーは FitomEmuIF の pcm_mappings_for_chip と同じ
+TEST_CASE("adpcm: Y8960 OPL2EX has the ADPCM-B memory, written with the Y8950 registers")
+{
+    const auto m = hw::chipMemories("OPL2EX");
+    REQUIRE(m.size() == 1);
+    CHECK(std::string(m[0].memory) == "ADPCM_B");
+    CHECK(std::string(m[0].catalogKey) == "ADPCM-B");
+    CHECK(hw::memoryPath("MSXGCA", "OPL2EX", "ADPCM_B") == hw::MemoryPath::Y8950Registers);
+}
+
+// FITOM はイメージの中の番地を先頭 0 から数える (FITOM_X の ADPCM_new.cpp の registerVoice)。
+// 32KB (256Kbit) の境界をまたぐイメージも、番地 0 から書く
+TEST_CASE("adpcm: an image over 32KB is written from address 0 (Y8960 OPL2EX, memory window)")
+{
+    auto f = std::make_shared<FakeMga>();
+    CartridgeCatalog cat = presets();
+    auto slot = slotOf(cat, "Y8960", "OPL2EX");
+    slot.cartridge.powerOnWaitMs = 0;
+    auto c = open(f, {slot});
+    {
+        auto lk = f->lock();
+        f->bus.clear();
+    }
+    std::vector<hw::AdpcmVoice> voices(1);
+    const auto data = pcm(40000);
+    hw::loadAdpcmDelta(*c, 0, hw::ChipAdpcmRegmap::y8950(), voices, 0, data.data(), data.size(), 256 * 1024);
+    c->flush();
+
+    const auto r = latchWrites(writes(*f), 0x7FF2, 0x7FF3, true);
+    REQUIRE(r.size() == 9 + 40000 + 2);
+    // 40000 バイト = 10000 単位、終了は 9999 = 270Fh
+    const std::vector<RegWrite> head = {
+        {0x04, 0x00}, {0x04, 0x80}, {0x07, 0x01}, {0x07, 0x60}, {0x08, 0x00},
+        {0x09, 0x00}, {0x0A, 0x00}, {0x0B, 0x0F}, {0x0C, 0x27}};
+    CHECK(std::vector<RegWrite>(r.begin(), r.begin() + 9) == head);
+    std::size_t mismatched = 0;
+    for (std::size_t i = 0; i < data.size(); ++i)
+        if (r[9 + i] != RegWrite{0x0F, data[i]}) ++mismatched;
+    CHECK(mismatched == 0);
+    CHECK(r[r.size() - 2] == RegWrite{0x07, 0x01});
+    CHECK(r.back() == RegWrite{0x07, 0x00});
+}
+
+TEST_CASE("presets: ADPCM RAM of the Y8960 OPL2EX is 256KB")
+{
+    CartridgeCatalog cat = presets();
+    for (const char* name : {"Y8960", "MSE+Y8960"}) {
+        INFO(name);
+        const hw::CartridgeDef* d = cat.find(name);
+        REQUIRE(d != nullptr);
+        CHECK(d->chips.at(d->chipIndex("OPL2EX")).adpcmRamKb == 256);
+        CHECK(d->chips.at(d->chipIndex("OPLLEX")).adpcmRamKb == 0);
+    }
 }
 
 TEST_CASE("presets: ADPCM RAM of the FS-CA1 is 32KB")

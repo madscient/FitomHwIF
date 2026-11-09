@@ -32,7 +32,7 @@
 - FITOM_X のローダーが探すシンボルが DLL に揃っていること（`CLAUDE.md` の TODO の記述。このセッションでは確かめていない）
 - 試験は、MSXGCA の部分（偽の MGA を相手）と、プロファイルの不備で `HWPlugin_Init` が失敗することだけを見ている。
   RE1・RE4・SPFM 系のコントローラ、`HWPlugin_Open` から `HWPlugin_Write` までの経路、遅延送出のキューは、試験が無い。
-  ADPCM の転送（OPNA・Y8950）は、偽の MGA に出るレジスタの並びだけを見ている（2026-11-06 から）
+  ADPCM の転送（OPNA・Y8950。2026-11-10 から OPL2EX も）は、偽の MGA に出るレジスタの並びだけを見ている（2026-11-06 から）
 
 既存の部分で、コードを読んで気づいた未確認の候補（どれも動かして確かめていない）：
 
@@ -330,6 +330,7 @@ Makoto、SFG-01/05 とそれらの互換機。続く指示で SCC と SCC+（SNA
       SSGEX に渡すのは SSG ブロックの動作クロックそのもの（FITOM_X の `core/src/DeviceFactory.cpp` の `DEVICE_SSGEX` の注記）
     - ミキサー（7FF7h〜7FFAh・7FFDh・7FFEh）には書かず、リセットの値（最大）のまま使う。部位ごとのゲインとマスターボリュームは未決事項のまま。
       OPL2EX の ADPCM の RAM（256KB）には書かない（`hw::chipMemories` に OPL2EX が無い。`adpcm_ram_kb` も書かない）。
+      → 2026-11-10 に書くようにした（19）。
       System Controller（I/O 40h〜4Fh）と MSX-TIMER には触れない
     - `chip_waits.json` に OPLLEX・OPL2EX・SSGEX・SCCEX の項を足した。試験 `chip waits presets: every MSXGCA chip has its own
       entry` が、プリセットの全チップに項を求める。Y8960 の資料（上の調査ノート）に待ちの記述は無く、互換の元のチップ
@@ -350,6 +351,31 @@ Makoto、SFG-01/05 とそれらの互換機。続く指示で SCC と SCC+（SNA
     呼び出し元が見つからない。tests と tools は見ていない）。Reset を全ポートに回すようになると、1 スロットの Reset が MGA 全体の
     `SRST` と待ちになるので、Y8960 の 5 スロットで約 5 秒止まる。そのときは、見送った案の「`power_on_wait_ms` を MGA のスクリプトの
     Wait にする案」に替える。変える値段：プリセットの 2 行、試験 2 本、`docs/profile-reference.md`
+19. **Y8960 の OPL2EX の ADPCM の RAM（256KB）に、カタログの `ADPCM-B` のイメージを書く**（利用者の依頼、2026-11-10）。
+    - 経路は Y8950 と同じ（`hw::memoryPath` の `Y8950Registers`。`loadAdpcmDelta` + `ChipAdpcmRegmap::y8950()`）。OPL2EX の ADPCM は、
+      レジスタの配置と番地の単位（4 バイト）が Y8950 と同じ（`../Y8960_Cartridge` `ada3ca1` の
+      `fpga/Y8960_Cartridge_TangPrimer25K/src/adpcm_patch/adpcm.v`。このファイルと SRAM の 2 ファイルは v0.9.11 の後に変わって
+      いないので、実機の v0.9.12 と同じ）。メモリの名前とカタログのキー（`ADPCM_B`・`ADPCM-B`）は FitomEmuIF の
+      `pcm_mappings_for_chip` と同じ。FITOM_X も OPL2EX の ADPCM-B を Y8950 と同じ配置で扱う（`core/src/ADPCM_new.cpp` の
+      `CY8960Delta`、RAM 256KB）。外に出る値は増えていない
+    - プリセットの `Y8960`・`MSE+Y8960` の OPL2EX に `adpcm_ram_kb` 256 を書いた（`../openMSX_Y8960` の hardware-notes の 5 章。
+      SRAM の 40000h〜7FFFFh）
+    - BUF_RDY は読まない。メモリの窓（7FF0h〜7FFFh）は書き込み専用で、ステータスを読むには直接 I/O（C0h）を開く必要がある。
+      代わりに、書き込みの後の待ち（`chip_waits.json` の OPL2EX、データの後 24µs）で 1 バイトごとの間を空ける。RTL では、R#0F に
+      書くと 1 バイトを書き込み待ちに持ち、SRAM への書き込みが終わる前に次の R#0F が来ると、前のバイトが上書きされて消える
+      （`adpcm.v` の 8'h0F と調停の部分。確認済み・読解）。SRAM は SQI のシリアル SRAM で、1 回の書き込みは 10 クロック前後の
+      状態の並び。CPU 側（MSX のスロットのバス）の要求が優先されるが、MGA が ROM の領域を読まなければ来ない見込み（`ssram.v`・
+      `sram_arbiter.v`。時間は測っていない）。24µs で足りるという見立ては推測
+    - R#07 に 60h を書いた後で開始の番地を書く今の手順でよい。最初の R#0F の書き込みは、その時点の開始の番地を使う
+      （`adpcm.v` の `w_write_ptr` と `ff_read_delay`。確認済み・読解）。作者の試験（`y8960_adpcm_test` の `adplay.asm`）は
+      番地を先に書く
+    - 転送の時間：1 バイトに 4 命令（アドレスのラッチ、待ち 4µs、データ、待ち 24µs）。256KB のイメージで、待ちの合計だけで
+      約 7.3 秒（計算。MGA の命令の実行と USB の転送の時間は入っていない）。`HWPlugin_Init` がその間止まる
+    - 前提：OPL2EX の ADPCM の RTL が Y8950 互換のままであること、SRAM への 1 バイトの書き込みが 24µs より短いこと。
+      変える値段：前者は `hw::memoryPath` の 1 行と試験。後者は `chip_waits.json` の OPL2EX の値か、BUF_RDY を読む作り（直接 I/O を
+      開くカートリッジ定義、読み出しのスクリプト、偽の MGA、試験）
+    - 一緒に、`loadAdpcmDelta` と `loadAdpcmOpnbA` が prog 0（イメージ全体）を境界に寄せていたのを直した（「既存のコードで
+      見つけたこと」）
 
 ### 外に出る値（このセッションで決めたもの。変えるならプロファイルの書式・文書・プリセットに波及する）
 
@@ -425,6 +451,14 @@ Makoto、SFG-01/05 とそれらの互換機。続く指示で SCC と SCC+（SNA
   エミュレーションが違っていても気づかれていない」
 - `fitom_hw_profile.example.json` の RE1 の例で、`"pan": 0` の後ろにカンマが無く、JSON として読めない
   （未検証。目で見た）
+- **`loadAdpcmDelta` と `loadAdpcmOpnbA`（`include/AdpcmLoader.hpp`）は、prog 0 のイメージも境界に寄せていた**（2026-11-10）。
+  `loadAdpcmDelta` は 256Kbit（32KB）、`loadAdpcmOpnbA` は 1MB の境界をまたぐと、開始を次の境界に移す。プラグインはカタログの
+  イメージ全体を prog 0 で書くので、32KB 以上（OPNA・Y8950・OPL2EX）、1MB 以上（OPNB の ADPCM-A）のイメージは、開始が境界の
+  位置にずれる。FITOM_X はイメージの中の番地を先頭 0 から数える（`core/src/ADPCM_new.cpp` の `registerVoice`。adpcm_packer の
+  オフセットそのもの）ので、全部の音の番地がずれる。試験は 64・1024 バイトのイメージしか使っておらず、通っていなかった。
+  `docs/profile-reference.md` は「境界処理はローダーが自動的に行う」と、寄せを機能として書いていた
+  → 直した（2026-11-10）：prog 0 では寄せない。イメージの中のサンプルを境界に揃えるのは、イメージを作る側（`../adpcm_packer` の
+  `boundary`）。prog 1 以降の寄せは残した（プラグインは使っていない。旧 FITOM の声ごとのロードの名残）
 
 ### 未決事項
 
@@ -454,7 +488,8 @@ Makoto、SFG-01/05 とそれらの互換機。続く指示で SCC と SCC+（SNA
 - [x] `dev/hwtest/README.md` の手順と `mkhw.py` を、MSE を挟む構成に合わせる
 - [x] 次の段：Y8960 のカートリッジ定義（決めたことの 17。FM・SSG・SCC・OPM。直挿しの `Y8960` の 5 チップはプラグインから鳴らした。
   「MSXGCA の実機の試験」の経緯。起動の待ちは決めたことの 18）
-- [ ] 次の段：Y8960 の OPL2EX の ADPCM の転送、Y8960 のミキサー（未決事項）、MoonSound の波形メモリ
+- [x] 次の段：Y8960 の OPL2EX の ADPCM の転送（決めたことの 19。実機では試していない）
+- [ ] 次の段：Y8960 のミキサー（未決事項）、MoonSound の波形メモリ
 - [x] `mkhw.py` が写す実行物の素性の記録と、古い実行物の検査（下の「MSXGCA の実機の試験」の経緯の 2026-11-09、利用者の SHA1 の提案）
 
 ### 経緯
@@ -502,6 +537,12 @@ Makoto、SFG-01/05 とそれらの互換機。続く指示で SCC と SCC+（SNA
   Release）。判別力：カートリッジ定義を 4 通り壊した写し（SCCEX のポート 1 の先頭を 9800h、OPM のデータを 7FFBh、`MSE+Y8960` の
   SSGEX のクロックを 3579545、`init` の値を 20h）で、プリセットと窓の試験がそれぞれ落ちた（確認済み）。プラグインからは鳴らして
   いない。`MSXBlaster`（MoonSound の互換機）の定義は足していない（「MSXGCA の実機の試験」の未決事項）
+- 2026-11-10：利用者の依頼で、19（OPL2EX の ADPCM の転送）を足した。調べる途中で、`loadAdpcmDelta` と `loadAdpcmOpnbA` が
+  prog 0 のイメージを境界に寄せる不具合を見つけて直した（「既存のコードで見つけたこと」）。足した試験は、OPL2EX のメモリと経路、
+  プリセットの RAM の大きさ、40000 バイトのイメージがメモリの窓（7FF2h/7FF3h）から番地 0 で書かれること、1MB を超える ADPCM-A の
+  イメージが番地 0 から書かれること。4 本とも、直す前のコードで狙った検査が落ちた。memoryPath の検査は直す前は手前の REQUIRE で
+  止まっていたので、OPL2EX の経路だけを外した改変で落ちることを見た（確認済み）。`ctest` 76 件が通る（確認済み：VS2026 の
+  Release）。実機での転送は確かめていない（未検証）
 
 ---
 

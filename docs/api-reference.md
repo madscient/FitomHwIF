@@ -434,6 +434,7 @@ struct ChipAdpcmRegmap {
 ```
 OPNA (YM2608) / Y8950 (YM3801) のチップ内蔵 ADPCM-B メモリ書き込みに使うレジスタアドレス一式。
 OPNA はポート 1 (`a_high` = 1) の ADPCM-B のレジスタに書く。Y8950 の 08h は 0 (256Kbit DRAM) で書く。
+OPL2EX (Y8960) は `y8950()` で書く (レジスタの配置と番地の単位が Y8950 と同じ)。
 
 ```cpp
 void loadAdpcmDelta(HWControllerBase& ctrl, uint8_t slot_no,
@@ -442,7 +443,7 @@ void loadAdpcmDelta(HWControllerBase& ctrl, uint8_t slot_no,
                      const uint8_t* data, size_t length,
                      size_t ramBytes = 0);
 ```
-OPNA / Y8950 の ADPCM-B メモリへレジスタ経由で直接書き込む。PCM カタログの `"ADPCM-B"` エントリに対応。アドレス単位は bit (÷32)、256Kbit (32KB) 境界ごとに新しい境界へ揃える。
+OPNA / Y8950 / OPL2EX の ADPCM-B メモリへレジスタ経由で直接書き込む。PCM カタログの `"ADPCM-B"` エントリに対応。アドレス単位は bit (÷32)。`prog` が 1 以上のときは、256Kbit (32KB) の境界をまたぐなら次の境界へ揃える。`prog` 0 は番地 0 から揃えずに書く。
 `ramBytes` が 0 でなければ、RAM に入らない分のデータは書かない。
 
 ```cpp
@@ -453,7 +454,7 @@ void loadAdpcmOpnbA(HWControllerBase& ctrl, uint8_t slot_no,
                      std::vector<AdpcmVoice>& voices, int prog,
                      const uint8_t* data, size_t length);
 ```
-SPFM FM の塔の OPNB (YM2610) の ADPCM-B / ADPCM-A メモリへ、YM2610 の装置の A2 側の書き込み口 (`a_high` = 2) から書き込む。00h〜02h に先頭の番地、03h に書き先 (0 = ADPCM-B、1 = ADPCM-A)、04h にデータを順に書く。PCM カタログの `"OPNB_ADPCM-B"` / `"ADPCM-A"` エントリに対応。256byte アライン。`loadAdpcmOpnbA` のみ 1MB 境界チェックを行う。
+SPFM FM の塔の OPNB (YM2610) の ADPCM-B / ADPCM-A メモリへ、YM2610 の装置の A2 側の書き込み口 (`a_high` = 2) から書き込む。00h〜02h に先頭の番地、03h に書き先 (0 = ADPCM-B、1 = ADPCM-A)、04h にデータを順に書く。PCM カタログの `"OPNB_ADPCM-B"` / `"ADPCM-A"` エントリに対応。256byte アライン。`loadAdpcmOpnbA` のみ、`prog` が 1 以上のとき 1MB 境界チェックを行う。
 
 ```cpp
 struct ChipMemory { const char* memory; const char* catalogKey; };
@@ -462,7 +463,7 @@ std::vector<ChipMemory> chipMemories(const std::string& chip);
 enum class MemoryPath { None, OpnaRegisters, Y8950Registers, SpfmTowerOpnbA, SpfmTowerOpnbB };
 MemoryPath memoryPath(const std::string& ifType, const std::string& chip, const std::string& memory);
 ```
-`chipMemories` はチップが持つメモリの名前 (`"ADPCM_A"` / `"ADPCM_B"`) とカタログキーの一覧を返す。OPNA・Y8950 は ADPCM_B だけ、OPNB は ADPCM_A と ADPCM_B。`memoryPath` は、インターフェースの種類 (プロファイルの `type`) とチップとメモリの組から書き方を返す。書けない組は `MemoryPath::None`。
+`chipMemories` はチップが持つメモリの名前 (`"ADPCM_A"` / `"ADPCM_B"`) とカタログキーの一覧を返す。OPNA・Y8950・OPL2EX は ADPCM_B だけ、OPNB は ADPCM_A と ADPCM_B。`memoryPath` は、インターフェースの種類 (プロファイルの `type`) とチップとメモリの組から書き方を返す。書けない組は `MemoryPath::None`。
 
 ---
 

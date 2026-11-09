@@ -6,13 +6,13 @@
  *
  * ─── 対応チップとロード方式 ──────────────────────────────────────────────────
  *
- *  OPNA (YM2608) / Y8950 (YM3801):
+ *  OPNA (YM2608) / Y8950 (YM3801) / OPL2EX (Y8960):
  *    CYmDelta::LoadVoice() に相当するレジスタ書き込みシーケンス。
  *    チップ内蔵 ADPCM-B メモリへ直接転送する。
  *    レジスタマップは ChipAdpcmRegmap 構造体で抽象化。
  *
  *    アドレス単位: bit (÷32 でチップアドレス)
- *    境界: 256Kbit (= 32768 byte) ごとに新しい境界に揃える
+ *    境界: prog 1 以降は、256Kbit (= 32768 byte) の境界をまたぐなら次の境界に揃える。prog 0 は番地 0 から書く
  *
  *  OPNB ADPCM-B / ADPCM-A (YM2610):
  *    CAdPcm2610B / CAdPcm2610A の LoadVoice() に相当。
@@ -20,7 +20,10 @@
  *    00h〜02h に先頭の番地、03h に書き先 (0 = ADPCM-B、1 = ADPCM-A)、04h にデータを順に書く。
  *    SPFM の仕様書には載っておらず、SPFMPlayer (vgm.cpp のデータブロック 82h・83h) が同じ手順で書く。
  *    旧 FITOM は SCCI のポートの 200h〜204h に書き、変換を SCCI に任せていた。
- *    アドレス単位: byte (256byte アライン。ADPCM-A は 1MB 境界あり)
+ *    アドレス単位: byte (256byte アライン。ADPCM-A の prog 1 以降は 1MB 境界あり)
+ *
+ *  prog 0 はカタログのイメージ全体で、FITOM はイメージの中の番地を先頭 0 から数える。
+ *  イメージの中のサンプルを境界に揃えるのは、イメージを作る側 (adpcm_packer) の仕事
  */
 
 #include "HWControllerBase.hpp"
@@ -131,9 +134,8 @@ inline void loadAdpcmDelta(
     if ((blk << 5) < (length * 8)) blk++;
     blk <<= 5; // 32bit 境界アライン (チップアドレス空間単位)
 
-    // 256Kbit (= 0x40000 チップアドレス) 境界をまたぐ場合は次の境界に揃える
-    static constexpr uint32_t BOUNDARY_BITS = 0x40000u; // 256Kbit
-    if ((st >> 18) != ((st + blk) >> 18)) {
+    // 256Kbit (= 0x40000 ビット) の境界をまたぐ場合は次の境界に揃える。prog 0 はイメージ全体なので揃えない
+    if (prog > 0 && (st >> 18) != ((st + blk) >> 18)) {
         st = ((st >> 18) + 1) << 18;
     }
 
@@ -260,8 +262,8 @@ inline void loadAdpcmOpnbA(
     if ((blk << 8) < length) blk++;
     blk <<= 8;
 
-    // 1MB (0x100000) 境界チェック
-    if ((st >> 20) < ((st + blk) >> 20)) {
+    // 1MB (0x100000) 境界チェック。prog 0 はイメージ全体なので揃えない
+    if (prog > 0 && (st >> 20) < ((st + blk) >> 20)) {
         st = (st + 0x100000u) & 0xfff00000u;
     }
 
@@ -290,7 +292,7 @@ struct ChipMemory {
 };
 
 inline std::vector<ChipMemory> chipMemories(const std::string& chip) {
-    if (chip == "OPNA" || chip == "Y8950") return {{"ADPCM_B", "ADPCM-B"}};
+    if (chip == "OPNA" || chip == "Y8950" || chip == "OPL2EX") return {{"ADPCM_B", "ADPCM-B"}};
     if (chip == "OPNB") return {{"ADPCM_A", "ADPCM-A"}, {"ADPCM_B", "OPNB_ADPCM-B"}};
     return {};
 }
@@ -306,7 +308,9 @@ enum class MemoryPath {
 // 経路はインターフェースとチップの組で決まる。OPNB の書き込み口は塔の YM2610 の装置にしか無い
 inline MemoryPath memoryPath(const std::string& ifType, const std::string& chip, const std::string& memory) {
     if (memory == "ADPCM_B" && chip == "OPNA")  return MemoryPath::OpnaRegisters;
-    if (memory == "ADPCM_B" && chip == "Y8950") return MemoryPath::Y8950Registers;
+    // OPL2EX の ADPCM は、レジスタの配置と番地の単位 (4 バイト) が Y8950 と同じ (Y8960_Cartridge の adpcm.v)。
+    // 08h の 0 は、RAM を番地の全幅で使う指定になる
+    if (memory == "ADPCM_B" && (chip == "Y8950" || chip == "OPL2EX")) return MemoryPath::Y8950Registers;
     if (ifType == "SPFM_TOWER" && chip == "OPNB") {
         if (memory == "ADPCM_A") return MemoryPath::SpfmTowerOpnbA;
         if (memory == "ADPCM_B") return MemoryPath::SpfmTowerOpnbB;

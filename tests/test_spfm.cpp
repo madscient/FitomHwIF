@@ -70,6 +70,20 @@ TEST_CASE("ADPCM memories: OPNB has both ADPCM-A and ADPCM-B, written only throu
     CHECK(hw::memoryPath("RE1", "Y8950", "ADPCM_B") == hw::MemoryPath::Y8950Registers);
 }
 
+// FITOM はイメージの中の番地を先頭 0 から数えるので、1MB の境界をまたぐイメージも番地 0 から書く
+TEST_CASE("ADPCM memories: an OPNB ADPCM-A image over 1MB is written from address 0")
+{
+    const std::vector<uint8_t> data(0x100100, 0x55);
+    Recorder r;
+    std::vector<hw::AdpcmVoice> voices(1);
+    hw::loadAdpcmOpnbA(r, 2, voices, 0, data.data(), data.size());
+    REQUIRE(r.writes.size() == 4 + data.size());
+    CHECK(r.writes[0] == Write{2, 0x00, 0x00, 2});
+    CHECK(r.writes[1] == Write{2, 0x01, 0x00, 2});
+    CHECK(r.writes[2] == Write{2, 0x02, 0x00, 2});
+    CHECK(r.writes[3] == Write{2, 0x03, 0x01, 2});
+}
+
 // 期待値は SPFMPlayer の vgm.cpp (データブロック 82h・83h) が送る並び:
 // A2 側の 00h に 0、01h・02h に先頭の番地の bit8〜23、03h に ADPCM-A なら 1・ADPCM-B なら 0、04h にデータ
 TEST_CASE("ADPCM memories: the tower's OPNB is written through A2 like SPFMPlayer does")
