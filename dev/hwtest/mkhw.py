@@ -1,6 +1,11 @@
-"""実機（MSXGCA）で鳴らすためのプロファイルとテストスイートを RUN_DIR に作る。走らせはしない。
+"""実機（MSXGCA、SPFM FM の塔）で鳴らすためのプロファイルとテストスイートを RUN_DIR に作る。走らせはしない。
 
     py mkhw.py RUN_DIR --port COMn --cartridge NAME [--chip CHIP ...] [--cartridge-slot 1] [--repos DIR]
+    py mkhw.py RUN_DIR --port COMn --interface SPFM_TOWER --chip CHIP [--repos DIR]
+
+SPFM_TOWER（SPFM FM の塔）は、チップとクロックが基板で決まっている（TOWER_CHIPS）。--chip で OPNA・OPM・OPNB の
+どれか 1 つを選ぶ。カートリッジ定義と先頭の空きの延長は使わない。以下の MSXGCA の説明のうち、プロファイルと Open の
+JSON の作り方と実行物の素性は塔にも当てはまる。
 
 NAME は msxgca_cartridges.json の name（MSE+FM-PAC、MSE+FS-CA1、MoonSound など）。
 鳴らすチップは 1 回に 1 つ（notes.py は 1 つのパッチの区間を測る）。省くと、MSE のもの（名前が MSE/ で始まる）を
@@ -34,6 +39,9 @@ LEAD_MS = {'FM-PAC/OPLL': 3000, 'FS-CA1/Y8950': 3000}
 # カートリッジのチップ (MSE のものを除く) すべてに延ばすもの。Y8960 は電源を入れると Flash から SRAM へ BIOS を写し、
 # その間に書いたものが届くかは確かめていない (MGA は /WAIT を見ない)
 LEAD_MS_CARTRIDGE = {'Y8960': 3000, 'MSE+Y8960': 3000}
+
+# SPFM FM の塔のチップ -> (FITOM のスロット, クロック)。fitom_hw.dll の hw::kSpfmTowerChips（include/SPFMController.hpp）の写し
+TOWER_CHIPS = {'OPNA': (0, 8000000), 'OPM': (1, 4000000), 'OPNB': (2, 8000000)}
 
 # 実行物を組むときの入力（リポジトリの中のパスの頭）。その実行物を組み直させるファイルだけを書く。
 # 組み直させないファイル（文書、試験、FMEngineTest の src/patches/）を入れると、組み直しても実行物の日時が
@@ -110,7 +118,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('run_dir')
     ap.add_argument('--port', required=True)
-    ap.add_argument('--cartridge', required=True)
+    ap.add_argument('--interface', default='MSXGCA', choices=['MSXGCA', 'SPFM_TOWER'])
+    ap.add_argument('--cartridge')
     ap.add_argument('--chip', action='append', default=[])
     ap.add_argument('--cartridge-slot', type=int, default=1)
     ap.add_argument('--repos', default=str(HERE.parents[2]))
@@ -122,17 +131,27 @@ def main():
     a = ap.parse_args()
     run, plugin_dir, repos = Path(a.run_dir), Path(a.plugin_dir), Path(a.repos)
 
-    defs = json.loads((plugin_dir / 'msxgca_cartridges.json').read_text(encoding='utf-8'))
-    cart = next((c for c in defs['cartridges'] if c['name'] == a.cartridge), None)
-    if cart is None:
-        sys.exit(f'{a.cartridge} は {plugin_dir / "msxgca_cartridges.json"} に無い')
-
-    if a.chip:
-        chips = [find_chip(cart, k) for k in a.chip]
+    cart = None
+    if a.interface == 'SPFM_TOWER':
+        if a.cartridge:
+            sys.exit('SPFM_TOWER では --cartridge を使わない（チップは基板で決まっている）')
+        if len(a.chip) != 1 or a.chip[0] not in TOWER_CHIPS:
+            sys.exit(f'SPFM_TOWER では --chip で {"・".join(TOWER_CHIPS)} のどれか 1 つを選ぶ')
+        slot_no, clock = TOWER_CHIPS[a.chip[0]]
+        chips = [{'chip': a.chip[0], 'clock': clock, 'tower_slot': slot_no}]
     else:
-        chips = [c for c in cart['chips'] if not chip_name(c).startswith('MSE/')]
-        if not chips:
-            chips = [c for c in cart['chips'] if c['chip'] in TARGETS]
+        if not a.cartridge:
+            sys.exit('MSXGCA では --cartridge が要る')
+        defs = json.loads((plugin_dir / 'msxgca_cartridges.json').read_text(encoding='utf-8'))
+        cart = next((c for c in defs['cartridges'] if c['name'] == a.cartridge), None)
+        if cart is None:
+            sys.exit(f'{a.cartridge} は {plugin_dir / "msxgca_cartridges.json"} に無い')
+        if a.chip:
+            chips = [find_chip(cart, k) for k in a.chip]
+        else:
+            chips = [c for c in cart['chips'] if not chip_name(c).startswith('MSE/')]
+            if not chips:
+                chips = [c for c in cart['chips'] if c['chip'] in TARGETS]
     if len(chips) != 1:
         sys.exit(f'鳴らすチップは 1 回に 1 つ（{", ".join(chip_name(c) for c in chips) or "無い"}）。--chip で選ぶ')
 
@@ -177,16 +196,16 @@ def main():
             sys.exit(f'{chip} の試験用パッチが無い（targets.py）')
         patch = TARGETS[chip][0]
         pj = json.loads((HERE / 'patches' / f'{patch}.json').read_text(encoding='utf-8'))
-        clock = chip_clock(cart, c)
+        clock = chip_clock(cart, c) if cart else c['clock']
         if pj['chips'][chip]['clock'] != clock:
-            sys.exit(f'{chip}: パッチの clock {pj["chips"][chip]["clock"]} がカートリッジの {clock} と違う。'
+            sys.exit(f'{chip}: パッチの clock {pj["chips"][chip]["clock"]} が装置の {clock} と違う。'
                      'FMEngineTest はこのチップを飛ばす')
         dst = run / 'patches' / f'{patch}.json'
         lead_ms = a.lead_ms
-        if lead_ms is None:
+        if lead_ms is None and cart:
             lead_ms = LEAD_MS.get(chip_name(c))
-        if lead_ms is None and not chip_name(c).startswith('MSE/'):
-            lead_ms = LEAD_MS_CARTRIDGE.get(cart['name'])
+            if lead_ms is None and not chip_name(c).startswith('MSE/'):
+                lead_ms = LEAD_MS_CARTRIDGE.get(cart['name'])
         if lead_ms is None:
             shutil.copy2(HERE / 'patches' / f'{patch}.json', dst)
         else:
@@ -195,14 +214,22 @@ def main():
                 sys.exit(f'{patch}.json に lead (ch 99) が 1 つだけ無い')
             lead[0]['note_ms'] = lead_ms
             dst.write_text(json.dumps(pj, indent=2, ensure_ascii=False), encoding='utf-8')
-        slots.append({'slot': i, 'cartridge': a.cartridge, 'chip': chip_name(c), 'cartridge_slot': a.cartridge_slot})
-        opens[chip] = {'type': 'MSXGCA', 'slot': i}
+        if cart:
+            slots.append({'slot': i, 'cartridge': a.cartridge, 'chip': chip_name(c),
+                          'cartridge_slot': a.cartridge_slot})
+            opens[chip] = {'type': 'MSXGCA', 'slot': i}
+        else:
+            opens[chip] = {'type': 'SPFM_TOWER', 'slot': c['tower_slot']}
         patches.append(f'patches/{patch}.json')
         s = notes.schedule(run / 'patches' / f'{patch}.json')
         total_ms += s[-1]['t_on'] + s[-1]['note'] + s[-1]['rest']
 
-    safe = a.cartridge.replace('+', 'P')
-    profile = {'interfaces': [{'type': 'MSXGCA', 'port': a.port, 'slots': slots}]}
+    if cart:
+        safe = a.cartridge.replace('+', 'P')
+        profile = {'interfaces': [{'type': 'MSXGCA', 'port': a.port, 'slots': slots}]}
+    else:
+        safe = f'SPFM_TOWER_{chips[0]["chip"]}'
+        profile = {'interfaces': [{'type': 'SPFM_TOWER', 'port': a.port}]}
     (run / f'hw_{safe}.json').write_text(json.dumps(profile, indent=2), encoding='utf-8')
     suite = {'test_suite': [{'plugin': 'fitom_hw.dll', 'profile': f'hw_{safe}.json', 'open': opens,
                              'patches': patches}]}

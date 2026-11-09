@@ -136,6 +136,9 @@ MGA とカートリッジのあるマシンで行う。**走らせる前に利�
    py mkhw.py <作業用のディレクトリ> --port COMn --cartridge MSE+FM-PAC
    ```
 
+   SPFM FM の塔は `--interface SPFM_TOWER --chip OPNA` で作る（`--cartridge` は書かない。チップとクロックは塔で
+   決まっている）。OPM（4MHz）と OPNB は、試験用のパッチと対照がまだ無いので止まる（**未検証**：塔では、まだ録っていない）
+
    作業用のディレクトリの `binaries.txt` に、写した実行物の素性（元のリポジトリと HEAD、入力に未コミットの変更があるか、
    sha256 の頭 16 桁、更新日時）と、録音の道具（`tones-mga.ps1`）の素性が入る。録った結果を `../plan.md` に書くときは、この
    行を添える。`fitom_hw.dll` か `FMEngineTest.exe` が組むときの入力より古い、または DLL の隣の `msxgca_cartridges.json`・
