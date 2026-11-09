@@ -8,7 +8,9 @@
   指定なし  時刻表どおりに切る（オフライン描画の WAV だけに使える）
   --ref     対照（WAV か control/*.env.json）と音量の包絡の相互相関が最大になる所に全体を合わせ、区間ごとに
             見込みの位置の ±100ms で立ち上がりを探し直す。実機の録音にも対照自身にも、これを使う
-            （同じ測り方にして、測り方の癖を両方に同じだけ乗せる）
+            （同じ測り方にして、測り方の癖を両方に同じだけ乗せる）。同じ形の音が等間隔に並ぶパッチ（OPM）では、
+            1 区間ずれた所の相関が最大と 2〜3% しか違わず、ずれた方が勝つことがある。最大から LAG_TIE の内に
+            山が並んだら、区間ごとに「鳴っているか」が対照と一致する数の多い方を選ぶ
   --align   --ref の代わりに、録音の最初の発音で全体を合わせる。最初の音が鳴らないと全体がずれる
 
 リアルタイム再生は区間ごとに眠るので、誤差が積もる。区間の位置は、前の区間で見つけた位置から
@@ -66,6 +68,11 @@ RISE_BACK_MS = 20
 RISE_SEARCH_MS = 100
 RISE_MIN_DB = 3.0
 CHAIN_MIN_DB = 10.0
+LAG_TIE = 0.05
+# 同点の選び直しで「鳴っている」とみなす、包絡の最大からの dB。録音の最大は SPON のポップに引かれないよう
+# 上位 SOUNDING_PCT の分位で取る（ポップは数枠、音は 1 区間で数十枠ある）
+SOUNDING_DB = 40.0
+SOUNDING_PCT = 98
 SILENT = 1e-6
 HP_HZ = 10.0
 NOISE_BLOCK_MS = 50
@@ -291,8 +298,9 @@ def write_envelope(wav, path):
                           encoding='utf-8', newline='\n')
 
 
-def ref_lag_ms(m, ref_env, rate, max_lag_ms=60000):
-    """録音の包絡と対照の包絡の相互相関が最大になる遅れ（ms、録音が遅い側を正）。
+def ref_lag_candidates(m, ref_env, rate, max_lag_ms=60000):
+    """録音の包絡と対照の包絡の相互相関の山を、高い順に [(遅れ ms, 値)] で返す（録音が遅い側を正）。
+    最大と、最大から LAG_TIE の内に並んだ山（互いに 300ms 以上離れたもの）。
     最初の音が鳴らなくても、全体の形で合わせられる。包絡は最大 − 50dB で切って、雑音の床の違いを消す。"""
     a = envelope_db(m, rate)
     b = ref_env
@@ -302,10 +310,44 @@ def ref_lag_ms(m, ref_env, rate, max_lag_ms=60000):
     b = b - b.mean()
     nfft = 1 << int(math.ceil(math.log2(len(a) + len(b))))
     c = np.fft.irfft(np.fft.rfft(a, nfft) * np.conj(np.fft.rfft(b, nfft)), nfft)
-    maxlag = max_lag_ms // FRAME_MS
-    lags = np.concatenate([np.arange(0, maxlag + 1), np.arange(-maxlag, 0)])
-    vals = np.concatenate([c[:maxlag + 1], c[-maxlag:]])
-    return int(lags[int(np.argmax(vals))]) * FRAME_MS
+    # 循環相関の添字 k は、len(a) 未満なら遅れ k、それ以外は k − nfft（負の遅れ）。nfft は len(a) + len(b) 以上
+    # なので折り返しは重ならない
+    k = np.arange(nfft)
+    lags = np.where(k < len(a), k, k - nfft)
+    ok = np.abs(lags) <= max_lag_ms // FRAME_MS
+    lags, vals = lags[ok], c[ok]
+    order = np.argsort(vals)[::-1]
+    top = float(vals[order[0]])
+    out = []
+    for i in order:
+        if out and (top <= 0 or vals[i] < top * (1 - LAG_TIE)):
+            break
+        lag = int(lags[i]) * FRAME_MS
+        if all(abs(lag - o[0]) > 300 for o in out):
+            out.append((lag, float(vals[i])))
+    return out
+
+
+def sounding(env, t0_ms, t1_ms, thr):
+    w = env[max(int(t0_ms // FRAME_MS), 0):max(int(math.ceil(t1_ms / FRAME_MS)), 0)]
+    return len(w) > 0 and float(w.max()) >= thr
+
+
+def ref_lag_ms(m, ref_env, rate, sched):
+    """全体の位置（ms）。相互相関の山が並んだら、音のある区間ごとに、録音と対照の「鳴っているか」が一致する数の
+    多い山を選ぶ。一致の数も同じなら相関の高い方。"""
+    cands = ref_lag_candidates(m, ref_env, rate)
+    if len(cands) == 1:
+        return cands[0][0]
+    a = envelope_db(m, rate)
+    ta = float(np.percentile(a, SOUNDING_PCT)) - SOUNDING_DB
+    tb = float(ref_env.max()) - SOUNDING_DB
+    secs = [s for s in sched if not s['label'].startswith('lead')]
+
+    def agree(lag):
+        return sum(sounding(a, s['t_on'] + lag, s['t_on'] + lag + s['note'], ta) ==
+                   sounding(ref_env, s['t_on'], s['t_on'] + s['note'], tb) for s in secs)
+    return max(cands, key=lambda cv: (agree(cv[0]), cv[1]))[0]
 
 
 def locate(x, rate, sched, align, ref):
@@ -314,7 +356,7 @@ def locate(x, rate, sched, align, ref):
     ms = rate / 1000
     shift = 0
     if ref is not None:
-        shift = int(ref_lag_ms(m, ref, rate) * ms)
+        shift = int(ref_lag_ms(m, ref, rate, sched) * ms)
     elif align:
         allr = frames_rms(m, rate, 0, len(m))
         floor = np.percentile(allr, 5)
