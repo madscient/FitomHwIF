@@ -25,6 +25,7 @@ BINARIES = {
     'NukedEngineApi.dll': ('NukedEngine', 'build/bin/Release/NukedEngineApi.dll'),
     'FmGenEngine.dll': ('FMgenEngine', 'build/bin/Release/FmGenEngine.dll'),
     'DSAemuEngine.dll': ('DSAemuEngine', 'build/bin/Release/DSAemuEngine.dll'),
+    'Y8960emuEngine.dll': ('Y8960emu', 'build/bin/Release/Y8960emuEngine.dll'),
 }
 
 

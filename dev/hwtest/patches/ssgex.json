@@ -1,0 +1,139 @@
+{
+  "_comment": [
+    "FitomHwIF の実機の試験用。FMEngineTest cf8857f の src/patches/ssg.json から mkpatches.py で作った。",
+    "頭に 200 ms の空きの区間を足した",
+    "チップを SSG から SSGEX に替えた",
+    "clock を 3579545 から 1789772 に替えた",
+    "注記の無い区間に、TP とクロックから計算した周波数を書いた"
+  ],
+  "sample_rate": 48000,
+  "global": {
+    "note_ms": 800,
+    "rest_ms": 200
+  },
+  "chips": {
+    "SSGEX": {
+      "_comment": "YM2149 3ch PSG. CH A=0,B=1,C=2",
+      "clock": 1789772,
+      "init": [
+        {
+          "reg": "0x07",
+          "val": "0x38"
+        }
+      ],
+      "channels": [
+        {
+          "ch": 99,
+          "_comment": "lead (silence)",
+          "init": [],
+          "key_on": [],
+          "key_off": [],
+          "note_ms": 200,
+          "rest_ms": 0
+        },
+        {
+          "ch": 0,
+          "init": [
+            {
+              "reg": "0x00",
+              "val": "0x6A"
+            },
+            {
+              "reg": "0x01",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x08",
+              "val": "0x0F"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0x07",
+              "val": "0x3E"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x3F"
+            }
+          ],
+          "_comment": "CH A TP=0x06A (1055.3Hz)"
+        },
+        {
+          "ch": 1,
+          "init": [
+            {
+              "reg": "0x02",
+              "val": "0x81"
+            },
+            {
+              "reg": "0x03",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x09",
+              "val": "0x0F"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0x07",
+              "val": "0x3D"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x09",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x3F"
+            }
+          ],
+          "_comment": "CH B TP=0x081 (867.1Hz)"
+        },
+        {
+          "ch": 2,
+          "init": [
+            {
+              "reg": "0x04",
+              "val": "0x9A"
+            },
+            {
+              "reg": "0x05",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x0A",
+              "val": "0x0F"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0x07",
+              "val": "0x3B"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x0A",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x3F"
+            }
+          ],
+          "_comment": "CH C TP=0x09A (726.4Hz)"
+        }
+      ]
+    }
+  }
+}

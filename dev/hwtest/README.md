@@ -10,8 +10,9 @@
 - **未検証** — 作ったが、実機や本物の録音では動かしていない
 - **推測** — 根拠を一行添える
 
-この手順は、実機と本物の録音ではまだ一度も通していない（**未検証**）。確かめたのは、対照の描画と、
-録音機の模型（`recsim.py`）で作った WAV での判定まで（`../plan.md` の「確かめたこと」）。
+この手順を実機と本物の録音で通したのは、MSE 単体の OPLL、`MSE+FM-PAC` の OPLL、`MSE+FS-CA1` の Y8950 の FM 部だけ
+（`../plan.md` の「MSXGCA の実機の試験」の経緯）。ほかのカートリッジとチップは、対照の描画と、録音機の模型（`recsim.py`）で
+作った WAV での判定までしか確かめていない（**未検証**）。
 
 ## 何と何を比べるか
 
@@ -62,10 +63,12 @@ Python は numpy の入った 3.x で走らせる（scipy は要らない）。
 
 ## カートリッジとパッチ
 
-MoonSound 以外は、MSX SOUND ENHANCER（MSE）のパススルースロットに挿して鳴らす（`../plan.md` の決めたことの 11）。
-MSE には外部電源をつなぎ、クロックは自前を選ぶ。録音は MSE の出力から取る。
+MoonSound と Y8960 以外は、MSX SOUND ENHANCER（MSE）のパススルースロットに挿して鳴らす（`../plan.md` の決めたことの 11）。
+MSE には外部電源をつなぎ、クロックは自前を選ぶ。録音は MSE の出力から取る。MoonSound と Y8960 は MGA に直接挿せる
+（MGA の電源で足りれば。足りなければ MSE 経由の定義で鳴らす）。Y8960 は音をスロットに戻さないので、どちらの構成でも
+録音は Y8960 の出力から取る。
 
-| カートリッジ（`--cartridge`） | チップ | パッチ | 対照のエンジン |
+| カートリッジ（`--cartridge`） | チップ（`--chip`） | パッチ | 対照のエンジン |
 |---|---|---|---|
 | `MSE+FM-PAC` | OPLL | `opll.json` | DSAemuEngine、YMFMEngine、NukedEngineApi |
 | `MSE+FS-CA1` | Y8950 | `y8950.json` | DSAemuEngine、YMFMEngine |
@@ -74,9 +77,23 @@ MSE には外部電源をつなぎ、クロックは自前を選ぶ。録音は 
 | `MoonSound`、`MSE+MoonSound` | OPL4（FM 部だけ） | `opl4.json` | YMFMEngine |
 | `MSE+SCC` | SCC | `scc.json` | DSAemuEngine |
 | `MSE+SCC+` | SCCP | `sccp.json` | DSAemuEngine |
+| `Y8960`、`MSE+Y8960` | OPLLEX | `opllex.json` | DSAemuEngine、Y8960emuEngine |
+| 同上 | OPL2EX | `opl2ex.json` | DSAemuEngine、Y8960emuEngine |
+| 同上 | SSGEX | `ssgex.json`（1789772 Hz） | DSAemuEngine |
+| 同上 | SCCEX | `sccex.json` | DSAemuEngine |
+| 同上 | OPM | `opm.json` | YMFMEngine、NukedEngineApi、FmGenEngine |
 | `MSE`（`--chip MSE/OPLL`） | OPLL | `opll.json` | DSAemuEngine、YMFMEngine、NukedEngineApi |
 
 MSE の PSG（`MSE/SSG`）のパッチは無い。
+
+Y8960 のパッチは、元のチップ（OPLL・OPL2・SSG・SCC）のパッチのチップ名を替えたもので、書き込みは同じ。Y8960 が足した
+レジスタ（音色バンク・定位・音量）は書かず、リセットの値（元のチップの音色、中央の定位、最大の音量）のまま鳴らす。
+`MSE+Y8960` で Y8960 のチップを選ぶときは、`--chip Y8960/OPLLEX` のように名前で書いてもよい（種類が 1 つしかないので
+`--chip OPLLEX` でも選べる）。Y8960 は書き込んだ版（Config と BIOS）で振る舞いが変わる（`../../../openMSX_Y8960` の
+`doc/fork/y8960/hardware-notes.md` の冒頭の表）ので、録った結果を `../plan.md` に書くときは版を添える。
+
+MSXBlaster（MoonSound の互換機）は、I/O の番地が MoonSound と同じ（利用者の情報）なので、`MoonSound`・`MSE+MoonSound` の
+定義で鳴らす。
 
 ## 対照を作り直す
 
@@ -125,13 +142,17 @@ MGA とカートリッジのあるマシンで行う。**走らせる前に利�
    `chip_waits.json` がリポジトリのものと違うと止まるので、そのリポジトリを Release で組み直す。組み直しても止まるときは、
    `mkhw.py` の `INPUTS` に、その実行物を組み直させないファイルが入っている（`--allow-stale` で通して `INPUTS` を直す）
 
-   鳴らすのは、省くと MSE のものを除いたチップ（`MSE+FM-PAC` なら `FM-PAC/OPLL`）。MSE の OPLL を鳴らすときは
-   `--chip MSE/OPLL`。同じ種類のチップは 1 回に 1 つだけ（FMEngineTest がチップの種類でデバイスを開くため）。
+   鳴らすチップは 1 回に 1 つ（`notes.py` が 1 つのパッチの区間を測るため）。省くと MSE のものを除いたチップ
+   （`MSE+FM-PAC` なら `FM-PAC/OPLL`）で、それが 2 つ以上あると止まる（`Y8960` は 5 つ）。そのときは `--chip` で選ぶ。
+   MSE の OPLL を鳴らすときは `--chip MSE/OPLL`。
    カートリッジのクロックとパッチのクロックが違うと止まる（FMEngineTest がそのチップを飛ばすため）
 
    `FM-PAC/OPLL` は、電源を入れてから約 1.5 秒は書き込みが効かない（`docs/profile-reference.md`）。`FS-CA1/Y8950` は、電源を
-   入れてから約 2.2 秒、音が出口で約 49dB 絞られる。プラグインは待たないので、この 2 つのチップでは、
-   作業用のディレクトリに、先頭の空き（lead）を 3000ms に延ばしたパッチを書く（`--lead-ms` で変える）。手順 7 の `notes.py` には
+   入れてから約 2.2 秒、音が出口で約 49dB 絞られる。Y8960 は、電源を入れると Flash から SRAM へ BIOS を写し、その間に書いた
+   ものが届くかは確かめていない（MGA は /WAIT を見ない）。プラグインは待たないので、これらのチップ（Y8960 は MSE のものを
+   除く全部）では、作業用のディレクトリに、先頭の空き（lead）を 3000ms に延ばしたパッチを書く（`--lead-ms` で変える）。
+   Y8960 の `init`（9000h に 3Fh。SCC の窓を出す）は lead の前、`SRST` の直後に書く。`SCCEX` だけが鳴らなければ、まずこの
+   書き込みが届いたかを疑う。手順 7 の `notes.py` には
    元のパッチ（`patches/opll.json`）を渡してよい。位置合わせは対照の包絡との相互相関で決まり、lead の長さの違いを吸収する
    （確認済み：lead が 200ms のパッチで、録音側の頭の空きが 3 秒の録音 1 回を測り、位置が合った）
 6. 録る。録音を始めてから **1 秒以上待って**（雑音の床をここで取る）、作業用のディレクトリで
@@ -156,6 +177,11 @@ MGA とカートリッジのあるマシンで行う。**走らせる前に利�
 - 全体の音程の比：チップのクロックと録音機のクロックの積。全区間が一様にずれたチップは区間ごとの印にならず、ここに出る
   （±0.3% を超えると `*`）。スロットのクロックを使うチップでは、MSE の水晶のずれがこの比に出る。録音機のクロックの
   ずれは、通常 ±0.02% 以下（推測：一般的な水晶の精度から）
+- 比は、対照のエンジンの音程の中央値に対する値。OPLLEX・OPL2EX は、Y8960emuEngine の音程がレジスタからの計算値より +0.32%
+  高く、エンジンが 2 つなので中央値が +0.16% 寄る。計算値どおりの音程の実機は、比が約 0.9984 と出る。区間ごとの音程の幅も
+  0.32% 広い
+- OPL2EX を 1 回だけ録って比べると、CY の音量（`rel`）に、正常でも印が出ることがある（録音機の模型の 1 回分で起きた。
+  3 回分では出ない）。3 回録る
 - 音量は、録音の利得を除いた相対の値で比べる
 - 打楽器・雑音の音色は、音程を比べない。音量（peak）と、発音の頭で取った定位だけを見る
 - 「鳴らない」`*` は、録音でその区間に見込まれる S/N が十分あるのに、鳴っていなかったもの。見込みが足りなければ `?`

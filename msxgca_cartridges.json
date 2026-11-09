@@ -270,6 +270,101 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Y8960",
+      "description": "Y8960 Cartridge (OPLL-EX, OPL2+ADPCM, SSG x2, SCC, OPM)",
+      "_comment": "直接 I/O はリセットで閉じていて開かない。メモリの窓 (7FF0h-7FFFh) と SCC の窓で書く。窓はマッパーがリセットの状態 (互換モード) のときに出る。9000h に 3Fh を書くと 9800h から SCC の窓、9900h-9904h に SCC の定位 (FITOM のポート 1) が出る。ミキサーの音量 (7FF7h-7FFEh) はリセットの値 (最大) のまま触らない。OPL2EX の ADPCM の RAM (256KB) への転送は未対応。",
+      "init": [
+        { "space": "mem", "address": "0x9000", "data": "0x3F" }
+      ],
+      "chips": [
+        {
+          "chip": "OPLLEX", "clock": 3579545,
+          "ports": [
+            { "type": "latch", "space": "mem", "address": "0x7FF4", "data": "0x7FF5" }
+          ]
+        },
+        {
+          "chip": "OPL2EX", "clock": 3579545,
+          "ports": [
+            { "type": "latch", "space": "mem", "address": "0x7FF2", "data": "0x7FF3" }
+          ]
+        },
+        {
+          "chip": "SSGEX", "clock": 1789772,
+          "ports": [
+            { "type": "latch", "space": "mem", "address": "0x7FF0", "data": "0x7FF1" }
+          ]
+        },
+        {
+          "chip": "SCCEX", "clock": 3579545,
+          "ports": [
+            { "type": "window", "space": "mem", "base": "0x9800", "size": "0x100" },
+            { "type": "window", "space": "mem", "base": "0x9900", "size": "0x05" }
+          ]
+        },
+        {
+          "chip": "OPM", "clock": 3579545,
+          "ports": [
+            { "type": "latch", "space": "mem", "address": "0x7FFB", "data": "0x7FFC" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "MSE+Y8960",
+      "description": "MSX SOUND ENHANCER + Y8960 Cartridge",
+      "_comment": "Y8960 のチップは Y8960 単体と同じ。Y8960 の OPLL の I/O (7Ch/7Dh) は MSE の OPLL と重なるが、閉じたまま使わない。Y8960 の音は Y8960 の出力から出る (スロットに戻さない)。",
+      "slot_clock": 3579545,
+      "init": [
+        { "space": "mem", "address": "0x9000", "data": "0x3F" }
+      ],
+      "chips": [
+        {
+          "name": "MSE/OPLL", "chip": "OPLL", "clock": "slot",
+          "ports": [
+            { "type": "latch", "space": "io", "address": "0x7C", "data": "0x7D" }
+          ]
+        },
+        {
+          "name": "MSE/SSG", "chip": "SSG", "clock": "slot", "clock_divider": 2,
+          "ports": [
+            { "type": "latch", "space": "io", "address": "0xA0", "data": "0xA1" }
+          ]
+        },
+        {
+          "name": "Y8960/OPLLEX", "chip": "OPLLEX", "clock": 3579545,
+          "ports": [
+            { "type": "latch", "space": "mem", "address": "0x7FF4", "data": "0x7FF5" }
+          ]
+        },
+        {
+          "name": "Y8960/OPL2EX", "chip": "OPL2EX", "clock": 3579545,
+          "ports": [
+            { "type": "latch", "space": "mem", "address": "0x7FF2", "data": "0x7FF3" }
+          ]
+        },
+        {
+          "name": "Y8960/SSGEX", "chip": "SSGEX", "clock": 1789772,
+          "ports": [
+            { "type": "latch", "space": "mem", "address": "0x7FF0", "data": "0x7FF1" }
+          ]
+        },
+        {
+          "name": "Y8960/SCCEX", "chip": "SCCEX", "clock": 3579545,
+          "ports": [
+            { "type": "window", "space": "mem", "base": "0x9800", "size": "0x100" },
+            { "type": "window", "space": "mem", "base": "0x9900", "size": "0x05" }
+          ]
+        },
+        {
+          "name": "Y8960/OPM", "chip": "OPM", "clock": 3579545,
+          "ports": [
+            { "type": "latch", "space": "mem", "address": "0x7FFB", "data": "0x7FFC" }
+          ]
+        }
+      ]
     }
   ]
 }

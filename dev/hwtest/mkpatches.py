@@ -3,14 +3,17 @@
     py mkpatches.py FMENGINETEST_DIR
 
 FMENGINETEST_DIR は FMEngineTest のリポジトリ。src/patches/ から読む。
-元のパッチからの変更は二つだけ：
+元のパッチからの変更は四つだけ：
   - 頭に LEAD_MS の、何も書かない区間を足す。YMFM の OPL4 で、チップの初期化と同じ時刻に書いた
     最初の音が鳴らない（エンジン直でも同じ）。実機でも、初期化の直後に音を書かずに済む
   - CLOCK にあるチップのクロックを、カートリッジのクロックに替える
+  - SOURCE_CHIP にあるチップは、元のパッチのチップの名前を替える（書き込みはそのまま）
+  - SSG の区間に注記が無ければ、TP とクロックから計算した周波数を注記に書く。notes.py は注記の「◯Hz」を
+    期待する周波数にするので、注記が無いと音程を比べられない
 """
 import json, subprocess, sys
 from pathlib import Path
-from targets import TARGETS, CLOCK, LEAD_MS
+from targets import TARGETS, SOURCE_CHIP, CLOCK, LEAD_MS
 
 sys.stdout.reconfigure(encoding='utf-8')
 src = Path(sys.argv[1])
@@ -24,11 +27,26 @@ if dirty:
 (here / 'patches').mkdir(exist_ok=True)
 for chip, (name, orig, _) in TARGETS.items():
     j = json.loads((src / 'src' / 'patches' / f'{orig}.json').read_text(encoding='utf-8'))
-    c = j['chips'][chip]
+    src_chip = SOURCE_CHIP.get(chip, chip)
+    if list(j['chips']) != [src_chip]:
+        sys.exit(f'{orig}.json のチップが {src_chip} の 1 つだけではない（{", ".join(j["chips"])}）')
+    c = j['chips'][src_chip]
     changes = [f'頭に {LEAD_MS} ms の空きの区間を足した']
+    if src_chip != chip:
+        changes.append(f'チップを {src_chip} から {chip} に替えた')
+        j['chips'] = {chip: c}
     if chip in CLOCK:
         changes.append(f'clock を {c["clock"]} から {CLOCK[chip]} に替えた')
         c['clock'] = CLOCK[chip]
+    if src_chip == 'SSG' and any('_comment' not in ch for ch in c['channels']):
+        for ch in c['channels']:
+            if '_comment' in ch:
+                continue
+            regs = {int(w['reg'], 16): int(w['val'], 16) for w in ch['init']}
+            n = ch['ch']
+            tp = regs[2 * n] | (regs[2 * n + 1] & 0x0F) << 8
+            ch['_comment'] = f'CH {"ABC"[n]} TP=0x{tp:03X} ({c["clock"] / (16 * tp):.1f}Hz)'
+        changes.append('注記の無い区間に、TP とクロックから計算した周波数を書いた')
     lead = {'ch': 99, '_comment': 'lead (silence)', 'init': [], 'key_on': [], 'key_off': [],
             'note_ms': LEAD_MS, 'rest_ms': 0}
     c['channels'] = [lead] + c['channels']

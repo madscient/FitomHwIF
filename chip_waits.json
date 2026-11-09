@@ -42,6 +42,22 @@
       "after_address_us": 1, "after_data_us": 1
     },
     { "chip": "SCC",  "after_address_us": 0, "after_data_us": 0 },
-    { "chip": "SCCP", "after_address_us": 0, "after_data_us": 0 }
+    { "chip": "SCCP", "after_address_us": 0, "after_data_us": 0 },
+    {
+      "chip": "OPLLEX",
+      "_comment": "Y8960 の OPLL 部。資料に待ちの記述が無い。互換の元の YM2413 の値を置いた (互換のコアが同じ待ちを要るかは確かめていない)",
+      "after_address_us": 4, "after_data_us": 24
+    },
+    {
+      "chip": "OPL2EX",
+      "_comment": "Y8960 の OPL2 部 (YM3812 + ADPCM-B)。資料に待ちの記述が無い。同じ系列の Y8950 の FM 部の値を、ADPCM のレジスタにも置いた",
+      "after_address_us": 4, "after_data_us": 24
+    },
+    {
+      "chip": "SSGEX",
+      "_comment": "Y8960 の SSG 部。資料に待ちの記述が無い。SSG と同じ値",
+      "after_address_us": 1, "after_data_us": 1
+    },
+    { "chip": "SCCEX", "after_address_us": 0, "after_data_us": 0 }
   ]
 }

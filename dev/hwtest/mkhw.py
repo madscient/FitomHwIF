@@ -3,13 +3,13 @@
     py mkhw.py RUN_DIR --port COMn --cartridge NAME [--chip CHIP ...] [--cartridge-slot 1] [--repos DIR]
 
 NAME は msxgca_cartridges.json の name（MSE+FM-PAC、MSE+FS-CA1、MoonSound など）。
-鳴らすチップは、省くと MSE のもの（名前が MSE/ で始まる）を除いたすべて。MSE 単体では、パッチのあるチップすべて。
+鳴らすチップは 1 回に 1 つ（notes.py は 1 つのパッチの区間を測る）。省くと、MSE のもの（名前が MSE/ で始まる）を
+除いたチップ。MSE 単体では、パッチのあるチップ。それが 2 つ以上あれば止まるので、--chip で選ぶ。
 --chip には、チップの名前（MSE/OPLL など）か、カートリッジに 1 つしかない種類（OPLL など）を書く。
-FMEngineTest はチップの種類でデバイスを開くので、同じ種類のチップは 1 回に 1 つだけ。
 カートリッジは 1 回に 1 本。--port は必須（省くと fitom_hw.dll が VID:PID で MGA を探して電源を入れる）。
 RUN_DIR に fitom_hw.dll と隣のファイル、FMEngineTest.exe、パッチ、hw_<NAME>.json（プロファイル）、
 suite_hw_<NAME>.json を置く。スイートはリアルタイム再生（fitom_hw.dll はオフライン描画を持たない）。
-FM-PAC と FS-CA1 のチップには、先頭の空き（lead）を 3000ms に延ばしたパッチを書く（--lead-ms で変える）。
+FM-PAC・FS-CA1・Y8960 のチップには、先頭の空き（lead）を 3000ms に延ばしたパッチを書く（--lead-ms で変える）。
 
 HWPlugin_Open の JSON には port を書かず、インターフェースの番号で開く（プロファイルに 1 つだけ置く）。
 Open の port は、コントローラが返すポート名と文字列で比べるので、表記が違うと開けないため。
@@ -31,6 +31,9 @@ ROOT = HERE.parents[1]
 # 電源を入れてから音が出口に届くまでの間を、プラグインは待たない。先頭の空き (lead) を延ばして吸収する。
 # FM-PAC は約 1.5 秒、FS-CA1 は約 2.2 秒 (この間は約 49dB 絞られる。書き込みは届く)
 LEAD_MS = {'FM-PAC/OPLL': 3000, 'FS-CA1/Y8950': 3000}
+# カートリッジのチップ (MSE のものを除く) すべてに延ばすもの。Y8960 は電源を入れると Flash から SRAM へ BIOS を写し、
+# その間に書いたものが届くかは確かめていない (MGA は /WAIT を見ない)
+LEAD_MS_CARTRIDGE = {'Y8960': 3000, 'MSE+Y8960': 3000}
 
 # 実行物を組むときの入力（リポジトリの中のパスの頭）。その実行物を組み直させるファイルだけを書く。
 # 組み直させないファイル（文書、試験、FMEngineTest の src/patches/）を入れると、組み直しても実行物の日時が
@@ -130,9 +133,8 @@ def main():
         chips = [c for c in cart['chips'] if not chip_name(c).startswith('MSE/')]
         if not chips:
             chips = [c for c in cart['chips'] if c['chip'] in TARGETS]
-    kinds = [c['chip'] for c in chips]
-    if len(set(kinds)) != len(kinds):
-        sys.exit(f'同じ種類のチップを 2 つ選んでいる（{", ".join(chip_name(c) for c in chips)}）。--chip で 1 つにする')
+    if len(chips) != 1:
+        sys.exit(f'鳴らすチップは 1 回に 1 つ（{", ".join(chip_name(c) for c in chips) or "無い"}）。--chip で選ぶ')
 
     fmt = repos / 'FMEngineTest'
     fmt_bin = fmt / 'build' / 'bin' / 'Release'
@@ -180,7 +182,11 @@ def main():
             sys.exit(f'{chip}: パッチの clock {pj["chips"][chip]["clock"]} がカートリッジの {clock} と違う。'
                      'FMEngineTest はこのチップを飛ばす')
         dst = run / 'patches' / f'{patch}.json'
-        lead_ms = a.lead_ms if a.lead_ms is not None else LEAD_MS.get(chip_name(c))
+        lead_ms = a.lead_ms
+        if lead_ms is None:
+            lead_ms = LEAD_MS.get(chip_name(c))
+        if lead_ms is None and not chip_name(c).startswith('MSE/'):
+            lead_ms = LEAD_MS_CARTRIDGE.get(cart['name'])
         if lead_ms is None:
             shutil.copy2(HERE / 'patches' / f'{patch}.json', dst)
         else:

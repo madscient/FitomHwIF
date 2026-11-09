@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <tuple>
 #include <utility>
 
 using hw::BusSpace;
@@ -92,12 +93,12 @@ TEST_CASE("presets: every listed cartridge parses")
 {
     CartridgeCatalog cat = presets();
     const char* names[] = {"MoonSound", "MSE", "MSE+FM-PAC", "MSE+FS-CA1", "MSE+SFG-01", "MSE+SFG-05",
-                           "MSE+Makoto", "MSE+MoonSound", "MSE+SCC", "MSE+SCC+"};
+                           "MSE+Makoto", "MSE+MoonSound", "MSE+SCC", "MSE+SCC+", "Y8960", "MSE+Y8960"};
     for (const char* name : names) {
         INFO(name);
         CHECK(cat.find(name) != nullptr);
     }
-    CHECK(cat.cartridges().size() == 10);
+    CHECK(cat.cartridges().size() == 12);
     // MSE 単体だけが SCHK を要求しない（SW1-2 を短絡しないので、MGA が検出しない）
     for (const auto& d : cat.cartridges()) {
         INFO(d.name);
@@ -121,7 +122,7 @@ TEST_CASE("presets: register map of each cartridge")
 
     // MSE の 2 チップはどの組み合わせでも同じ
     for (const char* name : {"MSE", "MSE+FM-PAC", "MSE+FS-CA1", "MSE+SFG-01", "MSE+SFG-05",
-                             "MSE+Makoto", "MSE+MoonSound", "MSE+SCC", "MSE+SCC+"}) {
+                             "MSE+Makoto", "MSE+MoonSound", "MSE+SCC", "MSE+SCC+", "MSE+Y8960"}) {
         INFO(name);
         const auto& opll = chipOf(name, "MSE/OPLL");
         CHECK(opll.chip == "OPLL");
@@ -169,6 +170,37 @@ TEST_CASE("presets: register map of each cartridge")
 
     CHECK(chipOf("MSE+SCC", "SCC").ports.at(0).address == 0x9800);
     CHECK(chipOf("MSE+SCC+", "SCCP").ports.at(0).address == 0xB800);
+
+    // Y8960 は MSE の OPLL と I/O が重なるので、どの構成でもメモリの窓で書く
+    for (const char* name : {"Y8960", "MSE+Y8960"}) {
+        INFO(name);
+        const auto* d = cat.find(name);
+        REQUIRE(d->init.size() == 1);
+        CHECK(d->init[0].space == BusSpace::Mem);
+        CHECK(d->init[0].address == 0x9000);
+        CHECK(d->init[0].data == 0x3F);
+        const std::tuple<const char*, uint16_t, uint16_t> latches[] = {
+            {"OPLLEX", 0x7FF4, 0x7FF5}, {"OPL2EX", 0x7FF2, 0x7FF3}, {"SSGEX", 0x7FF0, 0x7FF1},
+            {"OPM", 0x7FFB, 0x7FFC}};
+        for (const auto& [chip, address, data] : latches) {
+            INFO(chip);
+            const auto& c = chipOf(name, chip);
+            REQUIRE(c.ports.size() == 1);
+            CHECK(c.ports[0].kind == hw::ChipPort::Kind::Latch);
+            CHECK(c.ports[0].space == BusSpace::Mem);
+            CHECK(c.ports[0].address == address);
+            CHECK(c.ports[0].data == data);
+        }
+        // SCCEX の定位 (FITOM のチップ基準の 100h-104h) は、ポート 1 の窓
+        const auto& scc = chipOf(name, "SCCEX");
+        REQUIRE(scc.ports.size() == 2);
+        CHECK(scc.ports[0].kind == hw::ChipPort::Kind::Window);
+        CHECK(scc.ports[0].address == 0x9800);
+        CHECK(scc.ports[0].size == 0x100);
+        CHECK(scc.ports[1].kind == hw::ChipPort::Kind::Window);
+        CHECK(scc.ports[1].address == 0x9900);
+        CHECK(scc.ports[1].size == 0x05);
+    }
 }
 
 TEST_CASE("presets: clocks, with and without the profile's slot_clock")
@@ -197,6 +229,19 @@ TEST_CASE("presets: clocks, with and without the profile's slot_clock")
     CHECK(clockOf("MSE+MoonSound", "OPL4", 4000000) == 33868800);
     CHECK(clockOf("MoonSound", "OPL4", 0) == 33868800);
     CHECK_FALSE(cat.find("MoonSound")->usesSlotClock());
+    // Y8960 は自前のクロック。SSG 部には YM2149 のクロック (単体の SSG と同じ意味) を渡す
+    for (const char* cart : {"Y8960", "MSE+Y8960"}) {
+        INFO(cart);
+        for (int slotClock : {0, 4000000}) {
+            CHECK(clockOf(cart, "OPLLEX", slotClock) == 3579545);
+            CHECK(clockOf(cart, "OPL2EX", slotClock) == 3579545);
+            CHECK(clockOf(cart, "SSGEX", slotClock) == 1789772);
+            CHECK(clockOf(cart, "SCCEX", slotClock) == 3579545);
+            CHECK(clockOf(cart, "OPM", slotClock) == 3579545);
+        }
+    }
+    CHECK_FALSE(cat.find("Y8960")->usesSlotClock());
+    CHECK(clockOf("MSE+Y8960", "MSE/OPLL", 4000000) == 4000000);
 }
 
 TEST_CASE("catalog: a chip is chosen by its name, or by its type when only one has it")
@@ -534,6 +579,25 @@ TEST_CASE("window: SCC and SCC+ write base + register in their MGA slots")
     CHECK(w[3].slot == 1);
     CHECK(isWrite(w[4], true, 0xB8AF, 0x1F));
     CHECK(w[4].slot == 2);
+}
+
+TEST_CASE("window: the Y8960 SCC's panpots are the window on port 1")
+{
+    auto f = std::make_shared<FakeMga>();
+    CartridgeCatalog cat = presets();
+    auto c = open(f, {slotOf(cat, "Y8960", "SCCEX")});
+    auto init = writes(*f);
+    REQUIRE(init.size() == 1);
+    CHECK(isWrite(init[0], true, 0x9000, 0x3F));
+
+    c->write(0, 0x8F, 0x1F, 0);
+    c->write(0, 0x04, 0xFF, 1);
+    CHECK_THROWS_AS(c->write(0, 0x05, 0x80, 1), hw::HWError);
+    c->flush();
+    auto w = writes(*f);
+    REQUIRE(w.size() == 3);
+    CHECK(isWrite(w[1], true, 0x988F, 0x1F));
+    CHECK(isWrite(w[2], true, 0x9904, 0xFF));
 }
 
 TEST_CASE("window: register outside the window is rejected")

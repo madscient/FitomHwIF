@@ -126,7 +126,11 @@ MSE とパススルーのカートリッジは、合わせて 1 つのカート�
 | Makoto | 不可 | `MSE+Makoto` | |
 | MoonSound | `MoonSound` | `MSE+MoonSound` | |
 | SCC / SCC+ | 不可 | `MSE+SCC` / `MSE+SCC+` | |
+| Y8960 | `Y8960` | `MSE+Y8960` | 音は Y8960 の出力から取る。I/O は MSE の OPLL と重なるので、どの構成でもメモリの窓で書く |
 | MSE だけ | — | `MSE` | |
+
+「MGA に直接」のカートリッジも、MGA の電源で足りるかはカートリッジによる。MGA は電源の容量を超えるとスロットの電源を
+切る。直接挿して動かないときは、MSE に外部電源をつないで MSE 経由で使う。
 
 `MSE+FM-PAC` の FM-PAC は、電源を入れてから約 1.5 秒の間、書き込みが効かず、音色や発音が欠ける。
 `HWPlugin_Init` は待たないので、その直後に書くときは 3 秒ほどあけること。`HWPlugin_Reset` の後にも同じ間があるかは
@@ -226,7 +230,7 @@ MSXGCA では、スロット 1 つがカートリッジのチップ 1 つにあ�
 - `chip` の種類が 2 つ以上のチップに当たるとき (`MSE+FM-PAC` の `OPLL`) は、名前で書く。書かないと `HW_ERR_INVALID_ARG`
 
 `slot_clock` は、スロットのクロックで動くチップ (MSE の OPLL と PSG、パススルーの FM-PAC・FS-CA1・SFG・SCC) に入る。
-自前のクロックを持つチップ (Makoto の OPNA、MoonSound の OPL4) には効かない。MSE の PSG (YMZ294) は内部で 2 分周するので、
+自前のクロックを持つチップ (Makoto の OPNA、MoonSound の OPL4、Y8960 のチップ) には効かない。MSE の PSG (YMZ294) は内部で 2 分周するので、
 `HWPlugin_GetClock` は `slot_clock` の半分を返す。
 
 - 同じ `cartridge_slot` のどのスロットに書いてもよい。書かなかったスロットも、その値を使う
@@ -290,8 +294,18 @@ MSXGCA では、スロット 1 つがカートリッジのチップ 1 つにあ�
 | `MSE+MoonSound` | `MoonSound/OPL4` | `OPL4` | `MoonSound` と同じ | 33868800 Hz | なし |
 | `MSE+SCC` | `SCC/SCC` | `SCC` | メモリ 9800h + レジスタ番号 | `slot_clock` | メモリ 9000h に 3Fh |
 | `MSE+SCC+` | `SCC+/SCCP` | `SCCP` | メモリ B800h + レジスタ番号 | `slot_clock` | メモリ BFFEh に 20h、B000h に 80h |
+| `Y8960` | `OPLLEX` | `OPLLEX` | メモリ 7FF4h / 7FF5h | 3579545 Hz | メモリ 9000h に 3Fh |
+| | `OPL2EX` | `OPL2EX` | メモリ 7FF2h / 7FF3h | 3579545 Hz | |
+| | `SSGEX` | `SSGEX` | メモリ 7FF0h / 7FF1h | 1789772 Hz | |
+| | `SCCEX` | `SCCEX` | メモリ 9800h + レジスタ番号 (ポート 0)、9900h + レジスタ番号 (ポート 1。定位) | 3579545 Hz | |
+| | `OPM` | `OPM` | メモリ 7FFBh / 7FFCh | 3579545 Hz | |
+| `MSE+Y8960` | `Y8960/OPLLEX` など | `Y8960` と同じ | `Y8960` と同じ | `Y8960` と同じ | `Y8960` と同じ |
 
 書き込みの後の待ちは、このファイルには書かない。チップ名で「チップの書き込みの後の待ち」から引く。
+
+Y8960 のチップは、どれも直接の I/O を開かず、メモリの窓で書く。窓は、マッパーがリセットの状態 (互換モード) のときに出る。
+Y8960 のミキサー (音源ごとの音量とマスター音量) には書かず、リセットの値 (最大) のまま使う。`OPL2EX` の ADPCM の RAM には
+PCM のイメージを書かない。
 
 `MSE` (単体) だけ `slot_detect` が `false`。MSE は、パススルーのカートリッジが SW1-2 を短絡していればそれを上書きしないよう、
 自分では短絡しないので、MGA の `SCHK` が MSE 単体を検出しない。そのため開くときに `SCHK` を送らない。
