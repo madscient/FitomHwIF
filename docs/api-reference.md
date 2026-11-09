@@ -212,7 +212,8 @@ void write(uint8_t slot, uint8_t addr, uint8_t data, uint8_t a_high = 0) overrid
 ```cpp
 static uint8_t commandByte(uint8_t slot, uint8_t a_high);
 ```
-データ送信コマンドの 1 バイト目 (出力する CS だけを 0 にし、A1・A2 を下位 2 bit に置いた値) を返す。
+データ送信コマンドの 1 バイト目 (bit7 を 1、出力する CS だけを 0 にし、A1・A2 を下位 2 bit に置いた値) を返す。
+スロット 0 は `E0h`、1 は `D0h`、2 は `B0h`。
 
 ```cpp
 void reset(unsigned int pulseUs = 10u) override;  // pulseUs 無視。初期化と同じ FFh を送り、"OK" か "T2" を待つ

@@ -185,11 +185,12 @@ public:
         writeBytes(buf, 3);
     }
 
-    // bit7 は仕様書どおり 0 にする。SPFMPlayer は bit7 を立てた E0h・D0h・B0h を送っている
+    // bit7 は仕様書では 0 だが、1 にする。3000000 bps の版は 0 だと書き込みを受け付けない (実機で確かめた)。
+    // SPFMPlayer (塔の作者の道具) も、速さによらず bit7 を立てた E0h・D0h・B0h を送っている
     static uint8_t commandByte(uint8_t slot, uint8_t a_high) {
         if (slot >= kSpfmTowerSlots)
             throw HWError("SPFMTower: slot " + std::to_string(slot) + " がありません (0〜2)");
-        return static_cast<uint8_t>(kSpfmTowerChips[slot].cs | (a_high & 0x03));
+        return static_cast<uint8_t>(0x80 | kSpfmTowerChips[slot].cs | (a_high & 0x03));
     }
 
     /** @note 高速版 (1500000 bps) のファームだけが受け付ける。3000000 bps の版は確かめていない */

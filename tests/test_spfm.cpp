@@ -31,14 +31,15 @@ public:
 
 } // namespace
 
-// 期待値は SPFM インターフェース仕様書 (2015-08-26) の 3-2 の値
+// CS と A1・A2 の位置は SPFM インターフェース仕様書 (2015-08-26) の 3-2 の値。bit7 は仕様書の 0 ではなく 1:
+// SPFMPlayer は E0h・D0h・B0h を送り、3000000 bps の塔は 60h では鳴らず E0h で鳴った (2026-11-10)
 TEST_CASE("SPFM tower: the slot selects one CS and a_high goes to A1/A2")
 {
-    CHECK(hw::SPFMTower::commandByte(0, 0) == 0x60);
-    CHECK(hw::SPFMTower::commandByte(0, 1) == 0x61);  // OPNA の拡張 FM 部
-    CHECK(hw::SPFMTower::commandByte(1, 0) == 0x50);
-    CHECK(hw::SPFMTower::commandByte(2, 0) == 0x30);
-    CHECK(hw::SPFMTower::commandByte(2, 2) == 0x32);  // A2
+    CHECK(hw::SPFMTower::commandByte(0, 0) == 0xE0);
+    CHECK(hw::SPFMTower::commandByte(0, 1) == 0xE1);  // OPNA の拡張 FM 部
+    CHECK(hw::SPFMTower::commandByte(1, 0) == 0xD0);
+    CHECK(hw::SPFMTower::commandByte(2, 0) == 0xB0);
+    CHECK(hw::SPFMTower::commandByte(2, 2) == 0xB2);  // A2
     CHECK_THROWS_AS(hw::SPFMTower::commandByte(3, 0), hw::HWError);
 }
 
