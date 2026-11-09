@@ -53,8 +53,9 @@ ctest --test-dir build -C Release
 - **実機で試験したのは、MSXGCA の MSE 単体の OPLL (録音のスペクトルで確認) と、MSE+FM-PAC の FM-PAC/OPLL (電源を入れてから
   3 秒あけて書いたとき、録音で確認。4 回) と、MSE+FS-CA1 の FS-CA1/Y8950 の FM 部 (同じく 3 秒あけて書いたとき、録音で確認。
   3 回。ADPCM は試していない) と、直挿しの Y8960 の OPLLEX・OPL2EX・SSGEX・SCCEX・OPM (同じく 3 秒あけて書いたとき、録音で確認。
-  各 3 回。OPM はミキサーの 7FFDh を 20h に下げて。ADPCM と `MSE+Y8960` は試していない) だけ。ほかのインターフェースとカートリッジは
-  実機で試験したことが無く、FITOM_X 本体と接続した実績も無い。**
+  各 3 回。OPM はミキサーの 7FFDh を 20h に下げて。ADPCM と `MSE+Y8960` は試していない) と、SPFM FM の塔 (3000000 bps の版) の
+  OPNA (FM・SSG・リズム、録音で確認。3 回) だけ。ほかのインターフェースとカートリッジは実機で試験したことが無く、
+  FITOM_X 本体と接続した実績も無い。**
   実機や FITOM_X で動かないときは、既存の部分も同じ重さで疑う。疑う範囲と候補は `dev/plan.md` の
   「試験のときに疑う範囲」
 - MGA と実物のカートリッジは、このリポジトリを作業するもう一方のマシンにある。実機の試験はそちらで行う
@@ -171,7 +172,7 @@ hw::HWControllerBase          (純粋仮想: write / reset / isOpen, 共通実�
 ├── hw::RE1Controller          FT245R の非同期ビットバング — 3 つの 74HC574 に 4 bit ずつ詰め、/BSEL と /WR を動かす。1 回の書き込みは 16 バイト
 ├── hw::RE4Controller          FT2232D MCU Host Bus Emulation — チャネル A でコマンド。1 回の書き込みは 93h 1 回、/IC は 82h
 ├── hw::SPFMBase               Boost.Asio VCP シリアル
-│     ├── hw::SPFMTower        3000000 / 1500000 / 625000 bps の順に試す (SCCI と同じ)。初期化の応答は "OK" か "T2"。スロット 0〜2 は固定の構成 (kSpfmTowerChips) の CS1〜CS3
+│     ├── hw::SPFMTower        3000000 / 1500000 / 625000 bps の順に試す (SCCI と同じ)。初期化の応答は "OK" か "T2"。"T2" の版はコマンドの形を変える。書き込みの後に SCCI と同じ数の NOP を詰める。スロット 0〜2 は固定の構成 (kSpfmTowerChips) の CS1〜CS3
 │     └── hw::SPFMLight        1500000 bps 固定、"LT" 応答で確認
 ├── hw::MSXGCAController       MGA (USB CDC)。書き込みをスクリプトに直して BRCV/BSCR で送る。送受信スレッドを持つ
 └── hw::RebirthBusAdapter      RE1・RE4・SPFM Light を包み、FITOM のレジスタの書き込みをモジュールのポートの定義で直す。
@@ -397,9 +398,10 @@ FITOM_X はチップのメモリに波形を書かない (FITOM_X の `core/src/
   (FITOM_X はイメージの中の番地を先頭 0 から数える)。複数 prog への分割ロードは未実装。
 - SPFM で、実機が無いため確かめていないもの (未検証。試験はコマンドのバイトと書き込みの並びだけを見ている):
   - 応答待ちの時間切れ (200ms。非同期の読み込みを `run_for` で止めて `cancel` する)。塔の速さの判別がこれに頼る
-  - 手元の塔は 3000000 bps の版で、FFh に "T2" を返し、コマンドの bit7 が 1 の書き込みだけを受け付ける (確認済み: 1 回。
-    `E0h` で SSG が鳴り、仕様書の `60h` では鳴らなかった)。bit7 を 1 にしたプラグインで鳴らすこと、625000・1500000 bps の
-    版が bit7 が 1 の書き込みを受け付けること、3000000 bps の版での NOP (80h) は確かめていない
+  - 手元の塔は 3000000 bps の版で、FFh に "T2" を返す。SCCI と同じ形 (`(ポート << 2) | E1h・D1h・B1h`) と NOP で書く
+    プラグインで、OPNA の FM・SSG・リズムが鳴った (確認済み: 3 回の録音。`dev/plan.md` の「SPFM の仕様との照合」の
+    決めたことの 9)。確かめていないもの: 625000・1500000 bps の版 (手元に無い)、OPM と OPNB をプラグインで鳴らすこと
+    (直接書いては鳴った)、塔の OPNB の ADPCM の書き込み口
   - 塔の YM2610 の A2 側の書き込み口 (SPFM の仕様書に無い。SPFMPlayer の `vgm.cpp` の写し)
   - Linux では 625000・1500000 bps を設定できない見込み (Boost.Asio の POSIX の速度の表に無い)
   - 塔は書き込みの後の待ちを入れない。SPFMPlayer は高速版のときだけ、YM2610 の一部のレジスタの後に 80h を 1 つ挟む

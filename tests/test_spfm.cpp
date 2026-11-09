@@ -35,12 +35,49 @@ public:
 // SPFMPlayer は E0h・D0h・B0h を送り、3000000 bps の塔は 60h では鳴らず E0h で鳴った (2026-11-10)
 TEST_CASE("SPFM tower: the slot selects one CS and a_high goes to A1/A2")
 {
-    CHECK(hw::SPFMTower::commandByte(0, 0) == 0xE0);
-    CHECK(hw::SPFMTower::commandByte(0, 1) == 0xE1);  // OPNA の拡張 FM 部
-    CHECK(hw::SPFMTower::commandByte(1, 0) == 0xD0);
-    CHECK(hw::SPFMTower::commandByte(2, 0) == 0xB0);
-    CHECK(hw::SPFMTower::commandByte(2, 2) == 0xB2);  // A2
-    CHECK_THROWS_AS(hw::SPFMTower::commandByte(3, 0), hw::HWError);
+    CHECK(hw::SPFMTower::commandByte(0, 0, false) == 0xE0);
+    CHECK(hw::SPFMTower::commandByte(0, 1, false) == 0xE1);  // OPNA の拡張 FM 部
+    CHECK(hw::SPFMTower::commandByte(1, 0, false) == 0xD0);
+    CHECK(hw::SPFMTower::commandByte(2, 0, false) == 0xB0);
+    CHECK(hw::SPFMTower::commandByte(2, 2, false) == 0xB2);  // A2
+    CHECK_THROWS_AS(hw::SPFMTower::commandByte(3, 0, false), hw::HWError);
+}
+
+// "T2" の版の形は SCCI 2017-07-13 の scci.dll (x64) の塔の書き込み (RVA 0x159c7〜0x15a28) の読解：
+// (port << 2) | E1h・D1h・B1h。実機の 3000000 bps の塔で、E1h・E5h・B1h・D1h の FM が鳴った (2026-11-10)
+TEST_CASE("SPFM tower: T2 firmware sets bit0 and shifts A1/A2 by two")
+{
+    CHECK(hw::SPFMTower::commandByte(0, 0, true) == 0xE1);
+    CHECK(hw::SPFMTower::commandByte(0, 1, true) == 0xE5);
+    CHECK(hw::SPFMTower::commandByte(1, 0, true) == 0xD1);
+    CHECK(hw::SPFMTower::commandByte(2, 0, true) == 0xB1);
+    CHECK(hw::SPFMTower::commandByte(2, 2, true) == 0xB9);
+    const uint8_t t2[2] = {0x54, 0x32}, ok[2] = {0x4F, 0x4B};
+    CHECK(hw::SPFMTower::isT2Response(t2));
+    CHECK_FALSE(hw::SPFMTower::isT2Response(ok));
+}
+
+// NOP の数は SCCI 2017-07-13 の scci.dll (x64) の塔の書き込み (RVA 0x15a4e〜0x15c44) の読解。T2 は 2 倍。
+// 625000 bps では詰めない (仕様書は NOP を高速版だけのコマンドとしている)
+TEST_CASE("SPFM tower: NOPs after a write follow SCCI, doubled for T2, none at 625000 bps")
+{
+    using T = hw::SPFMTower;
+    CHECK(T::nopsFor(1500000, false, 0, 0, 0x30) == 3);   // OPNA
+    CHECK(T::nopsFor(1500000, false, 0, 1, 0x08) == 6);   // OPNA の ADPCM-B のデータ
+    CHECK(T::nopsFor(1500000, false, 0, 0, 0x10) == 8);   // OPNA のリズム
+    CHECK(T::nopsFor(1500000, false, 0, 1, 0x10) == 3);
+    CHECK(T::nopsFor(1500000, false, 0, 0, 0x08) == 3);
+    CHECK(T::nopsFor(1500000, false, 1, 0, 0x08) == 4);   // OPM
+    CHECK(T::nopsFor(1500000, false, 2, 0, 0x30) == 3);   // OPNB
+    CHECK(T::nopsFor(1500000, false, 2, 1, 0x00) == 8);   // OPNB の ADPCM-A のキー
+    CHECK(T::nopsFor(1500000, false, 2, 1, 0x01) == 3);
+    CHECK(T::nopsFor(1500000, false, 2, 2, 0x00) == 0);   // OPNB の A2 側
+    CHECK(T::nopsFor(3000000, true, 0, 0, 0x30) == 6);
+    CHECK(T::nopsFor(3000000, true, 0, 0, 0x10) == 16);
+    CHECK(T::nopsFor(3000000, true, 1, 0, 0x08) == 8);
+    CHECK(T::nopsFor(3000000, true, 2, 2, 0x04) == 0);
+    CHECK(T::nopsFor(625000, false, 0, 0, 0x10) == 0);
+    CHECK(T::nopsFor(625000, false, 1, 0, 0x08) == 0);
 }
 
 // 速さの順は SCCI 2017-07-13 の scci.dll (x64) の塔の開き方 (3000000、1500000、625000 の順に詰めた表を添字で回す)。

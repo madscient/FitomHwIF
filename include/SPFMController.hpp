@@ -7,7 +7,7 @@
  * 対応ハードウェア:
  *   - SPFM FM の塔（通常版）: 625000 bps
  *   - SPFM FM の塔（高速版）: 1500000 bps
- *   - SPFM FM の塔（3000000 bps の版）: 仕様書に無い。初期化の応答が "T2"
+ *   - SPFM FM の塔（3000000 bps の版）: 仕様書に無い。初期化の応答が "T2" で、書き込みのコマンドの形が違う
  *   - SPFM Light FM の台   : 1500000 bps
  */
 
@@ -169,11 +169,14 @@ public:
 
     [[nodiscard]] uint32_t baud() const noexcept { return baud_; }
 
+    [[nodiscard]] bool isT2() const noexcept { return t2_; }
+
     // 初期化 (FFh) の 2 バイトの応答。"OK" は仕様書の値、"T2" は 3000000 bps の版の値 (仕様書に無い)。
-    // SCCI は速さによらず両方を受け付け、どちらだったかで振る舞いを変えない
+    // SCCI は速さによらず両方を受け付け、"T2" のときだけ書き込みの形と NOP の数を変える
     static bool isInitResponse(const uint8_t r[2]) {
-        return (r[0] == 'O' && r[1] == 'K') || (r[0] == 'T' && r[1] == '2');
+        return (r[0] == 'O' && r[1] == 'K') || isT2Response(r);
     }
+    static bool isT2Response(const uint8_t r[2]) { return r[0] == 'T' && r[1] == '2'; }
 
     /**
      * @param slot    kSpfmTowerChips の添字 (0〜2)
@@ -181,29 +184,68 @@ public:
      */
     void write(uint8_t slot, uint8_t addr, uint8_t data,
                uint8_t a_high = 0) override {
-        const uint8_t buf[3] = {commandByte(slot, a_high), addr, data};
-        writeBytes(buf, 3);
+        uint8_t buf[3 + kMaxNops];
+        buf[0] = commandByte(slot, a_high, t2_);
+        buf[1] = addr;
+        buf[2] = data;
+        const unsigned nops = nopsFor(baud_, t2_, slot, a_high, addr);
+        std::fill(buf + 3, buf + 3 + nops, uint8_t(0x80));
+        writeBytes(buf, 3 + nops);
     }
 
-    // bit7 は仕様書では 0 だが、1 にする。3000000 bps の版は 0 だと書き込みを受け付けない (実機で確かめた)。
-    // SPFMPlayer (塔の作者の道具) も、速さによらず bit7 を立てた E0h・D0h・B0h を送っている
-    static uint8_t commandByte(uint8_t slot, uint8_t a_high) {
+    // bit7 は仕様書では 0 だが、1 にする。SPFMPlayer (塔の作者の道具) も速さによらず E0h・D0h・B0h を送り、
+    // 3000000 bps の版は 0 だと書き込みを受け付けない (実機で確かめた)。
+    // "T2" の版は bit0 を立て、A1・A2 を 2 bit 左に置く (SCCI の scci.dll の塔の書き込みの読解。この形でないと
+    // OPN 系の FM のレジスタに書けず、SSG と OPM には書けた。実機で確かめた)
+    static uint8_t commandByte(uint8_t slot, uint8_t a_high, bool t2) {
         if (slot >= kSpfmTowerSlots)
             throw HWError("SPFMTower: slot " + std::to_string(slot) + " がありません (0〜2)");
-        return static_cast<uint8_t>(0x80 | kSpfmTowerChips[slot].cs | (a_high & 0x03));
+        const uint8_t port = a_high & 0x03;
+        return static_cast<uint8_t>(0x80 | kSpfmTowerChips[slot].cs | (t2 ? (0x01 | (port << 2)) : port));
     }
 
-    /** @note 高速版 (1500000 bps) のファームだけが受け付ける。3000000 bps の版は確かめていない */
+    // 書き込みの後に詰める NOP (80h) の数。数は SCCI の scci.dll の塔の書き込みと同じで、"T2" の版は 2 倍。
+    // NOP は仕様書では高速版のファームだけが受け付けるので、625000 bps では詰めない (SPFMPlayer も 1500000 bps
+    // のときだけ詰める。SCCI は "T2" でない版の全部に詰める)
+    static unsigned nopsFor(uint32_t baud, bool t2, uint8_t slot, uint8_t a_high, uint8_t addr) {
+        if (baud < 1500000) return 0;
+        unsigned n = 0;
+        switch (slot) {
+        case 0:  // OPNA。ポート 1 の 08h は ADPCM-B のデータ、ポート 0 の 10h はリズム
+            n = 3;
+            if (a_high == 1 && addr == 0x08) n += 3;
+            if (a_high == 0 && addr == 0x10) n += 5;
+            break;
+        case 1:  // OPM
+            n = 4;
+            break;
+        case 2:  // OPNB。ポート 2 は A2 側のメモリの書き込み口、ポート 1 の 00h は ADPCM-A のキー
+            if (a_high == 2) return 0;
+            n = 3;
+            if (a_high == 1 && addr == 0x00) n += 5;
+            break;
+        default:
+            break;
+        }
+        return t2 ? 2 * n : n;
+    }
+
+    /** @note 高速版 (1500000 bps) と 3000000 bps の版が受け付ける (3000000 bps は SCCI が詰めていることから) */
     void nop() { writeByte(0x80); }
 
 private:
+    static constexpr unsigned kMaxNops = 16;
+
     uint32_t baud_ = 0;
+    bool     t2_   = false;
 
     bool handshake() {
         discardInput();
         writeByte(0xff);
         uint8_t resp[2] = {};
-        return readExactFor(resp, 2, kResponseTimeout) && isInitResponse(resp);
+        if (!readExactFor(resp, 2, kResponseTimeout) || !isInitResponse(resp)) return false;
+        t2_ = isT2Response(resp);
+        return true;
     }
 
     bool tryInit(const std::string& portName, uint32_t baud) {

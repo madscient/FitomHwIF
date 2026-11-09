@@ -208,18 +208,28 @@ SPFMTower(const std::string& portName, uint32_t baud);
 void write(uint8_t slot, uint8_t addr, uint8_t data, uint8_t a_high = 0) override;
 ```
 `slot` は `kSpfmTowerChips` の添字 (0〜2)。それ以外は `hw::HWError`。`a_high` の bit0=A1, bit1=A2 (OPNA 拡張 FM 部アクセス時に使用)。
+コマンド・レジスタ・値の 3 バイトの後に、`nopsFor` の数の NOP (80h) を続けて送る。
 
 ```cpp
-static uint8_t commandByte(uint8_t slot, uint8_t a_high);
+static uint8_t commandByte(uint8_t slot, uint8_t a_high, bool t2);
 ```
-データ送信コマンドの 1 バイト目 (bit7 を 1、出力する CS だけを 0 にし、A1・A2 を下位 2 bit に置いた値) を返す。
-スロット 0 は `E0h`、1 は `D0h`、2 は `B0h`。
+データ送信コマンドの 1 バイト目を返す。`t2` が `false` なら、bit7 を 1、出力する CS だけを 0 にし、A1・A2 を下位 2 bit に置いた値
+(スロット 0 は `E0h`、1 は `D0h`、2 は `B0h`)。`t2` が `true` (初期化の応答が `"T2"` の版) なら、bit0 を 1 にし、A1・A2 を 2 bit 左に置く
+(スロット 0 は `E1h`、ポート 1 は `E5h`、1 は `D1h`、2 は `B1h`)。
+
+```cpp
+static unsigned nopsFor(uint32_t baud, bool t2, uint8_t slot, uint8_t a_high, uint8_t addr);
+```
+書き込みの後に詰める NOP の数。OPNA は 3 (ポート 1 の 08h で +3、ポート 0 の 10h で +5)、OPM は 4、OPNB は 3 (ポート 2 は 0、
+ポート 1 の 00h で +5)。`t2` なら 2 倍。`baud` が 1500000 未満なら 0。
 
 ```cpp
 void reset(unsigned int pulseUs = 10u) override;  // pulseUs 無視。初期化と同じ FFh を送り、"OK" か "T2" を待つ
-void nop();                                         // NOP コマンド送信 (高速版 1500000 bps のみ有効)
+void nop();                                         // NOP コマンド送信 (1500000 bps と 3000000 bps の版)
 uint32_t baud() const noexcept;                     // 開けた速さ
+bool isT2() const noexcept;                         // 初期化の応答が "T2" だったか
 static bool isInitResponse(const uint8_t r[2]);     // 初期化の 2 バイトの応答が "OK" か "T2" か
+static bool isT2Response(const uint8_t r[2]);       // 初期化の 2 バイトの応答が "T2" か
 ```
 FFh を送る前に、受信バッファに残ったバイトを捨てる。
 
