@@ -328,7 +328,7 @@ Makoto、SFG-01/05 とそれらの互換機。続く指示で SCC と SCC+（SNA
       `doc/fork/y8960/hardware-notes.md` の 3・4・6 章（xlsx と RTL の読解の記録）
     - クロックは自前（3579545 Hz。SSGEX は 1789772 Hz）。SSG のクロックは同じ兄弟の `level/tones.txt` の計算（1789772.5 Hz）。
       SSGEX に渡すのは SSG ブロックの動作クロックそのもの（FITOM_X の `core/src/DeviceFactory.cpp` の `DEVICE_SSGEX` の注記）
-    - ミキサー（7FF7h〜7FFEh）には書かず、リセットの値（最大）のまま使う。部位ごとのゲインとマスターボリュームは未決事項のまま。
+    - ミキサー（7FF7h〜7FFAh・7FFDh・7FFEh）には書かず、リセットの値（最大）のまま使う。部位ごとのゲインとマスターボリュームは未決事項のまま。
       OPL2EX の ADPCM の RAM（256KB）には書かない（`hw::chipMemories` に OPL2EX が無い。`adpcm_ram_kb` も書かない）。
       System Controller（I/O 40h〜4Fh）と MSX-TIMER には触れない
     - `chip_waits.json` に OPLLEX・OPL2EX・SSGEX・SCCEX の項を足した。試験 `chip waits presets: every MSXGCA chip has its own
@@ -430,7 +430,7 @@ Makoto、SFG-01/05 とそれらの互換機。続く指示で SCC と SCC+（SNA
 
 - `HWPlugin_GetLatencySamples` は物理チップとして 0 を返している。MGA には数 ms の遅れがある見込み（推測：
   USB の往復とスクリプトの貯め方から）。返す値を変えるかは、実機で遅れを測ってから決める
-- 次の段の Y8960 は、ミキサーに音量のレジスタ（7FF7h〜7FFEh。`../openMSX_Y8960` の
+- 次の段の Y8960 は、ミキサーに音量のレジスタ（7FF7h〜7FFAh・7FFDh・7FFEh。`../openMSX_Y8960` の
   `doc/fork/y8960/hardware-notes.md` の 3 章）を持つ。`CLAUDE.md` の TODO にある、部位ごとのゲインと
   マスターボリュームを実装しない前提（「調整できるインターフェースが無いこと」）が崩れる。Y8960 に
   入る前に、どちらを実装するかを決める。→ 2026-11-09 に、決めないまま Y8960 の定義を足した（決めたことの 17）。
