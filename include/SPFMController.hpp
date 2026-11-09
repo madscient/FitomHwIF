@@ -7,6 +7,7 @@
  * 対応ハードウェア:
  *   - SPFM FM の塔（通常版）: 625000 bps
  *   - SPFM FM の塔（高速版）: 1500000 bps
+ *   - SPFM FM の塔（3000000 bps の版）: 仕様書に無い。初期化の応答が "T2"
  *   - SPFM Light FM の台   : 1500000 bps
  */
 
@@ -19,6 +20,10 @@
 #include <chrono>
 #include <iterator>
 #include <string>
+
+#ifndef _WIN32
+#include <termios.h>
+#endif
 
 namespace hw {
 
@@ -41,6 +46,10 @@ inline constexpr SPFMTowerChip kSpfmTowerChips[] = {
 };
 
 inline constexpr std::size_t kSpfmTowerSlots = sizeof(kSpfmTowerChips) / sizeof(kSpfmTowerChips[0]);
+
+// 塔のファームの版ごとの速さ。開くときは上から順に試す。順は SCCI (scci.dll) の塔の開き方と同じ。
+// 3000000 は仕様書に無い (ファームが公開されておらず、仕様書の後に足された版とみている)
+inline constexpr uint32_t kSpfmTowerBauds[] = {3000000, 1500000, 625000};
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SPFMBase
@@ -108,6 +117,15 @@ protected:
         ++bytesSent_;
     }
 
+    // 前に試した速さで返った化けたバイトが残っていると、次の応答の読みがずれる (SCCI も送る前に読み捨てる)
+    void discardInput() {
+#ifdef _WIN32
+        ::PurgeComm(port_.native_handle(), PURGE_RXCLEAR);
+#else
+        ::tcflush(port_.native_handle(), TCIFLUSH);
+#endif
+    }
+
     void writeBytes(const uint8_t* buf, std::size_t len) {
         boost::asio::write(port_, boost::asio::buffer(buf, len));
         bytesSent_ += len;
@@ -123,12 +141,15 @@ protected:
 class SPFMTower final : public SPFMBase {
 public:
     explicit SPFMTower(const std::string& portName) {
-        if (!tryInit(portName, 625000))
-            if (!tryInit(portName, 1500000))
-                throw HWError("SPFMTower: 接続に失敗しました: " + portName);
+        for (uint32_t b : kSpfmTowerBauds)
+            if (tryInit(portName, b)) return;
+        throw HWError("SPFMTower: 接続に失敗しました: " + portName);
     }
 
     SPFMTower(const std::string& portName, uint32_t baud) {
+        if (std::find(std::begin(kSpfmTowerBauds), std::end(kSpfmTowerBauds), baud) == std::end(kSpfmTowerBauds))
+            throw HWError("SPFMTower: 塔の速さではありません: " + std::to_string(baud));
+        baud_ = baud;
         openPort(portName, baud);
         reset();
     }
@@ -142,8 +163,16 @@ public:
 
     /** @note pulseUs は無視 (ソフトウェアコマンド方式) */
     void reset(unsigned int /*pulseUs*/ = 10u) override {
-        if (!command(0xff, "OK"))
+        if (!handshake())
             throw HWError("SPFMTower: リセットの応答がありません");
+    }
+
+    [[nodiscard]] uint32_t baud() const noexcept { return baud_; }
+
+    // 初期化 (FFh) の 2 バイトの応答。"OK" は仕様書の値、"T2" は 3000000 bps の版の値 (仕様書に無い)。
+    // SCCI は速さによらず両方を受け付け、どちらだったかで振る舞いを変えない
+    static bool isInitResponse(const uint8_t r[2]) {
+        return (r[0] == 'O' && r[1] == 'K') || (r[0] == 'T' && r[1] == '2');
     }
 
     /**
@@ -163,10 +192,19 @@ public:
         return static_cast<uint8_t>(kSpfmTowerChips[slot].cs | (a_high & 0x03));
     }
 
-    /** @note 高速版 (1500000 bps) のファームだけが受け付ける */
+    /** @note 高速版 (1500000 bps) のファームだけが受け付ける。3000000 bps の版は確かめていない */
     void nop() { writeByte(0x80); }
 
 private:
+    uint32_t baud_ = 0;
+
+    bool handshake() {
+        discardInput();
+        writeByte(0xff);
+        uint8_t resp[2] = {};
+        return readExactFor(resp, 2, kResponseTimeout) && isInitResponse(resp);
+    }
+
     bool tryInit(const std::string& portName, uint32_t baud) {
         try {
             if (port_.is_open()) {
@@ -174,7 +212,9 @@ private:
                 port_.close(ec);
             }
             openPort(portName, baud);
-            return command(0xff, "OK");
+            if (!handshake()) return false;
+            baud_ = baud;
+            return true;
         } catch (...) { return false; }
     }
 };

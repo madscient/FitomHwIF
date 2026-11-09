@@ -42,6 +42,26 @@ TEST_CASE("SPFM tower: the slot selects one CS and a_high goes to A1/A2")
     CHECK_THROWS_AS(hw::SPFMTower::commandByte(3, 0), hw::HWError);
 }
 
+// 速さの順は SCCI 2017-07-13 の scci.dll (x64) の塔の開き方 (3000000、1500000、625000 の順に詰めた表を添字で回す)。
+// 625000・1500000 と "OK" は SPFM インターフェース仕様書 (2015-08-26) の値。3000000 と "T2" は仕様書に無く、
+// scci.dll の応答の比べ方 ('O' 'K' の次に 'T' '2') と、実機の塔が 3000000 bps で返した 54h 32h (2026-11-10) で確かめた
+TEST_CASE("SPFM tower: speeds are tried in SCCI's order, and both OK and T2 open the tower")
+{
+    REQUIRE(std::size(hw::kSpfmTowerBauds) == 3);
+    CHECK(hw::kSpfmTowerBauds[0] == 3000000);
+    CHECK(hw::kSpfmTowerBauds[1] == 1500000);
+    CHECK(hw::kSpfmTowerBauds[2] == 625000);
+
+    const uint8_t ok[2] = {0x4F, 0x4B}, t2[2] = {0x54, 0x32};
+    CHECK(hw::SPFMTower::isInitResponse(ok));
+    CHECK(hw::SPFMTower::isInitResponse(t2));
+    const uint8_t lt[2] = {0x4C, 0x54}, tk[2] = {0x54, 0x4B}, o2[2] = {0x4F, 0x32}, fb[2] = {0x66, 0xFB};
+    CHECK_FALSE(hw::SPFMTower::isInitResponse(lt));  // SPFM Light の応答
+    CHECK_FALSE(hw::SPFMTower::isInitResponse(tk));
+    CHECK_FALSE(hw::SPFMTower::isInitResponse(o2));
+    CHECK_FALSE(hw::SPFMTower::isInitResponse(fb));  // 3000000 bps の塔に 2000000 bps で送ったときに返ったもの
+}
+
 TEST_CASE("SPFM tower: the chips are fixed by the board")
 {
     REQUIRE(hw::kSpfmTowerSlots == 3);

@@ -192,17 +192,17 @@ FT2232D を MCU Host Bus Emulation モード (`BITMODE_MCU`) で使う。この�
 ### `hw::SPFMTower`
 
 **ヘッダ:** `SPFMController.hpp`  
-**対象ハードウェア:** SPFM FM の塔 (通常版 625000 bps / 高速版 1500000 bps)
+**対象ハードウェア:** SPFM FM の塔 (通常版 625000 bps / 高速版 1500000 bps / 3000000 bps の版)
 
 ```cpp
 explicit SPFMTower(const std::string& portName);
 ```
-自動ボーレート判別 (625000 → 1500000 bps の順) でオープンし初期化する。
+3000000 → 1500000 → 625000 bps の順に試してオープンし初期化する。初期化の応答が `"OK"` か `"T2"` なら開けたとする。
 
 ```cpp
 SPFMTower(const std::string& portName, uint32_t baud);
 ```
-ボーレートを明示してオープンする。`baud` は `625000` または `1500000`。
+ボーレートを明示してオープンする。`baud` は `3000000`・`1500000`・`625000` のどれか。ほかの値は `hw::HWError`。
 
 ```cpp
 void write(uint8_t slot, uint8_t addr, uint8_t data, uint8_t a_high = 0) override;
@@ -215,9 +215,12 @@ static uint8_t commandByte(uint8_t slot, uint8_t a_high);
 データ送信コマンドの 1 バイト目 (出力する CS だけを 0 にし、A1・A2 を下位 2 bit に置いた値) を返す。
 
 ```cpp
-void reset(unsigned int pulseUs = 10u) override;  // pulseUs 無視
-void nop();                                         // NOP コマンド送信 (高速版のみ有効)
+void reset(unsigned int pulseUs = 10u) override;  // pulseUs 無視。初期化と同じ FFh を送り、"OK" か "T2" を待つ
+void nop();                                         // NOP コマンド送信 (高速版 1500000 bps のみ有効)
+uint32_t baud() const noexcept;                     // 開けた速さ
+static bool isInitResponse(const uint8_t r[2]);     // 初期化の 2 バイトの応答が "OK" か "T2" か
 ```
+FFh を送る前に、受信バッファに残ったバイトを捨てる。
 
 #### 塔の構成
 
@@ -230,6 +233,11 @@ inline constexpr SPFMTowerChip kSpfmTowerChips[] = {
 };
 ```
 塔のチップ・クロック・CS は基板で決まっている。プラグインはこの表から塔のスロットを作る。
+
+```cpp
+inline constexpr uint32_t kSpfmTowerBauds[] = {3000000, 1500000, 625000};
+```
+開くときに試す速さ。この順に試す。
 
 ---
 

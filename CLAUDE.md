@@ -171,7 +171,7 @@ hw::HWControllerBase          (純粋仮想: write / reset / isOpen, 共通実�
 ├── hw::RE1Controller          FT245R の非同期ビットバング — 3 つの 74HC574 に 4 bit ずつ詰め、/BSEL と /WR を動かす。1 回の書き込みは 16 バイト
 ├── hw::RE4Controller          FT2232D MCU Host Bus Emulation — チャネル A でコマンド。1 回の書き込みは 93h 1 回、/IC は 82h
 ├── hw::SPFMBase               Boost.Asio VCP シリアル
-│     ├── hw::SPFMTower        625000 / 1500000 bps 自動判別。スロット 0〜2 は固定の構成 (kSpfmTowerChips) の CS1〜CS3
+│     ├── hw::SPFMTower        3000000 / 1500000 / 625000 bps の順に試す (SCCI と同じ)。初期化の応答は "OK" か "T2"。スロット 0〜2 は固定の構成 (kSpfmTowerChips) の CS1〜CS3
 │     └── hw::SPFMLight        1500000 bps 固定、"LT" 応答で確認
 ├── hw::MSXGCAController       MGA (USB CDC)。書き込みをスクリプトに直して BRCV/BSCR で送る。送受信スレッドを持つ
 └── hw::RebirthBusAdapter      RE1・RE4・SPFM Light を包み、FITOM のレジスタの書き込みをモジュールのポートの定義で直す。
@@ -396,7 +396,10 @@ FITOM_X はチップのメモリに波形を書かない (FITOM_X の `core/src/
 - ADPCM のメモリには、カタログのイメージ全体を prog=0 として、番地 0 から境界に寄せずに連続して書く
   (FITOM_X はイメージの中の番地を先頭 0 から数える)。複数 prog への分割ロードは未実装。
 - SPFM で、実機が無いため確かめていないもの (未検証。試験はコマンドのバイトと書き込みの並びだけを見ている):
-  - 応答待ちの時間切れ (200ms。非同期の読み込みを `run_for` で止めて `cancel` する)。塔の 625000 → 1500000 の判別がこれに頼る
+  - 応答待ちの時間切れ (200ms。非同期の読み込みを `run_for` で止めて `cancel` する)。塔の速さの判別がこれに頼る
+  - 直した後のプラグインで塔を開くこと。手元の塔は 3000000 bps の版で、FFh に "T2" を返し、プラグインを通さずに書いた
+    OPNA の SSG の 1 音が鳴った (確認済み: 1 回。録音のスペクトル)。3000000 bps の版での NOP (80h) と、OPM・OPNB・
+    YM2610 の A2 側の書き込み口は試していない
   - 塔の YM2610 の A2 側の書き込み口 (SPFM の仕様書に無い。SPFMPlayer の `vgm.cpp` の写し)
   - Linux では 625000・1500000 bps を設定できない見込み (Boost.Asio の POSIX の速度の表に無い)
   - 塔は書き込みの後の待ちを入れない。SPFMPlayer は高速版のときだけ、YM2610 の一部のレジスタの後に 80h を 1 つ挟む
