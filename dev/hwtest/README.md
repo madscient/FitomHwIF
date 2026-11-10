@@ -66,11 +66,11 @@ Python は numpy の入った 3.x で走らせる（scipy は要らない）。
 
 ## カートリッジとパッチ
 
-MoonSound と Y8960 以外は、MSX SOUND ENHANCER（MSE）のパススルースロットに挿して鳴らす（`../plan.md` の決めたことの 11）。
-MSE には外部電源をつなぎ、クロックは自前を選ぶ。録音は MSE の出力から取る。MoonSound と Y8960 は MGA に直接挿せる
+Y8960 以外は、MSX SOUND ENHANCER（MSE）のパススルースロットに挿して鳴らす（`../plan.md` の決めたことの 11）。
+MSE には外部電源をつなぎ、クロックは自前を選ぶ。録音は MSE の出力から取る。Y8960 は MGA に直接挿せる
 （MGA の電源で足りれば。足りなければ MSE 経由の定義で鳴らす）。Y8960 は音をスロットに戻さないので、どちらの構成でも
-録音は Y8960 の出力から取る。MoonSound 互換の MSXBlaster は、直挿しでは音が出ない（MGA に 12V が無い）ので `MSE+MoonSound` で
-鳴らし、録音は MSXBlaster のライン出力から取る（MSE の出力はモノラルになる）。
+録音は Y8960 の出力から取る。MoonSound（互換の MSXBlaster も）は +12V を使うので、12V の無い MGA には直接挿せない。
+`MSE+MoonSound` で鳴らし、録音は MoonSound のライン出力から取る（MSE の出力はモノラルになる）。
 
 | カートリッジ（`--cartridge`） | チップ（`--chip`） | パッチ | 対照のエンジン |
 |---|---|---|---|
@@ -78,7 +78,7 @@ MSE には外部電源をつなぎ、クロックは自前を選ぶ。録音は 
 | `MSE+FS-CA1` | Y8950 | `y8950.json` | DSAemuEngine、YMFMEngine |
 | `MSE+SFG-01`、`MSE+SFG-05` | OPM | `opm.json` | YMFMEngine、NukedEngineApi、FmGenEngine |
 | `MSE+Makoto` | OPNA | `opna.json`（8000000 Hz） | YMFMEngine、FmGenEngine |
-| `MoonSound`、`MSE+MoonSound` | OPL4（FM 部。`--test OPL4`） | `opl4.json` | YMFMEngine |
+| `MSE+MoonSound` | OPL4（FM 部。`--test OPL4`） | `opl4.json` | YMFMEngine |
 | 同上 | OPL4（AWM。`--test OPL4AWM`） | `opl4awm.json` | YMFMEngine |
 | `MSE+SCC` | SCC | `scc.json` | DSAemuEngine |
 | `MSE+SCC+` | SCCP | `sccp.json` | DSAemuEngine |
@@ -117,8 +117,7 @@ Y8960 のパッチは、元のチップ（OPLL・OPL2・SSG・SCC）のパッチ
 `--chip OPLLEX` でも選べる）。Y8960 は書き込んだ版（Config と BIOS）で振る舞いが変わる（`../../../openMSX_Y8960` の
 `doc/fork/y8960/hardware-notes.md` の冒頭の表）ので、録った結果を `../plan.md` に書くときは版を添える。
 
-MSXBlaster（MoonSound の互換機）は、I/O の番地が MoonSound と同じ（利用者の情報）なので、`MoonSound`・`MSE+MoonSound` の
-定義で鳴らす。
+MSXBlaster（MoonSound の互換機）は、I/O の番地が MoonSound と同じ（利用者の情報）なので、`MSE+MoonSound` の定義で鳴らす。
 
 ## 対照を作り直す
 

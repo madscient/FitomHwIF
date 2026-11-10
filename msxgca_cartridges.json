@@ -10,24 +10,6 @@
   ],
   "cartridges": [
     {
-      "name": "MoonSound",
-      "description": "MoonSound (YMF278B)",
-      "_comment": "ports は FM のバンク 0、FM のバンク 1、AWM の順。書く前ごとに C4h の BUSY (bit0) が落ちるのを待つ。",
-      "chips": [
-        {
-          "chip": "OPL4", "clock": 33868800,
-          "ports": [
-            { "type": "latch", "space": "io", "address": "0xC4", "data": "0xC5",
-              "busy": { "space": "io", "address": "0xC4", "mask": "0x01" } },
-            { "type": "latch", "space": "io", "address": "0xC6", "data": "0xC7",
-              "busy": { "space": "io", "address": "0xC4", "mask": "0x01" } },
-            { "type": "latch", "space": "io", "address": "0x7E", "data": "0x7F",
-              "busy": { "space": "io", "address": "0xC4", "mask": "0x01" } }
-          ]
-        }
-      ]
-    },
-    {
       "name": "MSE",
       "description": "MSX SOUND ENHANCER (YM2413B, YMZ294)",
       "_comment": "YMZ294 は MSE のクロックを内部で 2 分周する。YMZ294 は書き込み専用。YMZ294 の待ちはデータシートを読まずに置いた。MSE はパススルーのカートリッジの SW1-2 の短絡を上書きしないよう自分では短絡しないので、MGA の SCHK は MSE 単体を検出しない。",

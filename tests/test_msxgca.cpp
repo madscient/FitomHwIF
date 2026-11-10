@@ -92,13 +92,13 @@ bool isWrite(const BusOp& op, bool mem, uint16_t address, uint8_t data)
 TEST_CASE("presets: every listed cartridge parses")
 {
     CartridgeCatalog cat = presets();
-    const char* names[] = {"MoonSound", "MSE", "MSE+FM-PAC", "MSE+FS-CA1", "MSE+SFG-01", "MSE+SFG-05",
+    const char* names[] = {"MSE", "MSE+FM-PAC", "MSE+FS-CA1", "MSE+SFG-01", "MSE+SFG-05",
                            "MSE+Makoto", "MSE+MoonSound", "MSE+SCC", "MSE+SCC+", "Y8960", "MSE+Y8960"};
     for (const char* name : names) {
         INFO(name);
         CHECK(cat.find(name) != nullptr);
     }
-    CHECK(cat.cartridges().size() == 12);
+    CHECK(cat.cartridges().size() == 11);
     // MSE 単体だけが SCHK を要求しない（SW1-2 を短絡しないので、MGA が検出しない）
     for (const auto& d : cat.cartridges()) {
         INFO(d.name);
@@ -160,9 +160,8 @@ TEST_CASE("presets: register map of each cartridge")
         CHECK(chipOf(name, "OPM").ports.at(0).address == 0x3FF0);
     }
 
-    for (const char* name : {"MoonSound", "MSE+MoonSound"}) {
-        INFO(name);
-        const auto& opl4 = chipOf(name, "OPL4");
+    {
+        const auto& opl4 = chipOf("MSE+MoonSound", "OPL4");
         REQUIRE(opl4.ports.size() == 3);
         CHECK(opl4.ports[0].address == 0xC4);
         CHECK(opl4.ports[1].address == 0xC6);
@@ -233,8 +232,8 @@ TEST_CASE("presets: clocks, with and without the profile's slot_clock")
     CHECK(clockOf("MSE+Makoto", "OPNA", 0) == 8000000);
     CHECK(clockOf("MSE+Makoto", "OPNA", 4000000) == 8000000);
     CHECK(clockOf("MSE+MoonSound", "OPL4", 4000000) == 33868800);
-    CHECK(clockOf("MoonSound", "OPL4", 0) == 33868800);
-    CHECK_FALSE(cat.find("MoonSound")->usesSlotClock());
+    CHECK(clockOf("MSE+MoonSound", "OPL4", 0) == 33868800);
+    CHECK_FALSE(cat.find("Y8960")->usesSlotClock());
     // Y8960 は自前のクロック。SSG 部には YM2149 のクロック (単体の SSG と同じ意味) を渡す
     for (const char* cart : {"Y8960", "MSE+Y8960"}) {
         INFO(cart);
@@ -261,7 +260,7 @@ TEST_CASE("catalog: a chip is chosen by its name, or by its type when only one h
     CHECK(d->chipIndex("SSG") == 1);
     CHECK_THROWS_AS(d->chipIndex("OPLL"), hw::HWError);  // 2 つあって決まらない
     CHECK_THROWS_AS(d->chipIndex("OPM"), hw::HWError);
-    CHECK(cat.find("MoonSound")->chipIndex("OPL4") == 0);
+    CHECK(cat.find("MSE+MoonSound")->chipIndex("OPL4") == 2);
 }
 
 TEST_CASE("catalog: malformed definitions are rejected")
@@ -629,7 +628,7 @@ TEST_CASE("busy: reads the status until the busy bit clears")
         return 0x00;
     };
     CartridgeCatalog cat = presets();
-    auto c = open(f, {slotOf(cat, "MoonSound")});
+    auto c = open(f, {slotOf(cat, "MSE+MoonSound", "OPL4")});
     c->write(0, 0x05, 0x03, 1);
     c->flush();
     auto lk = f->lock();
@@ -648,7 +647,7 @@ TEST_CASE("busy: a chip that never clears fails the script and later writes")
     f->loopMax = 20;
     f->readHook = [](bool, uint16_t) -> uint8_t { return 0x01; };
     CartridgeCatalog cat = presets();
-    auto c = open(f, {slotOf(cat, "MoonSound")});
+    auto c = open(f, {slotOf(cat, "MSE+MoonSound", "OPL4")});
     c->write(0, 0x05, 0x03, 1);
     CHECK_THROWS_AS(c->flush(), hw::HWError);
     CHECK_FALSE(c->isOpen());

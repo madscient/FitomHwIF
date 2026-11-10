@@ -377,6 +377,14 @@ Makoto、SFG-01/05 とそれらの互換機。続く指示で SCC と SCC+（SNA
       開くカートリッジ定義、読み出しのスクリプト、偽の MGA、試験）
     - 一緒に、`loadAdpcmDelta` と `loadAdpcmOpnbA` が prog 0（イメージ全体）を境界に寄せていたのを直した（「既存のコードで
       見つけたこと」）
+20. **直挿しの `MoonSound` の定義を外す。MoonSound は `MSE+MoonSound` だけで使う**（利用者の決定、2026-11-11）。理由：MoonSound は
+    +12V を使い、MGA に 12V は無い（決めたこと 12 の「単体で使えないカートリッジの定義を置かない」に当たる）。根拠：互換の
+    MSXBlaster は、直挿しでは書き込みが届きチップも応答するのに音が出ず、MSE 経由では鳴った（「MSXGCA の実機の試験」の経緯の
+    2026-11-11）。本物の MoonSound は、利用者が基板写真（1.0 と 2.0）で判断した：MSX のスロットの端子は表側の左端から −12V、+12V と
+    並び、MoonSound は左から 2 本目の端子から配線が伸びている。2.0 の基板には 78L05 の印字もある（私の写真の読み。入力に 7V 以上が
+    要るので +12V から 5V を作っている、という推測）。前提：MGA に 12V を足した版が出ないこと。変える値段：カートリッジ定義の
+    1 エントリ、試験（`tests/test_msxgca.cpp` の数とチップの番号、`tests/test_plugin.cpp` の「直挿しの MoonSound は失敗する」）、
+    `docs/profile-reference.md` の表と例、`README.md`・`docs/README.md` の 1 文、`dev/hwtest/README.md` の表と説明
 
 ### 外に出る値（このセッションで決めたもの。変えるならプロファイルの書式・文書・プリセットに波及する）
 
@@ -386,6 +394,7 @@ Makoto、SFG-01/05 とそれらの互換機。続く指示で SCC と SCC+（SNA
 - 中間の設定ファイルのキー（`docs/profile-reference.md` の「MSXGCA」の節に書く）
 - プリセットの製品名：`MoonSound`、`MSE`、`MSE+FM-PAC`、`MSE+FS-CA1`、`MSE+SFG-01`、`MSE+SFG-05`、`MSE+Makoto`、
   `MSE+MoonSound`、`MSE+SCC`、`MSE+SCC+`（2026-11-06 に、単体の `FM-PAC` などを外して置き換えた）
+  → 2026-11-11 に `MoonSound` を外した（決めたことの 20。利用者の決定）
 - プリセットのチップの名前：`MSE/OPLL`、`MSE/SSG`、`<製品名>/<チップの種類>`（`FM-PAC/OPLL` など）
 - プロファイルの `slots[]` のキー `slot_clock`。中間の設定ファイルのキー `slot_clock`、チップの `name`・`clock_divider`、
   `clock` の値 `"slot"`（2026-11-06）
@@ -826,6 +835,10 @@ MSXGCA に挿したカートリッジを FMEngineTest で鳴らした録音を�
   → 2026-11-11：互換の MSXBlaster は、直挿しでは音が出なかった（書き込みは届き、チップは応答する。アナログの出力系に 12V を使って
   いるとみている〔利用者の見立て〕。MGA に 12V は無い〔利用者の情報〕）。`MSE+MoonSound` では鳴った。本物の MoonSound が 12V を
   使うかは確かめていない
+  → 利用者の情報（2026-11-11）：MoonSound（1.0 と 2.0）の基板写真を見る限り、+12V を使っている（スロットの左から 2 本目の端子
+  〔+12V〕から配線が伸びている）。2.0 の基板には 78L05 の印字がある（私の写真の読み。5V のレギュレータで入力に 7V 以上が要り、
+  スロットでは +12V からしか作れない、という推測。回路は追っていない）。本物の MoonSound も、MGA の直挿しでは鳴らない見込み
+  → 決めた（2026-11-11）：外す。「MSXGCA（MSXPLAYer Game Cartridge Adapter）対応」の決めたことの 20
 - MoonSound の実物は手元に無く、互換の MSXBlaster がある（利用者、2026-11-09。機能とチップ構成は MoonSound と同じ。直挿しで
   動くかは分からない）。`MoonSound`・`MSE+MoonSound` の定義のまま鳴らせるか（I/O の番地が同じか）は確かめていない。別の定義を
   足すかは、確かめてから決める。2026-11-09 の依頼（MSXBlaster のプロファイルと対照）では、定義を足さず、`MoonSound`・
@@ -1411,6 +1424,11 @@ MSXGCA に挿したカートリッジを FMEngineTest で鳴らした録音を�
     （直挿しのときの 4260Hz の線は無い）。AWM：印 0、判定できない 0、6 音とも音程が注記どおり（6/6）、定位は L・R・中央のとおり、
     全体の音程の比 1.00013。区間の大きさは対照より一様に 2〜4dB 大きい（`compare.py` は録音の利得として引く）
   - 走らせていないもの：直挿しの AWM
+  - 「MSXGCA 対応」の決めたことの 20（直挿しの `MoonSound` を外す）を入れた。確認済み：試験 79 件が通る（VS2026 の Release）。
+    判別力：足した「直挿しの `MoonSound` は `HW_ERR_INVALID_ARG`」は、外す前の定義（ソースの木の `msxgca_cartridges.json`。試験の
+    プロファイルはここを指す）では `HW_ERR_OPEN_FAILED` になって落ちた。`MoonSound` の代わりに「スロットのクロックで動くチップが
+    無いカートリッジ」の例にした `Y8960` の試験は、`slot_clock` を消すと `HW_ERR_OPEN_FAILED` になって落ちた（`slot_clock` のせいで
+    失敗していることの確かめ）。どちらも退避のコピーから戻した
 
 ---
 

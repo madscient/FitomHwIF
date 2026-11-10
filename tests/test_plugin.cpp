@@ -154,6 +154,11 @@ TEST_CASE("plugin: MSXGCA profile errors are HW_ERR_INVALID_ARG")
         CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_INVALID_ARG);
     }
     {
+        // MoonSound は +12V を使うので、12V の無い MGA に直接は挿せない
+        TempProfile p(profile(R"({ "slot": 0, "cartridge": "MoonSound" })"));
+        CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_INVALID_ARG);
+    }
+    {
         TempProfile p(profile(R"({ "slot": 0, "cartridge": "MSE+FM-PAC", "chip": "OPM" })"));
         CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_INVALID_ARG);
     }
@@ -166,20 +171,22 @@ TEST_CASE("plugin: MSXGCA profile errors are HW_ERR_INVALID_ARG")
         CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_INVALID_ARG);
     }
     {
-        TempProfile p(profile(R"({ "slot": 0, "cartridge": "MoonSound", "cartridge_slot": 3 })"));
+        TempProfile p(profile(R"({ "slot": 0, "cartridge": "MSE+MoonSound", "chip": "OPL4", "cartridge_slot": 3 })"));
         CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_INVALID_ARG);
     }
     {
-        TempProfile p(profile(R"({ "slot": 0, "cartridge": "MoonSound" }, { "slot": 1, "cartridge": "MSE+SCC", "chip": "SCC" })"));
+        TempProfile p(profile(R"({ "slot": 0, "cartridge": "MSE+MoonSound", "chip": "OPL4" },
+                                 { "slot": 1, "cartridge": "MSE+SCC", "chip": "SCC" })"));
         CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_INVALID_ARG);
     }
     {
-        TempProfile p(profile(R"({ "slot": 0, "cartridge": "MoonSound" }, { "slot": 0, "cartridge": "MoonSound" })"));
+        TempProfile p(profile(R"({ "slot": 0, "cartridge": "MSE+MoonSound", "chip": "OPL4" },
+                                 { "slot": 0, "cartridge": "MSE+MoonSound", "chip": "OPL4" })"));
         CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_INVALID_ARG);
     }
     {
-        // MoonSound にはスロットのクロックで動くチップが無い
-        TempProfile p(profile(R"({ "slot": 0, "cartridge": "MoonSound", "slot_clock": 3579545 })"));
+        // Y8960 にはスロットのクロックで動くチップが無い
+        TempProfile p(profile(R"({ "slot": 0, "cartridge": "Y8960", "chip": "OPM", "slot_clock": 3579545 })"));
         CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_INVALID_ARG);
     }
     {
@@ -203,7 +210,8 @@ TEST_CASE("plugin: MSXGCA profile errors are HW_ERR_INVALID_ARG")
     }
     {
         TempProfile p(R"({ "msxgca_cartridges": "no_such_file.json",
-            "interfaces": [ { "type": "MSXGCA", "port": "x", "slots": [ { "slot": 0, "cartridge": "MoonSound" } ] } ] })");
+            "interfaces": [ { "type": "MSXGCA", "port": "x",
+                              "slots": [ { "slot": 0, "cartridge": "MSE+MoonSound", "chip": "OPL4" } ] } ] })");
         CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_INVALID_ARG);
     }
     CHECK(HWPlugin_Enumerate() == nullptr);
@@ -213,7 +221,7 @@ TEST_CASE("plugin: MSXGCA profile errors are HW_ERR_INVALID_ARG")
 TEST_CASE("plugin: a port that is not an MGA is not opened")
 {
     {
-        TempProfile p(profile(R"({ "slot": 0, "cartridge": "MoonSound" })"));
+        TempProfile p(profile(R"({ "slot": 0, "cartridge": "MSE+MoonSound", "chip": "OPL4" })"));
         CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_OPEN_FAILED);
     }
     {

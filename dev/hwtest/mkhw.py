@@ -11,7 +11,7 @@ JSON の作り方と実行物の素性は塔にも当てはまる。
 Y8960 の OPM は OPM）。合う試験が 2 つ以上あるとき（MoonSound の OPL4 は FM の OPL4 と AWM の OPL4AWM）は止まるので、
 --test で選ぶ。選んだ試験の名前を最後に出す。notes.py・compare.py にはその名前のパッチと対照を渡す。
 
-NAME は msxgca_cartridges.json の name（MSE+FM-PAC、MSE+FS-CA1、MoonSound など）。
+NAME は msxgca_cartridges.json の name（MSE+FM-PAC、MSE+FS-CA1、MSE+MoonSound など）。
 鳴らすチップは 1 回に 1 つ（notes.py は 1 つのパッチの区間を測る）。省くと、MSE のもの（名前が MSE/ で始まる）を
 除いたチップ。MSE 単体では、パッチのあるチップ。それが 2 つ以上あれば止まるので、--chip で選ぶ。
 --chip には、チップの名前（MSE/OPLL など）か、カートリッジに 1 つしかない種類（OPLL など）を書く。

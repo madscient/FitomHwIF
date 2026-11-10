@@ -124,7 +124,7 @@ MSE とパススルーのカートリッジは、合わせて 1 つのカート�
 | FS-CA1 | 不可 | `MSE+FS-CA1` | |
 | SFG-01 / SFG-05 | 不可 | `MSE+SFG-01` / `MSE+SFG-05` | MSE に挿すにはスロットアダプタが要る |
 | Makoto | 不可 | `MSE+Makoto` | |
-| MoonSound | `MoonSound` | `MSE+MoonSound` | |
+| MoonSound | 不可 | `MSE+MoonSound` | +12V を使う |
 | SCC / SCC+ | 不可 | `MSE+SCC` / `MSE+SCC+` | |
 | Y8960 | `Y8960` | `MSE+Y8960` | 音は Y8960 の出力から取る。I/O は MSE の OPLL と重なるので、どの構成でもメモリの窓で書く |
 | MSE だけ | — | `MSE` | |
@@ -241,7 +241,7 @@ MSXGCA では、スロット 1 つがカートリッジのチップ 1 つにあ�
 
 - 同じ `cartridge_slot` のどのスロットに書いてもよい。書かなかったスロットも、その値を使う
 - 同じ `cartridge_slot` に違う値を書くと `HW_ERR_INVALID_ARG`
-- スロットのクロックで動くチップが無いカートリッジ (`MoonSound`) に書くと `HW_ERR_INVALID_ARG`
+- スロットのクロックで動くチップが無いカートリッジ (`Y8960`) に書くと `HW_ERR_INVALID_ARG`
 
 ```json
 {
@@ -253,7 +253,7 @@ MSXGCA では、スロット 1 つがカートリッジのチップ 1 つにあ�
         { "slot": 0, "cartridge": "MSE+FS-CA1", "chip": "Y8950", "pan": 0 },
         { "slot": 1, "cartridge": "MSE+FS-CA1", "chip": "MSE/OPLL" },
         { "slot": 2, "cartridge": "MSE+FS-CA1", "chip": "MSE/SSG" },
-        { "slot": 3, "cartridge": "MoonSound", "cartridge_slot": 2 }
+        { "slot": 3, "cartridge": "Y8960", "chip": "OPLLEX", "cartridge_slot": 2 }
       ]
     }
   ]
@@ -290,14 +290,13 @@ MSXGCA では、スロット 1 つがカートリッジのチップ 1 つにあ�
 
 | `name` | チップの名前 | 種類 | 書き込み先 | クロック | 初期化で書く値 |
 |---|---|---|---|---|---|
-| `MoonSound` | `OPL4` | `OPL4` | I/O C4h / C5h (FM バンク 0)、C6h / C7h (FM バンク 1)、7Eh / 7Fh (AWM) | 33868800 Hz | なし |
 | `MSE` | (MSE の 2 チップだけ) | | | | なし |
 | `MSE+FM-PAC` | `FM-PAC/OPLL` | `OPLL` | メモリ 7FF4h / 7FF5h | `slot_clock` | なし |
 | `MSE+FS-CA1` | `FS-CA1/Y8950` | `Y8950` | I/O C0h / C1h。ADPCM の RAM は 32KB | `slot_clock` | メモリ 7FFFh に 01h |
 | `MSE+SFG-01` | `SFG-01/OPM` | `OPM` | メモリ 3FF0h / 3FF1h | `slot_clock` | なし |
 | `MSE+SFG-05` | `SFG-05/OPM` | `OPM` | メモリ 3FF0h / 3FF1h | `slot_clock` | なし |
 | `MSE+Makoto` | `Makoto/OPNA` | `OPNA` | I/O 14h / 15h (ポート 0)、16h / 17h (ポート 1)。ADPCM の RAM は 256KB | 8000000 Hz | なし |
-| `MSE+MoonSound` | `MoonSound/OPL4` | `OPL4` | `MoonSound` と同じ | 33868800 Hz | なし |
+| `MSE+MoonSound` | `MoonSound/OPL4` | `OPL4` | I/O C4h / C5h (FM バンク 0)、C6h / C7h (FM バンク 1)、7Eh / 7Fh (AWM) | 33868800 Hz | なし |
 | `MSE+SCC` | `SCC/SCC` | `SCC` | メモリ 9800h + レジスタ番号 | `slot_clock` | メモリ 9000h に 3Fh |
 | `MSE+SCC+` | `SCC+/SCCP` | `SCCP` | メモリ B800h + レジスタ番号 | `slot_clock` | メモリ BFFEh に 20h、B000h に 80h |
 | `Y8960` | `OPLLEX` | `OPLLEX` | メモリ 7FF4h / 7FF5h | 3579545 Hz | メモリ 9000h に 3Fh |
