@@ -53,7 +53,8 @@ ctest --test-dir build -C Release
 - **実機で試験したのは、MSXGCA の MSE 単体の OPLL (録音のスペクトルで確認) と、MSE+FM-PAC の FM-PAC/OPLL (電源を入れてから
   3 秒あけて書いたとき、録音で確認。4 回) と、MSE+FS-CA1 の FS-CA1/Y8950 の FM 部 (同じく 3 秒あけて書いたとき、録音で確認。
   3 回。ADPCM は試していない) と、直挿しの Y8960 の OPLLEX・OPL2EX・SSGEX・SCCEX・OPM (同じく 3 秒あけて書いたとき、録音で確認。
-  各 3 回。OPM はミキサーの 7FFDh を 20h に下げて。ADPCM と `MSE+Y8960` は試していない) と、SPFM FM の塔 (3000000 bps の版) の
+  各 3 回。OPM はミキサーの 7FFDh を 20h に下げて。ADPCM と `MSE+Y8960` は試していない) と、`MSE+MoonSound` に挿した互換の
+  MSXBlaster の OPL4 の FM 部と AWM (録音で確認。各 3 回。直挿しでは音が出ない。MGA に 12V が無い) と、SPFM FM の塔 (3000000 bps の版) の
   OPNA (FM・SSG・リズム)・OPM・OPNB (FM・SSG。ADPCM は試していない) (録音で確認。各 3 回) だけ。ほかのインターフェースとカートリッジは実機で試験したことが無く、
   FITOM_X 本体と接続した実績も無い。**
   実機や FITOM_X で動かないときは、既存の部分も同じ重さで疑う。疑う範囲と候補は `dev/plan.md` の

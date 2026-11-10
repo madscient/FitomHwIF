@@ -11,7 +11,8 @@
 - **推測** — 根拠を一行添える
 
 この手順を実機と本物の録音で通したのは、MSE 単体の OPLL、`MSE+FM-PAC` の OPLL、`MSE+FS-CA1` の Y8950 の FM 部、
-直挿しの `Y8960` の 5 チップ（OPM はミキサーを下げて）（`../plan.md` の「MSXGCA の実機の試験」の経緯）と、SPFM FM の塔
+直挿しの `Y8960` の 5 チップ（OPM はミキサーを下げて）、`MSE+MoonSound`（MSXBlaster）の OPL4 の FM 部と AWM
+（`../plan.md` の「MSXGCA の実機の試験」の経緯）と、SPFM FM の塔
 （3000000 bps の版）の OPNA・OPM（OPM4M）・OPNB（`../plan.md` の「SPFM の仕様との照合」の経緯）だけ。ほかのカートリッジとチップは、対照の描画と、
 録音機の模型（`recsim.py`）で作った WAV での判定までしか確かめていない（**未検証**）。
 
@@ -68,7 +69,8 @@ Python は numpy の入った 3.x で走らせる（scipy は要らない）。
 MoonSound と Y8960 以外は、MSX SOUND ENHANCER（MSE）のパススルースロットに挿して鳴らす（`../plan.md` の決めたことの 11）。
 MSE には外部電源をつなぎ、クロックは自前を選ぶ。録音は MSE の出力から取る。MoonSound と Y8960 は MGA に直接挿せる
 （MGA の電源で足りれば。足りなければ MSE 経由の定義で鳴らす）。Y8960 は音をスロットに戻さないので、どちらの構成でも
-録音は Y8960 の出力から取る。
+録音は Y8960 の出力から取る。MoonSound 互換の MSXBlaster は、直挿しでは音が出ない（MGA に 12V が無い）ので `MSE+MoonSound` で
+鳴らし、録音は MSXBlaster のライン出力から取る（MSE の出力はモノラルになる）。
 
 | カートリッジ（`--cartridge`） | チップ（`--chip`） | パッチ | 対照のエンジン |
 |---|---|---|---|
