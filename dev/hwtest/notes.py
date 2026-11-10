@@ -10,7 +10,8 @@
             見込みの位置の ±100ms で立ち上がりを探し直す。実機の録音にも対照自身にも、これを使う
             （同じ測り方にして、測り方の癖を両方に同じだけ乗せる）。同じ形の音が等間隔に並ぶパッチ（OPM）では、
             1 区間ずれた所の相関が最大と 2〜3% しか違わず、ずれた方が勝つことがある。最大から LAG_TIE の内に
-            山が並んだら、区間ごとに「鳴っているか」が対照と一致する数の多い方を選ぶ
+            山が並んだら、区間ごとに「鳴っているか」が対照と一致する数の多い方を選ぶ。それも同じなら、注記の
+            音程が見える区間の多い方を選ぶ
   --align   --ref の代わりに、録音の最初の発音で全体を合わせる。最初の音が鳴らないと全体がずれる
 
 リアルタイム再生は区間ごとに眠るので、誤差が積もる。区間の位置は、前の区間で見つけた位置から
@@ -73,6 +74,11 @@ LAG_TIE = 0.05
 # 上位 SOUNDING_PCT の分位で取る（ポップは数枠、音は 1 区間で数十枠ある）
 SOUNDING_DB = 40.0
 SOUNDING_PCT = 98
+# 同点の選び直しで「注記の音程が見える」とみなす幅と、最大のピークからの dB。前提：パッチの隣り合う区間の注記は、
+# 同じ音程の組を除いて 5.7% 以上離れていること（3% の幅で隣の区間の音を拾わない）。同じ音程の組は、どちらの山でも
+# 同じだけ数えるので、選び直しを狂わせない
+PITCH_TOL = 0.03
+PITCH_WITHIN_DB = 6.0
 SILENT = 1e-6
 HP_HZ = 10.0
 NOISE_BLOCK_MS = 50
@@ -333,9 +339,35 @@ def sounding(env, t0_ms, t1_ms, thr):
     return len(w) > 0 and float(w.max()) >= thr
 
 
+def expected_hz(label):
+    """注記の「◯Hz」の数。無ければ None"""
+    mm = re.search(r'([0-9]+(?:\.[0-9]+)?)\s*Hz', label)
+    return float(mm.group(1)) if mm else None
+
+
+def pitch_hits(m, rate, sched, lag):
+    """lag で合わせたとき、注記に周波数のある区間のうち、発音の中ほどで注記の ±PITCH_TOL のピークが
+    40〜4000Hz の最大のピークから PITCH_WITHIN_DB の内にある数"""
+    n = 0
+    for s in sched:
+        fe = expected_hz(s['label'])
+        if fe is None or s['label'].startswith('lead') or '~' in s['label']:
+            continue
+        a = int((s['t_on'] + lag + 100) * rate / 1000)
+        b = int((s['t_on'] + lag + s['note'] - 50) * rate / 1000)
+        if a < 0 or b > len(m) or b - a < int(0.1 * rate):
+            continue
+        sp, df = spectrum(m[a:b], rate)
+        _, ppk = interp_peak(sp, df, int(40 / df), int(4000 / df))
+        n += ppk > 0 and peak_near(sp, df, fe, PITCH_TOL) >= ppk * 10 ** (-PITCH_WITHIN_DB / 20)
+    return n
+
+
 def ref_lag_ms(m, ref_env, rate, sched):
     """全体の位置（ms）。相互相関の山が並んだら、音のある区間ごとに、録音と対照の「鳴っているか」が一致する数の
-    多い山を選ぶ。一致の数も同じなら相関の高い方。"""
+    多い山を選ぶ。一致の数が同じなら、注記の音程が見える区間の多い山、それも同じなら相関の高い方。
+    音程で選び直すのは、録音の雑音の床が最大の音から SOUNDING_DB 以内にあると「鳴っているか」が全区間で
+    「鳴っている」になり、一致の数で分けられないため（録音機の模型の OPNB で、1 区間を無音にすると起きた）"""
     cands = ref_lag_candidates(m, ref_env, rate)
     if len(cands) == 1:
         return cands[0][0]
@@ -347,7 +379,7 @@ def ref_lag_ms(m, ref_env, rate, sched):
     def agree(lag):
         return sum(sounding(a, s['t_on'] + lag, s['t_on'] + lag + s['note'], ta) ==
                    sounding(ref_env, s['t_on'], s['t_on'] + s['note'], tb) for s in secs)
-    return max(cands, key=lambda cv: (agree(cv[0]), cv[1]))[0]
+    return max(cands, key=lambda cv: (agree(cv[0]), pitch_hits(m, rate, sched, cv[0]), cv[1]))[0]
 
 
 def locate(x, rate, sched, align, ref):
@@ -450,9 +482,8 @@ def measure(x, rate, sched, align, ref=None):
                 f0, p0 = interp_peak(sp, df, int(round(fd / df)) - w, int(round(fd / df)) + w + 1)
                 break
         row['fpk'], row['f0'], row['f0_snr'] = round(fpk, 2), round(f0, 2), snr_at(f0, p0)
-        mm = re.search(r'([0-9]+(?:\.[0-9]+)?)\s*Hz', s['label'])
-        if mm:
-            fe = float(mm.group(1))
+        fe = expected_hz(s['label'])
+        if fe is not None:
             fn, pn = interp_peak(sp, df, int(fe * 0.94 / df), int(fe * 1.06 / df) + 1)
             row['fexp'], row['fnear'], row['near_db'] = fe, round(fn, 2), round(db(pn) - db(ppk), 1)
             row['fnear_snr'] = snr_at(fn, pn)

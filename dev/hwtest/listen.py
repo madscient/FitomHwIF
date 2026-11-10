@@ -16,7 +16,7 @@ import argparse, json, shutil, statistics, subprocess, sys, tempfile, wave
 from pathlib import Path
 import numpy as np
 from control import BINARIES
-from targets import TARGETS, RATE
+from targets import TARGETS, RATE, patch_chip
 import notes
 
 HERE = Path(__file__).resolve().parent
@@ -32,9 +32,10 @@ TRIM_AFTER_MS = 500
 GAIN_MIN_SNR_DB = 20.0
 
 
-def render(engine, chip, repos, run):
+def render(engine, target, repos, run):
     """対照を 1 エンジンだけ描いて、WAV のパスを返す。"""
-    patch = TARGETS[chip][0]
+    patch = TARGETS[target][0]
+    chip = patch_chip(target)
     clock = json.loads((HERE / 'patches' / f'{patch}.json').read_text(encoding='utf-8'))['chips'][chip]['clock']
     for d in ('patches', 'profiles', 'out'):
         (run / d).mkdir(parents=True, exist_ok=True)
@@ -44,9 +45,9 @@ def render(engine, chip, repos, run):
     shutil.copy2(HERE / 'patches' / f'{patch}.json', run / 'patches' / f'{patch}.json')
     prof = {'sample_rate': RATE, 'buffer_frames': 512, 'audio_api': 'auto', 'audio_device': '',
             'engines': [{'dll': engine, 'chips': [{'chip': chip, 'clock': clock, 'pan': 0}]}]}
-    (run / 'profiles' / f'{engine}_{chip}.json').write_text(json.dumps(prof, indent=1), encoding='utf-8')
-    wav = f'out/{engine}_{chip}.wav'
-    suite = {'test_suite': [{'plugin': 'FitomEmuIF.dll', 'profile': f'profiles/{engine}_{chip}.json',
+    (run / 'profiles' / f'{engine}_{target}.json').write_text(json.dumps(prof, indent=1), encoding='utf-8')
+    wav = f'out/{engine}_{target}.wav'
+    suite = {'test_suite': [{'plugin': 'FitomEmuIF.dll', 'profile': f'profiles/{engine}_{target}.json',
                              'open': {chip: {'type': 'FMHWIF', 'engine': engine, 'chip': chip, 'index': 0}},
                              'sample_rate': RATE, 'output_wav': wav, 'patches': [f'patches/{patch}.json']}]}
     (run / 'suite.json').write_text(json.dumps(suite, indent=1), encoding='utf-8')

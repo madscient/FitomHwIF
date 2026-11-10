@@ -43,7 +43,7 @@
 | ファイル | 役割 |
 |---|---|
 | `patches/*.json` | 試験用のパッチ。FMEngineTest のパッチから `mkpatches.py` で作る（出所は各ファイルの `_comment`）。手で直さない |
-| `targets.py` | チップ・パッチ・対照のエンジンの対応、クロックの差し替え |
+| `targets.py` | 試験の名前（ふつうはチップ名）・パッチ・対照のエンジンの対応、クロックの差し替え |
 | `mkpatches.py` | `patches/` を作る |
 | `control.py` | 対照を描画して測り、`control/` に書く |
 | `control/<エンジン>_<チップ>.csv` | 対照の測定値（区間ごと） |
@@ -87,6 +87,19 @@ MSE には外部電源をつなぎ、クロックは自前を選ぶ。録音は 
 
 MSE の PSG（`MSE/SSG`）のパッチは無い。
 
+SPFM FM の塔（`--interface SPFM_TOWER`）は、カートリッジの代わりにチップを選ぶ。録音は塔の LINE OUT から取る。
+
+| チップ（`--chip`） | 試験の名前 | パッチ | 対照のエンジン |
+|---|---|---|---|
+| OPNA | `OPNA` | `opna.json`（8000000 Hz） | YMFMEngine、FmGenEngine |
+| OPM | `OPM4M` | `opm4m.json`（4000000 Hz） | YMFMEngine、NukedEngineApi、FmGenEngine |
+| OPNB | `OPNB` | `opnb.json`（FM 4 音と SSG 3 音。ADPCM は鳴らさない） | YMFMEngine、FmGenEngine |
+
+試験の名前は、`notes.py` に渡すパッチ、`compare.py`・`listen.py`・`recorder.py`・`bands.py` の引数、対照のファイル名
+（`control/<エンジン>_<試験の名前>.csv`）に使う。ふつうはチップ名と同じで、違うのは塔の OPM だけ。SFG と Y8960 の OPM
+（3579545 Hz）とクロックが違うので、パッチと対照を分けている。`opm4m.json` は `opm.json` と書き込みが同じで、クロックと
+注記の周波数だけが違う（音程は 4000000 / 3579545 倍の 292〜585Hz）。
+
 Y8960 のパッチは、元のチップ（OPLL・OPL2・SSG・SCC）のパッチのチップ名を替えたもので、書き込みは同じ。Y8960 が足した
 レジスタ（音色バンク・定位・音量）は書かず、リセットの値（元のチップの音色、中央の定位、最大の音量）のまま鳴らす。
 `MSE+Y8960` で Y8960 のチップを選ぶときは、`--chip Y8960/OPLLEX` のように名前で書いてもよい（種類が 1 つしかないので
@@ -106,8 +119,12 @@ MSXBlaster（MoonSound の互換機）は、I/O の番地が MoonSound と同じ
 py mkpatches.py ../../../FMEngineTest     # パッチを作り直すときだけ
 py control.py <作業用のディレクトリ>       # WAV は作業用のディレクトリに残る（リポジトリの外に置く）
 py checkalign.py <同じディレクトリ>        # 位置合わせの精度
-py checkjudge.py <同じディレクトリ>        # 判定。最後の「NG の数」が 0 であること
+py checkjudge.py <同じディレクトリ>        # 判定。最後の「NG の数」が 1 であること（OPL2EX の「1 回だけ」。結果の読み方）
 ```
+
+描き直すと、FmGenEngine の OPNA と OPNB は、SSG の区間の値が描くたびに少し変わる（原因は未確認。`../plan.md` の
+「MSXGCA の実機の試験」の見つけたことの 10）。`control/` の OPNA は 2026-11-05 に描いたものを置いている。ほかの対照は、
+同じ版の実行物なら 1 バイトも変わらない。
 
 ## 実機で鳴らす
 
@@ -137,10 +154,13 @@ MGA とカートリッジのあるマシンで行う。**走らせる前に利�
    py mkhw.py <作業用のディレクトリ> --port COMn --cartridge MSE+FM-PAC
    ```
 
-   SPFM FM の塔は `--interface SPFM_TOWER --chip OPNA` で作る（`--cartridge` は書かない。チップとクロックは塔で
-   決まっている）。OPM（4MHz）と OPNB は、試験用のパッチと対照がまだ無いので止まる。塔の録音は、塔の LINE OUT から取る。
+   SPFM FM の塔は `--interface SPFM_TOWER --chip OPNA` で作る（`--chip` は OPNA・OPM・OPNB のどれか 1 つ。`--cartridge` は
+   書かない。チップとクロックは塔で決まっている）。塔の録音は、塔の LINE OUT から取る。
    塔のポートを開いている間、録音に 1kHz とその倍音が -83dBFS 前後で出る（USB の雑音とみている）ので、試験の音程に 1kHz の
    倍数を使わない
+
+   鳴らすパッチは、チップ名と装置のクロックが合う試験を `targets.py` から選ぶ。最後に出る「測る試験の名前」を、手順 7 の
+   `notes.py` のパッチと `compare.py` の引数に使う（塔の OPM は `OPM4M` で、パッチは `patches/opm4m.json`）
 
    作業用のディレクトリの `binaries.txt` に、写した実行物の素性（元のリポジトリと HEAD、入力に未コミットの変更があるか、
    sha256 の頭 16 桁、更新日時）と、録音の道具（`tones-mga.ps1`）の素性が入る。録った結果を `../plan.md` に書くときは、この
@@ -188,6 +208,8 @@ MGA とカートリッジのあるマシンで行う。**走らせる前に利�
 - 比は、対照のエンジンの音程の中央値に対する値。OPLLEX・OPL2EX は、Y8960emuEngine の音程がレジスタからの計算値より +0.32%
   高く、エンジンが 2 つなので中央値が +0.16% 寄る。計算値どおりの音程の実機は、比が約 0.9984 と出る。区間ごとの音程の幅も
   0.32% 広い
+- OPM4M は、対照の音程がエンジンで違う（注記の周波数に対して、YMFMEngine は ±0.02%、FmGenEngine は +0.14〜+0.20%、
+  NukedEngineApi は +0.48〜+0.52%）。中央値が FmGenEngine に寄るので、注記どおりの音程の実機は、比が約 0.998 と出る
 - OPL2EX を 1 回だけ録って比べると、CY の音量（`rel`）に、正常でも印が出ることがある（録音機の模型の 1 回分で起きた。
   3 回分では出ない）。3 回録る
 - 音量は、録音の利得を除いた相対の値で比べる

@@ -11,7 +11,7 @@ FitomEmuIF はプロファイルの全エンジンを足して描画するので
 """
 import argparse, hashlib, json, shutil, subprocess, sys
 from pathlib import Path
-from targets import TARGETS, RATE
+from targets import TARGETS, RATE, patch_chip
 import notes
 
 HERE = Path(__file__).resolve().parent
@@ -52,19 +52,20 @@ def main():
         record.append(f'{name}\t{repo} {git(repos / repo, "rev-parse", "--short", "HEAD")}{dirty}\tsha256 {h}')
 
     suite, jobs = [], []
-    for chip, (patch, _, engines) in TARGETS.items():
+    for target, (patch, _, engines) in TARGETS.items():
+        chip = patch_chip(target)
         shutil.copy2(HERE / 'patches' / f'{patch}.json', run / 'patches' / f'{patch}.json')
         clock = json.loads((HERE / 'patches' / f'{patch}.json').read_text(encoding='utf-8'))['chips'][chip]['clock']
         for eng in engines:
             prof = {'sample_rate': RATE, 'buffer_frames': 512, 'audio_api': 'auto', 'audio_device': '',
                     'engines': [{'dll': eng, 'chips': [{'chip': chip, 'clock': clock, 'pan': 0}]}]}
-            pp = f'profiles/{eng}_{chip}.json'
+            pp = f'profiles/{eng}_{target}.json'
             (run / pp).write_text(json.dumps(prof, indent=1), encoding='utf-8')
-            wav = f'out/{eng}_{chip}.wav'
+            wav = f'out/{eng}_{target}.wav'
             suite.append({'plugin': 'FitomEmuIF.dll', 'profile': pp,
                           'open': {chip: {'type': 'FMHWIF', 'engine': eng, 'chip': chip, 'index': 0}},
                           'sample_rate': RATE, 'output_wav': wav, 'patches': [f'patches/{patch}.json']})
-            jobs.append((patch, f'{eng}_{chip}', wav))
+            jobs.append((patch, f'{eng}_{target}', wav))
     (run / 'suite_control.json').write_text(json.dumps({'test_suite': suite}, indent=1), encoding='utf-8')
 
     log = subprocess.run([str(run / 'FMEngineTest.exe'), 'suite_control.json'], cwd=run,

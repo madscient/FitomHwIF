@@ -7,6 +7,9 @@ SPFM_TOWER（SPFM FM の塔）は、チップとクロックが基板で決ま�
 どれか 1 つを選ぶ。カートリッジ定義と先頭の空きの延長は使わない。以下の MSXGCA の説明のうち、プロファイルと Open の
 JSON の作り方と実行物の素性は塔にも当てはまる。
 
+鳴らすパッチは、チップ名と装置のクロックが合う試験を targets.py から選ぶ（塔の OPM は 4MHz なので OPM4M、SFG と
+Y8960 の OPM は OPM）。選んだ試験の名前を最後に出す。notes.py・compare.py にはその名前のパッチと対照を渡す。
+
 NAME は msxgca_cartridges.json の name（MSE+FM-PAC、MSE+FS-CA1、MoonSound など）。
 鳴らすチップは 1 回に 1 つ（notes.py は 1 つのパッチの区間を測る）。省くと、MSE のもの（名前が MSE/ で始まる）を
 除いたチップ。MSE 単体では、パッチのあるチップ。それが 2 つ以上あれば止まるので、--chip で選ぶ。
@@ -27,7 +30,7 @@ msxgca_cartridges.json・chip_waits.json がリポジトリのものと違って
 """
 import argparse, datetime, hashlib, json, shutil, subprocess, sys
 from pathlib import Path
-from targets import TARGETS
+from targets import TARGETS, patch_chip
 import notes
 
 HERE = Path(__file__).resolve().parent
@@ -112,6 +115,23 @@ def chip_clock(cart, c):
     return cart['slot_clock'] // c.get('clock_divider', 1)
 
 
+def pick_target(chip, clock):
+    """パッチのチップ名が chip で、クロックが装置と合う試験の名前。FMEngineTest はクロックが HWPlugin_GetClock と
+    違うチップを飛ばすので、合うものが無ければ止める"""
+    clocks = {}
+    for t, (patch, _, _) in TARGETS.items():
+        if patch_chip(t) != chip:
+            continue
+        pj = json.loads((HERE / 'patches' / f'{patch}.json').read_text(encoding='utf-8'))
+        clocks[t] = pj['chips'][chip]['clock']
+        if clocks[t] == clock:
+            return t
+    if not clocks:
+        sys.exit(f'{chip} の試験用パッチが無い（targets.py）')
+    sys.exit(f'{chip}: 装置の clock {clock} に合うパッチが無い（' +
+             '、'.join(f'{t} は {k}' for t, k in clocks.items()) + '）。FMEngineTest はこのチップを飛ばす')
+
+
 def main():
     sys.stdout.reconfigure(encoding='utf-8')
     sys.stderr.reconfigure(encoding='utf-8')
@@ -151,7 +171,7 @@ def main():
         else:
             chips = [c for c in cart['chips'] if not chip_name(c).startswith('MSE/')]
             if not chips:
-                chips = [c for c in cart['chips'] if c['chip'] in TARGETS]
+                chips = [c for c in cart['chips'] if c['chip'] in {patch_chip(t) for t in TARGETS}]
     if len(chips) != 1:
         sys.exit(f'鳴らすチップは 1 回に 1 つ（{", ".join(chip_name(c) for c in chips) or "無い"}）。--chip で選ぶ')
 
@@ -189,17 +209,13 @@ def main():
         record += ['# --allow-stale で通した：'] + [f'# {s}' for s in stale]
     (run / 'binaries.txt').write_text('\n'.join(record) + '\n', encoding='utf-8', newline='\n')
 
-    slots, opens, patches, total_ms = [], {}, [], 0
+    slots, opens, patches, targets, total_ms = [], {}, [], [], 0
     for i, c in enumerate(chips):
         chip = c['chip']
-        if chip not in TARGETS:
-            sys.exit(f'{chip} の試験用パッチが無い（targets.py）')
-        patch = TARGETS[chip][0]
+        target = pick_target(chip, chip_clock(cart, c) if cart else c['clock'])
+        targets.append(target)
+        patch = TARGETS[target][0]
         pj = json.loads((HERE / 'patches' / f'{patch}.json').read_text(encoding='utf-8'))
-        clock = chip_clock(cart, c) if cart else c['clock']
-        if pj['chips'][chip]['clock'] != clock:
-            sys.exit(f'{chip}: パッチの clock {pj["chips"][chip]["clock"]} が装置の {clock} と違う。'
-                     'FMEngineTest はこのチップを飛ばす')
         dst = run / 'patches' / f'{patch}.json'
         lead_ms = a.lead_ms
         if lead_ms is None and cart:
@@ -240,6 +256,7 @@ def main():
         print('  ' + r)
     print(f'鳴らす時間は約 {total_ms / 1000:.1f} 秒（リアルタイム再生の眠りの誤差の分だけ延びる）')
     print(f'走らせる（RUN_DIR で）：FMEngineTest.exe suite_hw_{safe}.json')
+    print(f'測る試験の名前（notes.py のパッチ patches/{TARGETS[targets[0]][0]}.json、compare.py の引数）：{targets[0]}')
 
 
 if __name__ == '__main__':

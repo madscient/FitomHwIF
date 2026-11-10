@@ -3,17 +3,19 @@
     py mkpatches.py FMENGINETEST_DIR
 
 FMENGINETEST_DIR は FMEngineTest のリポジトリ。src/patches/ から読む。
-元のパッチからの変更は四つだけ：
+元のパッチからの変更は五つだけ：
   - 頭に LEAD_MS の、何も書かない区間を足す。YMFM の OPL4 で、チップの初期化と同じ時刻に書いた
     最初の音が鳴らない（エンジン直でも同じ）。実機でも、初期化の直後に音を書かずに済む
-  - CLOCK にあるチップのクロックを、カートリッジのクロックに替える
-  - SOURCE_CHIP にあるチップは、元のパッチのチップの名前を替える（書き込みはそのまま）
+  - CLOCK にある試験は、クロックを装置のクロックに替える
+  - SOURCE_CHIP にある試験は、元のパッチのチップの名前を替える（書き込みはそのまま）
   - SSG の区間に注記が無ければ、TP とクロックから計算した周波数を注記に書く。notes.py は注記の「◯Hz」を
     期待する周波数にするので、注記が無いと音程を比べられない
+  - RELABEL にある試験は、注記の周波数をクロックの比で書き直し、元のクロックの音名を消す。同じ理由
+パッチの中のチップ名は、試験の名前（PATCH_CHIP にあれば、そのチップ名）。
 """
-import json, subprocess, sys
+import json, re, subprocess, sys
 from pathlib import Path
-from targets import TARGETS, SOURCE_CHIP, CLOCK, LEAD_MS
+from targets import TARGETS, SOURCE_CHIP, CLOCK, RELABEL, LEAD_MS, patch_chip
 
 sys.stdout.reconfigure(encoding='utf-8')
 src = Path(sys.argv[1])
@@ -27,17 +29,27 @@ if dirty:
 (here / 'patches').mkdir(exist_ok=True)
 for chip, (name, orig, _) in TARGETS.items():
     j = json.loads((src / 'src' / 'patches' / f'{orig}.json').read_text(encoding='utf-8'))
-    src_chip = SOURCE_CHIP.get(chip, chip)
+    out_chip = patch_chip(chip)
+    src_chip = SOURCE_CHIP.get(chip, out_chip)
     if list(j['chips']) != [src_chip]:
         sys.exit(f'{orig}.json のチップが {src_chip} の 1 つだけではない（{", ".join(j["chips"])}）')
     c = j['chips'][src_chip]
     changes = [f'頭に {LEAD_MS} ms の空きの区間を足した']
-    if src_chip != chip:
-        changes.append(f'チップを {src_chip} から {chip} に替えた')
-        j['chips'] = {chip: c}
+    if src_chip != out_chip:
+        changes.append(f'チップを {src_chip} から {out_chip} に替えた')
+        j['chips'] = {out_chip: c}
     if chip in CLOCK:
-        changes.append(f'clock を {c["clock"]} から {CLOCK[chip]} に替えた')
+        old = c['clock']
+        changes.append(f'clock を {old} から {CLOCK[chip]} に替えた')
         c['clock'] = CLOCK[chip]
+        if chip in RELABEL:
+            for ch in c['channels']:
+                # 書き直せる形は OPM の注記 ("CH1 C4 KC=0x3e (261.6Hz)") だけ。ほかの形は黙って残さずに止める
+                m = re.fullmatch(r'(CH\d+) \S+ (KC=0x[0-9A-Fa-f]+) \(([0-9.]+)Hz\)', ch.get('_comment', ''))
+                if not m:
+                    sys.exit(f'{orig}.json の注記 {ch.get("_comment")!r} を書き直せない')
+                ch['_comment'] = f'{m[1]} {m[2]} ({float(m[3]) * CLOCK[chip] / old:.1f}Hz)'
+            changes.append(f'注記の周波数を {CLOCK[chip]} Hz の値に書き直し、{old} Hz の音名を消した')
     if src_chip == 'SSG' and any('_comment' not in ch for ch in c['channels']):
         for ch in c['channels']:
             if '_comment' in ch:
