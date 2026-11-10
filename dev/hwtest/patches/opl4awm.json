@@ -1,0 +1,346 @@
+{
+  "_comment": [
+    "FitomHwIF の実機の試験用。mkawm.py で作った。OPL4 の AWM を、内蔵の波形 ROM（YRW801）の音色で鳴らす。",
+    "波形番号と校正値は FITOM_X a12e1b3 の config/profiles/opl4awm_yrw801_gm.samplezonebank.json、レジスタの値の式と書き込みの並びは FITOM_X の core/src/OPL4.cpp。",
+    "音程の注記は MIDI のノートの平均律の周波数（校正値が合っていれば鳴る音程）。"
+  ],
+  "sample_rate": 48000,
+  "global": {
+    "note_ms": 800,
+    "rest_ms": 200
+  },
+  "chips": {
+    "OPL4": {
+      "_comment": "OPL4 (YMF278B) AWM 6ch。初期化で NEW2 を立て、F8h・F9h を 0（最大）にする",
+      "clock": 33868800,
+      "init": [
+        {
+          "reg": "0x05",
+          "val": "0x03",
+          "port": 1
+        },
+        {
+          "reg": "0xF8",
+          "val": "0x00",
+          "port": 2
+        },
+        {
+          "reg": "0xF9",
+          "val": "0x00",
+          "port": 2
+        }
+      ],
+      "channels": [
+        {
+          "ch": 99,
+          "_comment": "lead (silence)",
+          "init": [],
+          "key_on": [],
+          "key_off": [],
+          "note_ms": 200,
+          "rest_ms": 0
+        },
+        {
+          "ch": 0,
+          "_comment": "AWM CH0 Drawbar Organ wave=142 note=60 (261.6Hz) pan=L oct=-1 fnum=0x343 TL=0x26",
+          "port": 2,
+          "init": [],
+          "key_on": [
+            {
+              "reg": "0x20",
+              "val": "0x00",
+              "port": 2
+            },
+            {
+              "reg": "0x08",
+              "val": "0x8E",
+              "port": 2
+            },
+            {
+              "reg": "0x50",
+              "val": "0x4D",
+              "port": 2
+            },
+            {
+              "reg": "0x68",
+              "val": "0x09",
+              "port": 2
+            },
+            {
+              "reg": "0x20",
+              "val": "0x86",
+              "port": 2
+            },
+            {
+              "reg": "0x38",
+              "val": "0xF6",
+              "port": 2
+            },
+            {
+              "reg": "0x68",
+              "val": "0xA9",
+              "port": 2
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x68",
+              "val": "0x09",
+              "port": 2
+            }
+          ]
+        },
+        {
+          "ch": 1,
+          "_comment": "AWM CH1 Flute wave=113 note=62 (293.7Hz) pan=R oct=0 fnum=0x0E7 TL=0x09",
+          "port": 2,
+          "init": [],
+          "key_on": [
+            {
+              "reg": "0x21",
+              "val": "0x00",
+              "port": 2
+            },
+            {
+              "reg": "0x09",
+              "val": "0x71",
+              "port": 2
+            },
+            {
+              "reg": "0x51",
+              "val": "0x13",
+              "port": 2
+            },
+            {
+              "reg": "0x69",
+              "val": "0x07",
+              "port": 2
+            },
+            {
+              "reg": "0x21",
+              "val": "0xCE",
+              "port": 2
+            },
+            {
+              "reg": "0x39",
+              "val": "0x01",
+              "port": 2
+            },
+            {
+              "reg": "0x69",
+              "val": "0xA7",
+              "port": 2
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x69",
+              "val": "0x07",
+              "port": 2
+            }
+          ]
+        },
+        {
+          "ch": 2,
+          "_comment": "AWM CH2 Recorder wave=189 note=64 (329.6Hz) pan=LR oct=0 fnum=0x1BE TL=0x01",
+          "port": 2,
+          "init": [],
+          "key_on": [
+            {
+              "reg": "0x22",
+              "val": "0x00",
+              "port": 2
+            },
+            {
+              "reg": "0x0A",
+              "val": "0xBD",
+              "port": 2
+            },
+            {
+              "reg": "0x52",
+              "val": "0x03",
+              "port": 2
+            },
+            {
+              "reg": "0x6A",
+              "val": "0x00",
+              "port": 2
+            },
+            {
+              "reg": "0x22",
+              "val": "0x7C",
+              "port": 2
+            },
+            {
+              "reg": "0x3A",
+              "val": "0x03",
+              "port": 2
+            },
+            {
+              "reg": "0x6A",
+              "val": "0xA0",
+              "port": 2
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x6A",
+              "val": "0x00",
+              "port": 2
+            }
+          ]
+        },
+        {
+          "ch": 3,
+          "_comment": "AWM CH3 Clarinet wave=160 note=65 (349.2Hz) pan=L oct=0 fnum=0x2D8 TL=0x13",
+          "port": 2,
+          "init": [],
+          "key_on": [
+            {
+              "reg": "0x23",
+              "val": "0x00",
+              "port": 2
+            },
+            {
+              "reg": "0x0B",
+              "val": "0xA0",
+              "port": 2
+            },
+            {
+              "reg": "0x53",
+              "val": "0x27",
+              "port": 2
+            },
+            {
+              "reg": "0x6B",
+              "val": "0x09",
+              "port": 2
+            },
+            {
+              "reg": "0x23",
+              "val": "0xB0",
+              "port": 2
+            },
+            {
+              "reg": "0x3B",
+              "val": "0x05",
+              "port": 2
+            },
+            {
+              "reg": "0x6B",
+              "val": "0xA9",
+              "port": 2
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x6B",
+              "val": "0x09",
+              "port": 2
+            }
+          ]
+        },
+        {
+          "ch": 4,
+          "_comment": "AWM CH4 Lead 1 (square) wave=207 note=67 (392.0Hz) pan=R oct=0 fnum=0x000 TL=0x21",
+          "port": 2,
+          "init": [],
+          "key_on": [
+            {
+              "reg": "0x24",
+              "val": "0x00",
+              "port": 2
+            },
+            {
+              "reg": "0x0C",
+              "val": "0xCF",
+              "port": 2
+            },
+            {
+              "reg": "0x54",
+              "val": "0x43",
+              "port": 2
+            },
+            {
+              "reg": "0x6C",
+              "val": "0x07",
+              "port": 2
+            },
+            {
+              "reg": "0x24",
+              "val": "0x00",
+              "port": 2
+            },
+            {
+              "reg": "0x3C",
+              "val": "0x00",
+              "port": 2
+            },
+            {
+              "reg": "0x6C",
+              "val": "0xA7",
+              "port": 2
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x6C",
+              "val": "0x07",
+              "port": 2
+            }
+          ]
+        },
+        {
+          "ch": 5,
+          "_comment": "AWM CH5 Choir Aahs wave=26 note=69 (440.0Hz) pan=LR oct=0 fnum=0x00A TL=0x16",
+          "port": 2,
+          "init": [],
+          "key_on": [
+            {
+              "reg": "0x25",
+              "val": "0x00",
+              "port": 2
+            },
+            {
+              "reg": "0x0D",
+              "val": "0x1A",
+              "port": 2
+            },
+            {
+              "reg": "0x55",
+              "val": "0x2D",
+              "port": 2
+            },
+            {
+              "reg": "0x6D",
+              "val": "0x00",
+              "port": 2
+            },
+            {
+              "reg": "0x25",
+              "val": "0x14",
+              "port": 2
+            },
+            {
+              "reg": "0x3D",
+              "val": "0x00",
+              "port": 2
+            },
+            {
+              "reg": "0x6D",
+              "val": "0xA0",
+              "port": 2
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x6D",
+              "val": "0x00",
+              "port": 2
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

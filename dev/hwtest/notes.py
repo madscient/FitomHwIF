@@ -9,9 +9,10 @@
   --ref     対照（WAV か control/*.env.json）と音量の包絡の相互相関が最大になる所に全体を合わせ、区間ごとに
             見込みの位置の ±100ms で立ち上がりを探し直す。実機の録音にも対照自身にも、これを使う
             （同じ測り方にして、測り方の癖を両方に同じだけ乗せる）。同じ形の音が等間隔に並ぶパッチ（OPM）では、
-            1 区間ずれた所の相関が最大と 2〜3% しか違わず、ずれた方が勝つことがある。最大から LAG_TIE の内に
-            山が並んだら、区間ごとに「鳴っているか」が対照と一致する数の多い方を選ぶ。それも同じなら、注記の
-            音程が見える区間の多い方を選ぶ
+            1 区間ずれた所の相関が最大と 2〜3% しか違わず、ずれた方が勝つことがある。1 つの区間が他より大きい
+            パッチ（OPL4AWM）でその区間が鳴らないと、1 区間ずれた所の相関が最大になる。そこで、最大から LAG_TIE の
+            内の山と、最大の山から区間の間隔だけ前後にずらした位置を候補にして、区間ごとに「鳴っているか」が
+            対照と一致する数の多い方、それも同じなら注記の音程が見える区間の多い方を選ぶ
   --align   --ref の代わりに、録音の最初の発音で全体を合わせる。最初の音が鳴らないと全体がずれる
 
 リアルタイム再生は区間ごとに眠るので、誤差が積もる。区間の位置は、前の区間で見つけた位置から
@@ -304,10 +305,9 @@ def write_envelope(wav, path):
                           encoding='utf-8', newline='\n')
 
 
-def ref_lag_candidates(m, ref_env, rate, max_lag_ms=60000):
-    """録音の包絡と対照の包絡の相互相関の山を、高い順に [(遅れ ms, 値)] で返す（録音が遅い側を正）。
-    最大と、最大から LAG_TIE の内に並んだ山（互いに 300ms 以上離れたもの）。
-    最初の音が鳴らなくても、全体の形で合わせられる。包絡は最大 − 50dB で切って、雑音の床の違いを消す。"""
+def ref_corr(m, ref_env, rate, max_lag_ms=60000):
+    """録音の包絡と対照の包絡の相互相関。(遅れ〔FRAME_MS 枠〕の配列, 値の配列)（録音が遅い側を正）。
+    包絡は最大 − 50dB で切って、雑音の床の違いを消す。"""
     a = envelope_db(m, rate)
     b = ref_env
     a = np.maximum(a, a.max() - 50)
@@ -321,7 +321,13 @@ def ref_lag_candidates(m, ref_env, rate, max_lag_ms=60000):
     k = np.arange(nfft)
     lags = np.where(k < len(a), k, k - nfft)
     ok = np.abs(lags) <= max_lag_ms // FRAME_MS
-    lags, vals = lags[ok], c[ok]
+    return lags[ok], c[ok]
+
+
+def ref_lag_candidates(m, ref_env, rate, max_lag_ms=60000, corr=None):
+    """相互相関の山を、高い順に [(遅れ ms, 値)] で返す。最大と、最大から LAG_TIE の内に並んだ山（互いに 300ms 以上
+    離れたもの）。最初の音が鳴らなくても、全体の形で合わせられる。corr は ref_corr の結果（渡せば計算し直さない）"""
+    lags, vals = corr if corr is not None else ref_corr(m, ref_env, rate, max_lag_ms)
     order = np.argsort(vals)[::-1]
     top = float(vals[order[0]])
     out = []
@@ -364,11 +370,22 @@ def pitch_hits(m, rate, sched, lag):
 
 
 def ref_lag_ms(m, ref_env, rate, sched):
-    """全体の位置（ms）。相互相関の山が並んだら、音のある区間ごとに、録音と対照の「鳴っているか」が一致する数の
-    多い山を選ぶ。一致の数が同じなら、注記の音程が見える区間の多い山、それも同じなら相関の高い方。
-    音程で選び直すのは、録音の雑音の床が最大の音から SOUNDING_DB 以内にあると「鳴っているか」が全区間で
-    「鳴っている」になり、一致の数で分けられないため（録音機の模型の OPNB で、1 区間を無音にすると起きた）"""
-    cands = ref_lag_candidates(m, ref_env, rate)
+    """全体の位置（ms）。候補は、相互相関の山のうち最大から LAG_TIE の内のものと、最大の山から区間の間隔だけ前後に
+    ずらした位置。候補が 2 つ以上なら、音のある区間ごとに、録音と対照の「鳴っているか」が一致する数の多い候補を選ぶ。
+    一致の数が同じなら、注記の音程が見える区間の多い候補、それも同じなら相関の高い方。
+    区間の間隔だけずらした位置を足すのは、1 つの区間が他より大きいパッチでその区間が鳴らないと、1 区間ずれた所の
+    相関が最大になり、正しい位置の相関が最大の半分ほどに落ちて LAG_TIE の内に入らないため（録音機の模型の
+    OPL4AWM で起きた）。音程で選び直すのは、録音の雑音の床が最大の音から SOUNDING_DB 以内にあると「鳴っているか」が
+    全区間で「鳴っている」になり、一致の数で分けられないため（録音機の模型の OPNB で起きた）"""
+    lags, vals = ref_corr(m, ref_env, rate)
+    cands = ref_lag_candidates(m, ref_env, rate, corr=(lags, vals))
+    secs_on = [s['t_on'] for s in sched if not s['label'].startswith('lead')]
+    top = cands[0][0]
+    for d in sorted({b - a for a, b in zip(secs_on, secs_on[1:]) if b > a}):
+        for lag in (top - d, top + d):
+            hit = np.nonzero(lags == lag // FRAME_MS)[0]
+            if len(hit) and all(abs(lag - c[0]) > 300 for c in cands):
+                cands.append((lag, float(vals[hit[0]])))
     if len(cands) == 1:
         return cands[0][0]
     a = envelope_db(m, rate)

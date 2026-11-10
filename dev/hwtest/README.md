@@ -44,7 +44,8 @@
 |---|---|
 | `patches/*.json` | 試験用のパッチ。FMEngineTest のパッチから `mkpatches.py` で作る（出所は各ファイルの `_comment`）。手で直さない |
 | `targets.py` | 試験の名前（ふつうはチップ名）・パッチ・対照のエンジンの対応、クロックの差し替え |
-| `mkpatches.py` | `patches/` を作る |
+| `mkpatches.py` | `patches/` を作る（`opl4awm.json` を除く） |
+| `mkawm.py` | `patches/opl4awm.json`（OPL4 の AWM）を作る。FMEngineTest に AWM のパッチが無いので、FITOM_X の音色表から作る |
 | `control.py` | 対照を描画して測り、`control/` に書く |
 | `control/<エンジン>_<チップ>.csv` | 対照の測定値（区間ごと） |
 | `control/<エンジン>_<チップ>.env.json` | 対照の 10ms 枠の包絡。録音の位置合わせに使う |
@@ -75,7 +76,8 @@ MSE には外部電源をつなぎ、クロックは自前を選ぶ。録音は 
 | `MSE+FS-CA1` | Y8950 | `y8950.json` | DSAemuEngine、YMFMEngine |
 | `MSE+SFG-01`、`MSE+SFG-05` | OPM | `opm.json` | YMFMEngine、NukedEngineApi、FmGenEngine |
 | `MSE+Makoto` | OPNA | `opna.json`（8000000 Hz） | YMFMEngine、FmGenEngine |
-| `MoonSound`、`MSE+MoonSound` | OPL4（FM 部だけ） | `opl4.json` | YMFMEngine |
+| `MoonSound`、`MSE+MoonSound` | OPL4（FM 部。`--test OPL4`） | `opl4.json` | YMFMEngine |
+| 同上 | OPL4（AWM。`--test OPL4AWM`） | `opl4awm.json` | YMFMEngine |
 | `MSE+SCC` | SCC | `scc.json` | DSAemuEngine |
 | `MSE+SCC+` | SCCP | `sccp.json` | DSAemuEngine |
 | `Y8960`、`MSE+Y8960` | OPLLEX | `opllex.json` | DSAemuEngine、Y8960emuEngine |
@@ -96,9 +98,16 @@ SPFM FM の塔（`--interface SPFM_TOWER`）は、カートリッジの代わり
 | OPNB | `OPNB` | `opnb.json`（FM 4 音と SSG 3 音。ADPCM は鳴らさない） | YMFMEngine、FmGenEngine |
 
 試験の名前は、`notes.py` に渡すパッチ、`compare.py`・`listen.py`・`recorder.py`・`bands.py` の引数、対照のファイル名
-（`control/<エンジン>_<試験の名前>.csv`）に使う。ふつうはチップ名と同じで、違うのは塔の OPM だけ。SFG と Y8960 の OPM
-（3579545 Hz）とクロックが違うので、パッチと対照を分けている。`opm4m.json` は `opm.json` と書き込みが同じで、クロックと
-注記の周波数だけが違う（音程は 4000000 / 3579545 倍の 292〜585Hz）。
+（`control/<エンジン>_<試験の名前>.csv`）に使う。ふつうはチップ名と同じで、違うのは塔の OPM（`OPM4M`）と OPL4 の AWM
+（`OPL4AWM`）だけ。塔の OPM は SFG と Y8960 の OPM（3579545 Hz）とクロックが違うので、パッチと対照を分けている。
+`opm4m.json` は `opm.json` と書き込みが同じで、クロックと注記の周波数だけが違う（音程は 4000000 / 3579545 倍の 292〜585Hz）。
+OPL4 は FM 部と AWM の試験が同じチップとクロックなので、`mkhw.py` で `--test` を書いて選ぶ（書かないと止まる）。
+
+`opl4awm.json` は、内蔵の波形 ROM の 6 音色（オルガン、フルート、リコーダー、クラリネット、矩形波、クワイア）を 1 音ずつ
+鳴らす。波形番号と音程・音量の校正値は FITOM_X の音色表、レジスタの値の式と書き込みの並びは FITOM_X の AWM の運転手と同じ。
+初期化で NEW2（FM 部の 105h）を立てる。波形番号を書いた直後に、待たずに音量・定位・音程・キーオンを書く（FITOM_X と同じ）。
+実チップは波形番号を書くと音色のヘッダを読む（約 300µs。データシートの値として openMSX の注記にある。データシートは読んで
+いない）ので、AWM が鳴らなければ、まずこの間の書き込みを疑う。
 
 Y8960 のパッチは、元のチップ（OPLL・OPL2・SSG・SCC）のパッチのチップ名を替えたもので、書き込みは同じ。Y8960 が足した
 レジスタ（音色バンク・定位・音量）は書かず、リセットの値（元のチップの音色、中央の定位、最大の音量）のまま鳴らす。
@@ -117,10 +126,15 @@ MSXBlaster（MoonSound の互換機）は、I/O の番地が MoonSound と同じ
 
 ```
 py mkpatches.py ../../../FMEngineTest     # パッチを作り直すときだけ
-py control.py <作業用のディレクトリ>       # WAV は作業用のディレクトリに残る（リポジトリの外に置く）
+py mkawm.py ../../../FITOM_X              # AWM のパッチを作り直すときだけ
+py control.py <作業用のディレクトリ> --pcm-catalog <PCM のカタログ>   # WAV は作業用のディレクトリに残る（リポジトリの外に置く）
 py checkalign.py <同じディレクトリ>        # 位置合わせの精度
 py checkjudge.py <同じディレクトリ>        # 判定。最後の「NG の数」が 1 であること（OPL2EX の「1 回だけ」。結果の読み方）
 ```
+
+`--pcm-catalog` には、FITOM の `pcm_image_catalog.json` の形のカタログを渡す。OPL4 の AWM の対照は、カタログのキー
+`OPL4AWM` の像（内蔵の波形 ROM、YRW801）で描く。像はリポジトリに置かず、`control/binaries.txt` に sha256 の頭 16 桁だけを書く。
+同じ ROM か確かめるときは、その値と比べる。
 
 描き直すと、FmGenEngine の OPNA と OPNB は、SSG の区間の値が描くたびに少し変わる（原因は未確認。`../plan.md` の
 「MSXGCA の実機の試験」の見つけたことの 10）。`control/` の OPNA は 2026-11-05 に描いたものを置いている。ほかの対照は、
@@ -210,6 +224,8 @@ MGA とカートリッジのあるマシンで行う。**走らせる前に利�
   0.32% 広い
 - OPM4M は、対照の音程がエンジンで違う（注記の周波数に対して、YMFMEngine は ±0.02%、FmGenEngine は +0.14〜+0.20%、
   NukedEngineApi は +0.48〜+0.52%）。中央値が FmGenEngine に寄るので、注記どおりの音程の実機は、比が約 0.998 と出る
+- OPL4AWM の注記の音程は、FITOM_X の音色表の校正値（ALSA が実機で測った値の写し）が合っていれば鳴る音程。対照の YMFMEngine は、
+  注記に対して 0〜+0.5%（確認済み：対照の fnear）。対照のエンジンが 1 つなので、エンジンの間の幅は無い
 - OPL2EX を 1 回だけ録って比べると、CY の音量（`rel`）に、正常でも印が出ることがある（録音機の模型の 1 回分で起きた。
   3 回分では出ない）。3 回録る
 - 音量は、録音の利得を除いた相対の値で比べる
@@ -231,7 +247,8 @@ py listen.py take1.wav --label MSE_OPLL_take1    # 既定：OPLL、DSAemuEngine�
 聞き比べ（`AB_MSE_OPLL_take1_vs_DSAemuEngine.wav` と、区間の一覧の `.txt`）を書く。
 
 - 対照は FitomEmuIF のオフライン描画で作る。FitomEmuIF.dll が `HWPlugin_InitOffline` を持つ版でないと、描画が
-  飛ばされて失敗する。エンジンは 1 つだけ描く（`--engine`。`targets.py` の対照のエンジンから選ぶ）
+  飛ばされて失敗する。エンジンは 1 つだけ描く（`--engine`。`targets.py` の対照のエンジンから選ぶ）。`--chip` は試験の名前で、
+  `OPL4AWM` には `--pcm-catalog` も要る（`control.py` と同じ）
 - 聞き比べでは、実測の利得を、音程のある区間の基音の大きさの差の中央値で対照に合わせる。音色の違いは揃えない。
   全体を −6dBFS に揃えるので、聞く前に再生音量を下げておく
 - 録音の再生部分には、電源を入れたときの衝撃音が頭に入ることがある

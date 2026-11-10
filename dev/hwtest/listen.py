@@ -1,6 +1,9 @@
 """実機の録音と対照（エミュレータ）を、耳で聞き比べられる WAV にする。
 
     py listen.py TAKE.wav --label MSE_OPLL_take1 [--chip OPLL] [--engine DSAemuEngine] [--out DIR] [--repos DIR]
+                 [--pcm-catalog CATALOG]
+
+--chip は試験の名前（targets.py）。メモリの像が要る試験（OPL4AWM）は --pcm-catalog も要る（control.py と同じ）。
 
 DIR（既定 dev/hwtest/control_wav。git 非追跡）に書く：
   <エンジン>_<チップ>.wav          対照。FMEngineTest → FitomEmuIF → エンジンのオフライン描画（control.py と同じ経路）
@@ -15,7 +18,7 @@ FMEngineTest は、control.py と同じ場所（--repos の下の Release）に�
 import argparse, json, shutil, statistics, subprocess, sys, tempfile, wave
 from pathlib import Path
 import numpy as np
-from control import BINARIES
+from control import BINARIES, emu_profile
 from targets import TARGETS, RATE, patch_chip
 import notes
 
@@ -32,8 +35,8 @@ TRIM_AFTER_MS = 500
 GAIN_MIN_SNR_DB = 20.0
 
 
-def render(engine, target, repos, run):
-    """対照を 1 エンジンだけ描いて、WAV のパスを返す。"""
+def render(engine, target, repos, run, catalog=None):
+    """対照を 1 エンジンだけ描いて、WAV のパスを返す。メモリの像が要る試験には catalog（PCM のカタログ）が要る"""
     patch = TARGETS[target][0]
     chip = patch_chip(target)
     clock = json.loads((HERE / 'patches' / f'{patch}.json').read_text(encoding='utf-8'))['chips'][chip]['clock']
@@ -43,8 +46,7 @@ def render(engine, target, repos, run):
         repo, rel = BINARIES[name]
         shutil.copy2(repos / repo / rel, run / name)
     shutil.copy2(HERE / 'patches' / f'{patch}.json', run / 'patches' / f'{patch}.json')
-    prof = {'sample_rate': RATE, 'buffer_frames': 512, 'audio_api': 'auto', 'audio_device': '',
-            'engines': [{'dll': engine, 'chips': [{'chip': chip, 'clock': clock, 'pan': 0}]}]}
+    prof = emu_profile(target, engine, clock, catalog)
     (run / 'profiles' / f'{engine}_{target}.json').write_text(json.dumps(prof, indent=1), encoding='utf-8')
     wav = f'out/{engine}_{target}.wav'
     suite = {'test_suite': [{'plugin': 'FitomEmuIF.dll', 'profile': f'profiles/{engine}_{target}.json',
@@ -112,6 +114,7 @@ def main():
     ap.add_argument('--engine', default='DSAemuEngine')
     ap.add_argument('--out', default=str(HERE / 'control_wav'))
     ap.add_argument('--repos', default=str(HERE.parents[2]))
+    ap.add_argument('--pcm-catalog')
     a = ap.parse_args()
     out, repos = Path(a.out), Path(a.repos)
     if a.chip not in TARGETS:
@@ -124,7 +127,7 @@ def main():
     run = Path(tempfile.mkdtemp(prefix='fitomhw_listen_'))
     try:
         ctl_path = out / f'{a.engine}_{a.chip}.wav'
-        shutil.copy2(render(a.engine, a.chip, repos, run), ctl_path)
+        shutil.copy2(render(a.engine, a.chip, repos, run, a.pcm_catalog), ctl_path)
     finally:
         shutil.rmtree(run, ignore_errors=True)
 

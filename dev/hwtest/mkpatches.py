@@ -12,6 +12,7 @@ FMENGINETEST_DIR は FMEngineTest のリポジトリ。src/patches/ から読む
     期待する周波数にするので、注記が無いと音程を比べられない
   - RELABEL にある試験は、注記の周波数をクロックの比で書き直し、元のクロックの音名を消す。同じ理由
 パッチの中のチップ名は、試験の名前（PATCH_CHIP にあれば、そのチップ名）。
+元のパッチが None の試験（OPL4AWM）は作らない（mkawm.py が作る）。
 """
 import json, re, subprocess, sys
 from pathlib import Path
@@ -28,6 +29,8 @@ if dirty:
     sys.exit('FMEngineTest の src/patches に未コミットの変更がある。出所を書けないので止める')
 (here / 'patches').mkdir(exist_ok=True)
 for chip, (name, orig, _) in TARGETS.items():
+    if orig is None:
+        continue
     j = json.loads((src / 'src' / 'patches' / f'{orig}.json').read_text(encoding='utf-8'))
     out_chip = patch_chip(chip)
     src_chip = SOURCE_CHIP.get(chip, out_chip)

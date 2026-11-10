@@ -655,7 +655,26 @@ MSXGCA に挿したカートリッジを FMEngineTest で鳴らした録音を�
     （`SOUNDING_DB`）の内にあると、「鳴っているか」が全区間で「鳴っている」になり、一致の数で分けられない。録音機の模型の
     OPNB で、CH5 を無音にすると 1 区間前の山が選ばれた（経緯の 2026-11-10）。前提：パッチの隣り合う区間の注記が、同じ音程の
     組を除いて 5.7% 以上離れていること（`patches/` の全部で確かめた。同じ音程の組は OPLL・OPLLEX の 554Hz の 2 区間だけ）。
-    山が 1 つのときと、一致の数で決まるときの選び方は変わらない
+    → 同じ日に足した：候補に、相関が最大の山から区間の間隔（隣り合う区間の `t_on` の差）だけ前後にずらした位置を必ず加える。
+    理由：1 つの区間が他より大きいパッチでその区間が鳴らないと、1 区間ずれた所の相関が最大になり、正しい位置の相関は最大の
+    0.5 前後に落ちて LAG_TIE の内に入らない（録音機の模型の OPL4AWM で、いちばん大きいリコーダーの区間を無音にしたとき。経緯）。
+    選び方の順（一致の数、音程、相関）は変えていない。前提：ずれが 1 区間であること（2 区間以上ずれた例はまだ無い）。
+    対照の WAV 25 本を、直す前と後の `notes.py` で測ると CSV は全部同じ
+17. **OPL4 の AWM の試験用パッチは、このリポジトリの `mkawm.py` で作る。試験の名前は `OPL4AWM`**（2026-11-10。利用者の了承。
+    名前の `OPL4AWM`・`opl4awm.json`、`mkhw.py` の `--test`、`control.py`・`listen.py` の `--pcm-catalog` も了承）。決めたこと 2 の
+    「FMEngineTest のパッチから作る」の例外。FMEngineTest に AWM のパッチが無いため。中身：
+    - 内蔵の波形 ROM（YRW801）の 6 音色を 1 音ずつ鳴らす。波形番号と音程・音量の校正値は FITOM_X の
+      `config/profiles/opl4awm_yrw801_gm.samplezonebank.json`（ALSA の `yrw801.c` の写し）から取り、レジスタの値は FITOM_X の
+      `core/src/OPL4.cpp` の `COPL4AWM` と同じ式で作る。音量は、音量・エクスプレッション・ベロシティが 127 のときの値
+    - 書き込みの並びも FITOM_X に倣い、波形番号の直後に待たずに音量・定位・音程・キーオンを書く。実機で、FITOM_X の書き方が
+      通るかを見るため（未決事項）
+    - 初期化で FM 部の 105h に 03h（NEW2）を書き、AWM の F8h・F9h を 0 にする（FITOM_X と同じ）。NEW2 が 0 だと ymfm は AWM への
+      書き込みを捨てる
+    - 対照は YMFMEngine だけ（OPL4 を扱うのは YMFM だけ）。描くには ROM の像が要る。像はリポジトリに置かず、`control.py` に
+      PCM のカタログ（`--pcm-catalog`）で渡し、`control/binaries.txt` には sha256 の頭 16 桁だけを書く
+    - MoonSound の OPL4 は FM と AWM の 2 つの試験に当たるので、`mkhw.py` は `--test` で選ばせる（書かないと止まる）
+    前提：MSXBlaster の波形 ROM が、対照に渡す ROM と同じ中身であること（利用者の情報、2026-11-10）。FITOM_X が AWM を ROM の音色
+    だけで使うこと（`COPL4AWM` の注記）。変える値段：試験の名前を変えるなら `targets.py`、`control/` の 2 本、README、この項
 
 ### 見送った案
 
@@ -796,7 +815,14 @@ MSXGCA に挿したカートリッジを FMEngineTest で鳴らした録音を�
   足すかは、確かめてから決める。2026-11-09 の依頼（MSXBlaster のプロファイルと対照）では、定義を足さず、`MoonSound`・
   `MSE+MoonSound` で `mkhw.py` がプロファイルとスイートを作れること、OPL4 の対照（YMFMEngine）が既にあることを確かめた。
   → 利用者の情報（2026-11-09）：I/O の番地は MoonSound と同じ。`MoonSound`・`MSE+MoonSound` の定義で鳴らす。別の名前の定義は
-  足していない（足すなら、カートリッジ定義の 2 エントリ、試験、`docs/profile-reference.md` の表）。残るのは直挿しで動くか
+  足していない（足すなら、カートリッジ定義の 2 エントリ、試験、`docs/profile-reference.md` の表）。残るのは直挿しで動くか。
+  → 2026-11-10：AWM の試験用パッチと対照を足した（決めたこと 17）
+- **OPL4 の AWM で、波形番号の直後の書き込みが実チップに届くか。** 実チップは波形番号を書くと音色のヘッダを読み、その間（約 300µs。
+  `../openMSX_Y8960` の `src/sound/YMF278B.cc` の `LOAD_DELAY` の注記にある「データシートの値」。データシートは読んでいない）は
+  状態の LD が 1 になる。openMSX は、その間の書き込みも受け付けるように作られている。FITOM_X は波形番号の直後に音量・定位・
+  音程・キーオンを続けて書き、プラグインはビジー（状態の bit0）を見て 3µs 空けるだけで、LD は見ない。実チップでその間の書き込みが
+  捨てられるか、キーオンが読み込みの前に効くかは、未確認。`opl4awm.json` を MSXBlaster で鳴らせば分かる。鳴らなかったときの手は、
+  待ちの表（`chip_waits.json`）で AWM の 08h〜1Fh の後に約 300µs を置く（製品の変更なので、利用者に聞く）
 - Y8960 の実機の版（Config と BIOS）。兄弟の記録では、2026-11-06 に Config `Y8960_v0.9.12`、BIOS `MSXSSE_v0.5.6` に書き換えた
   （`../openMSX_Y8960` の `implementation-plan.md` の 2026-11-06 (17)。読み出して確認したと書いてある）。その後に書き換えたかは、
   録るときに利用者に聞いて、結果に添える。
@@ -1286,6 +1312,28 @@ MSXGCA に挿したカートリッジを FMEngineTest で鳴らした録音を�
     スイートは、`OPM` をスロット 1 で開き、`patches/opm4m.json`（クロック 4000000）を鳴らす。合うクロックの無いチップ
     （OPM を 3000000 で）とパッチの無いチップ（OPN）では止まる。FMEngineTest は走らせていない
   - 走らせていないもの：実機、録音、FMEngineTest での塔のスイート、MGA のあるマシンの実機の録音での `notes.py` の回帰
+- 2026-11-10（MGA の無いマシン）：利用者の問い「MSXBlaster（OPL4 FM/AWM）の対照はもう作ってあるか」。FM 部はあり（2026-11-05）、
+  AWM はパッチも対照も無かった。利用者の情報：対照に渡す ROM は FITOM_staging のカタログにあり、MSXBlaster にも同じ中身が載って
+  いる。決めたこと 17 を入れた。確認済み：
+  - アドレスの対応：AWM は、FITOM_X（`CFITOM.cpp` の `getHighBankOffset` が `0x200`）、プラグイン（MoonSound の定義の 3 番目の
+    ポート 7Eh/7Fh。`MSXGCAController::write` が `a_high` でポートを選ぶ）、YMFMEngine（`FmChip.h` の port 2）のどれも上位バイト 2
+  - `mkawm.py` で `opl4awm.json` を作った（FITOM_X `be55767` の音色表）。CH0（オルガン、ノート 60）の値を手で計算して合った
+    （octave −1、fnum 0x343、TL 0x26）。`mkpatches.py` を回し直しても既存のパッチは変わらない
+  - 対照：全部を描き直した（25 本、`0 failed`）。AWM は 6 音とも鳴り、音程は注記に対して 0〜+0.5%（オルガンの f0 は 1 オクターブ下の
+    130.8Hz を拾うが、fnear は 261.63Hz）、定位は L・R・中央のとおり（`pan_near` −281〜+292、0）、peak は −15〜−41dBFS。ほかの CSV は、
+    FmGenEngine の OPNA・OPNB を除いて変わらない（2 本は見つけたことの 10。コミット済みのものに戻した）。`binaries.txt` には ROM の
+    sha256 の行だけが増えた
+  - `checkalign.py`：外れ 20。AWM は 0。前回の 19 に対して増えた 1 は FmGenEngine の OPNB の SSG CHB の pan（0.3 → −0.8）で、
+    対照の CSV（前回の描画）と WAV（今回の描画）が違う回の FmGen の揺れ（見つけたことの 10）
+  - `checkjudge.py`：最初は NG 2。既知の OPL2EX の「1 回だけ」と、新しい「壊す 無音 OPL4AWM ch2」（いちばん大きいリコーダーの
+    区間を無音にすると、印 0、判定できない 6、全体の音程の比 0.977）。相互相関の山は 1 区間前（460ms 前後）の 1 つだけで、正しい
+    位置（1460〜1480ms）の相関は最大の 0.51〜0.52（seed 5・6）か、それより下（seed 4）だった。決めたこと 16 の追記を入れた後は
+    NG 1（OPL2EX）。「壊す 無音 OPL4AWM ch2」は ch2 の `sound` にだけ印が出て、比は 0.99986。出力の 140 行のうち、変わったのは
+    この 1 行と NG の数だけ（OPNB の無音も印の所は前と同じ）。AWM の「悪い録音機」では判定できない区間が 3〜4 出る（オルガン・
+    クラリネットなど小さい音色。peak −36〜−41dBFS）
+  - `mkhw.py`（`COM99`、`--allow-stale`）：`MoonSound` で `--test` を省くと止まり、`--test OPL4AWM` で `opl4awm.json` を、
+    `MSE+MoonSound` の `--test OPL4` で `opl4.json` を選ぶ。合わない `--test`（OPM）は止まる。`Y8960` の OPM は `--test` なしで通る
+  - 走らせていないもの：実機、録音、FMEngineTest での MoonSound のスイート
 
 ---
 

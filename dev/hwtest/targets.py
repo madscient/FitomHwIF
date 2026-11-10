@@ -18,12 +18,21 @@ TARGETS = {
     'SCCEX':  ('sccex',  'scc',  ['DSAemuEngine']),
     'OPM4M':  ('opm4m',  'opm',  ['YMFMEngine', 'NukedEngineApi', 'FmGenEngine']),
     'OPNB':   ('opnb',   'opnb', ['YMFMEngine', 'FmGenEngine']),
+    # 元のパッチが None のものは FMEngineTest に無く、このリポジトリの道具で作る（OPL4AWM は mkawm.py）
+    'OPL4AWM': ('opl4awm', None, ['YMFMEngine']),
 }
 
 # 試験の名前とパッチの中のチップ名が違うもの (試験の名前 -> パッチのチップ名)。
 # 同じチップをクロックだけ変えて鳴らすとき、対照を分けるために試験の名前を分ける
 PATCH_CHIP = {
     'OPM4M': 'OPM',  # SPFM FM の塔の OPM。SFG と Y8960 の OPM (3579545 Hz) とパッチを分ける
+    'OPL4AWM': 'OPL4',  # OPL4 の AWM。FM 部の試験 (OPL4) とパッチを分ける
+}
+
+# 対照を描くのに、チップのメモリの像が要るもの (試験の名前 -> PCM カタログのキー)。
+# 像はリポジトリに置かず、control.py・listen.py の --pcm-catalog で渡す
+MEMORY = {
+    'OPL4AWM': ['OPL4AWM'],  # 内蔵の波形 ROM (YRW801)
 }
 
 

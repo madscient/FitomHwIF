@@ -1,6 +1,6 @@
 """実機（MSXGCA、SPFM FM の塔）で鳴らすためのプロファイルとテストスイートを RUN_DIR に作る。走らせはしない。
 
-    py mkhw.py RUN_DIR --port COMn --cartridge NAME [--chip CHIP ...] [--cartridge-slot 1] [--repos DIR]
+    py mkhw.py RUN_DIR --port COMn --cartridge NAME [--chip CHIP ...] [--test NAME] [--cartridge-slot 1] [--repos DIR]
     py mkhw.py RUN_DIR --port COMn --interface SPFM_TOWER --chip CHIP [--repos DIR]
 
 SPFM_TOWER（SPFM FM の塔）は、チップとクロックが基板で決まっている（TOWER_CHIPS）。--chip で OPNA・OPM・OPNB の
@@ -8,7 +8,8 @@ SPFM_TOWER（SPFM FM の塔）は、チップとクロックが基板で決ま�
 JSON の作り方と実行物の素性は塔にも当てはまる。
 
 鳴らすパッチは、チップ名と装置のクロックが合う試験を targets.py から選ぶ（塔の OPM は 4MHz なので OPM4M、SFG と
-Y8960 の OPM は OPM）。選んだ試験の名前を最後に出す。notes.py・compare.py にはその名前のパッチと対照を渡す。
+Y8960 の OPM は OPM）。合う試験が 2 つ以上あるとき（MoonSound の OPL4 は FM の OPL4 と AWM の OPL4AWM）は止まるので、
+--test で選ぶ。選んだ試験の名前を最後に出す。notes.py・compare.py にはその名前のパッチと対照を渡す。
 
 NAME は msxgca_cartridges.json の name（MSE+FM-PAC、MSE+FS-CA1、MoonSound など）。
 鳴らすチップは 1 回に 1 つ（notes.py は 1 つのパッチの区間を測る）。省くと、MSE のもの（名前が MSE/ で始まる）を
@@ -115,19 +116,26 @@ def chip_clock(cart, c):
     return cart['slot_clock'] // c.get('clock_divider', 1)
 
 
-def pick_target(chip, clock):
+def pick_target(chip, clock, test=None):
     """パッチのチップ名が chip で、クロックが装置と合う試験の名前。FMEngineTest はクロックが HWPlugin_GetClock と
-    違うチップを飛ばすので、合うものが無ければ止める"""
+    違うチップを飛ばすので、合うものが無ければ止める。合うものが 2 つ以上なら（OPL4 の FM と AWM）、test で選ばせる"""
     clocks = {}
     for t, (patch, _, _) in TARGETS.items():
         if patch_chip(t) != chip:
             continue
         pj = json.loads((HERE / 'patches' / f'{patch}.json').read_text(encoding='utf-8'))
         clocks[t] = pj['chips'][chip]['clock']
-        if clocks[t] == clock:
-            return t
     if not clocks:
         sys.exit(f'{chip} の試験用パッチが無い（targets.py）')
+    hits = [t for t, k in clocks.items() if k == clock]
+    if test is not None:
+        if test not in hits:
+            sys.exit(f'--test {test} は {chip}（clock {clock}）の試験ではない（{"・".join(hits) or "無い"}）')
+        return test
+    if len(hits) == 1:
+        return hits[0]
+    if hits:
+        sys.exit(f'{chip} の試験が 2 つ以上ある（{"・".join(hits)}）。--test で選ぶ')
     sys.exit(f'{chip}: 装置の clock {clock} に合うパッチが無い（' +
              '、'.join(f'{t} は {k}' for t, k in clocks.items()) + '）。FMEngineTest はこのチップを飛ばす')
 
@@ -142,6 +150,7 @@ def main():
     ap.add_argument('--cartridge')
     ap.add_argument('--chip', action='append', default=[])
     ap.add_argument('--cartridge-slot', type=int, default=1)
+    ap.add_argument('--test', help='チップに試験が 2 つ以上あるとき（OPL4 の FM と AWM）に選ぶ試験の名前（targets.py）')
     ap.add_argument('--repos', default=str(HERE.parents[2]))
     ap.add_argument('--lead-ms', type=int, default=None,
                     help='パッチの先頭の空き (lead、ch 99) の長さ [ms]。省略時は LEAD_MS、無ければパッチのまま')
@@ -212,7 +221,7 @@ def main():
     slots, opens, patches, targets, total_ms = [], {}, [], [], 0
     for i, c in enumerate(chips):
         chip = c['chip']
-        target = pick_target(chip, chip_clock(cart, c) if cart else c['clock'])
+        target = pick_target(chip, chip_clock(cart, c) if cart else c['clock'], a.test)
         targets.append(target)
         patch = TARGETS[target][0]
         pj = json.loads((HERE / 'patches' / f'{patch}.json').read_text(encoding='utf-8'))
