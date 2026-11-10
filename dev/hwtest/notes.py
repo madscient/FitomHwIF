@@ -9,10 +9,11 @@
   --ref     対照（WAV か control/*.env.json）と音量の包絡の相互相関が最大になる所に全体を合わせ、区間ごとに
             見込みの位置の ±100ms で立ち上がりを探し直す。実機の録音にも対照自身にも、これを使う
             （同じ測り方にして、測り方の癖を両方に同じだけ乗せる）。同じ形の音が等間隔に並ぶパッチ（OPM）では、
-            1 区間ずれた所の相関が最大と 2〜3% しか違わず、ずれた方が勝つことがある。1 つの区間が他より大きい
-            パッチ（OPL4AWM）でその区間が鳴らないと、1 区間ずれた所の相関が最大になる。そこで、最大から LAG_TIE の
-            内の山と、最大の山から区間の間隔だけ前後にずらした位置を候補にして、区間ごとに「鳴っているか」が
-            対照と一致する数の多い方、それも同じなら注記の音程が見える区間の多い方を選ぶ
+            1 区間ずれた所の相関が最大と 2〜3% しか違わず、ずれた方が勝つことがある。区間ごとの大きさの比が対照と
+            違ったり、大きい区間が鳴らなかったりすると、1〜2 区間ずれた所の相関が最大になる。そこで、最大から
+            LAG_TIE の内の山と、最大の山から区間の間隔の整数倍だけ前後にずらした位置を候補にして、注記の音程が
+            見える区間の多い方、それも同じなら区間ごとに「鳴っているか」が対照と一致する数の多い方を選ぶ。
+            選んだ位置で注記の音程が見えた区間の数を出し、半分に足りなければ位置合わせを疑うよう書く
   --align   --ref の代わりに、録音の最初の発音で全体を合わせる。最初の音が鳴らないと全体がずれる
 
 リアルタイム再生は区間ごとに眠るので、誤差が積もる。区間の位置は、前の区間で見つけた位置から
@@ -75,9 +76,9 @@ LAG_TIE = 0.05
 # 上位 SOUNDING_PCT の分位で取る（ポップは数枠、音は 1 区間で数十枠ある）
 SOUNDING_DB = 40.0
 SOUNDING_PCT = 98
-# 同点の選び直しで「注記の音程が見える」とみなす幅と、最大のピークからの dB。前提：パッチの隣り合う区間の注記は、
-# 同じ音程の組を除いて 5.7% 以上離れていること（3% の幅で隣の区間の音を拾わない）。同じ音程の組は、どちらの山でも
-# 同じだけ数えるので、選び直しを狂わせない
+# 位置の選び直しで「注記の音程が見える」とみなす幅と、最大のピークからの dB。前提：パッチの区間を k ずらしたとき、
+# 注記が 3% の内で一致する区間が少ないこと（patches/ の全部で、最大は opna.json を 5 区間ずらしたときの 2 つ）。
+# 正しい位置で 3 つ以上の区間の音程が見えれば、ずれた位置に負けない
 PITCH_TOL = 0.03
 PITCH_WITHIN_DB = 6.0
 SILENT = 1e-6
@@ -351,13 +352,20 @@ def expected_hz(label):
     return float(mm.group(1)) if mm else None
 
 
+def pitched(s):
+    """音程を比べられる区間の注記の周波数。頭の空きと打楽器（「~」付き）は None"""
+    if s['label'].startswith('lead') or '~' in s['label']:
+        return None
+    return expected_hz(s['label'])
+
+
 def pitch_hits(m, rate, sched, lag):
     """lag で合わせたとき、注記に周波数のある区間のうち、発音の中ほどで注記の ±PITCH_TOL のピークが
     40〜4000Hz の最大のピークから PITCH_WITHIN_DB の内にある数"""
     n = 0
     for s in sched:
-        fe = expected_hz(s['label'])
-        if fe is None or s['label'].startswith('lead') or '~' in s['label']:
+        fe = pitched(s)
+        if fe is None:
             continue
         a = int((s['t_on'] + lag + 100) * rate / 1000)
         b = int((s['t_on'] + lag + s['note'] - 50) * rate / 1000)
@@ -370,22 +378,26 @@ def pitch_hits(m, rate, sched, lag):
 
 
 def ref_lag_ms(m, ref_env, rate, sched):
-    """全体の位置（ms）。候補は、相互相関の山のうち最大から LAG_TIE の内のものと、最大の山から区間の間隔だけ前後に
-    ずらした位置。候補が 2 つ以上なら、音のある区間ごとに、録音と対照の「鳴っているか」が一致する数の多い候補を選ぶ。
-    一致の数が同じなら、注記の音程が見える区間の多い候補、それも同じなら相関の高い方。
-    区間の間隔だけずらした位置を足すのは、1 つの区間が他より大きいパッチでその区間が鳴らないと、1 区間ずれた所の
-    相関が最大になり、正しい位置の相関が最大の半分ほどに落ちて LAG_TIE の内に入らないため（録音機の模型の
-    OPL4AWM で起きた）。音程で選び直すのは、録音の雑音の床が最大の音から SOUNDING_DB 以内にあると「鳴っているか」が
-    全区間で「鳴っている」になり、一致の数で分けられないため（録音機の模型の OPNB で起きた）"""
+    """全体の位置（ms）。候補は、相互相関の山のうち最大から LAG_TIE の内のものと、最大の山から区間の間隔の整数倍
+    （区間の数 − 1 倍まで）だけ前後にずらした位置。候補が 2 つ以上なら、注記の音程が見える区間の多い候補を選ぶ。
+    同じなら、音のある区間ごとに録音と対照の「鳴っているか」が一致する数の多い候補、それも同じなら相関の高い方。
+    ずらした位置を足すのは、正しい位置の相関が LAG_TIE の内に入らないことがあるため。1 つの区間が他より大きい
+    パッチでその区間が鳴らないと 1 区間ずれた所が最大になり（録音機の模型の OPL4AWM）、区間ごとの大きさの比が
+    対照と違うと 2 区間ずれた所が最大になった（塔の OPNB の実機の録音。SSG が FM に比べて対照より小さい）。
+    音程を一致の数より先に見るのは、ずらした位置の方が「鳴っている」区間が多くなることがあるため。最初の区間が
+    鳴らない録音（電源の直後の書き込みが効かない FM-PAC）では、1 区間後ろにずらすと全区間が「鳴っている」になる。
+    また、録音の雑音の床が最大の音から SOUNDING_DB 以内にあると、全区間が「鳴っている」になって一致の数で
+    分けられない（録音機の模型の OPNB）"""
     lags, vals = ref_corr(m, ref_env, rate)
     cands = ref_lag_candidates(m, ref_env, rate, corr=(lags, vals))
     secs_on = [s['t_on'] for s in sched if not s['label'].startswith('lead')]
     top = cands[0][0]
     for d in sorted({b - a for a, b in zip(secs_on, secs_on[1:]) if b > a}):
-        for lag in (top - d, top + d):
-            hit = np.nonzero(lags == lag // FRAME_MS)[0]
-            if len(hit) and all(abs(lag - c[0]) > 300 for c in cands):
-                cands.append((lag, float(vals[hit[0]])))
+        for k in range(1, len(secs_on)):
+            for lag in (top - k * d, top + k * d):
+                hit = np.nonzero(lags == lag // FRAME_MS)[0]
+                if len(hit) and all(abs(lag - c[0]) > 300 for c in cands):
+                    cands.append((lag, float(vals[hit[0]])))
     if len(cands) == 1:
         return cands[0][0]
     a = envelope_db(m, rate)
@@ -396,7 +408,7 @@ def ref_lag_ms(m, ref_env, rate, sched):
     def agree(lag):
         return sum(sounding(a, s['t_on'] + lag, s['t_on'] + lag + s['note'], ta) ==
                    sounding(ref_env, s['t_on'], s['t_on'] + s['note'], tb) for s in secs)
-    return max(cands, key=lambda cv: (agree(cv[0]), pitch_hits(m, rate, sched, cv[0]), cv[1]))[0]
+    return max(cands, key=lambda cv: (pitch_hits(m, rate, sched, cv[0]), agree(cv[0]), cv[1]))[0]
 
 
 def locate(x, rate, sched, align, ref):
@@ -557,10 +569,15 @@ def main():
         rows, shift = measure(x, rate, sched, a.align, ref)
         if ref is not None or a.align:
             fl = rows[0]
-            print(f'# {w}: 全体の位置 {shift:+.1f} ms、雑音の床 {fl["floor"]} dBFS（{fl["floor_ms"]} ms から）',
-                  file=sys.stderr)
+            n_p = sum(pitched(s) is not None for s in sched)
+            hits = pitch_hits(highpass(x, rate).sum(axis=1) / 2, rate, sched, shift)
+            print(f'# {w}: 全体の位置 {shift:+.1f} ms、雑音の床 {fl["floor"]} dBFS（{fl["floor_ms"]} ms から）、'
+                  f'注記の音程が見えた区間 {hits}/{n_p}', file=sys.stderr)
             if fl['floor_ms'] < 1000:
                 print(f'# {w}: 雑音の床を取れた長さが 1 秒に足りない。再生の前に空白を置いて録る', file=sys.stderr)
+            if hits * 2 < n_p:
+                print(f'# {w}: 注記の音程が見えた区間が半分に足りない。鳴っていないか、位置がずれている。'
+                      f'区間ごとの f0・fnear を前後の区間の fexp と見比べる', file=sys.stderr)
         for r in rows:
             r['file'] = Path(w).stem
         out += rows
