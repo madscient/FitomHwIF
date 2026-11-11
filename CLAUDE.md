@@ -57,7 +57,7 @@ ctest --test-dir build -C Release
   各 3 回。OPM はミキサーの 7FFDh を 20h に下げて。ADPCM と `MSE+Y8960` は試していない) と、`MSE+MoonSound` に挿した互換の
   MSXBlaster の OPL4 の FM 部と AWM (録音で確認。各 3 回。直挿しでは音が出ない。MGA に 12V が無い) と、SPFM FM の塔 (3000000 bps の版) の
   OPNA (FM・SSG・リズム)・OPM・OPNB (FM・SSG。ADPCM は試していない) (録音で確認。各 3 回) と、SPFM Light の台のスロット 0 の
-  `RE1-YM2608` の OPNA (FM・SSG。リズムは録音が飽和して判定できず) (録音で確認。3 回) だけ。ほかのインターフェースとカートリッジは実機で試験したことが無く、
+  `RE1-YM2608` の OPNA (FM・SSG。リズムは録音が飽和して判定できず) と `RE1-YM3812_3526` の YM3812 (録音で確認。各 3 回) だけ。ほかのインターフェースとカートリッジは実機で試験したことが無く、
   FITOM_X 本体と接続した実績も無い。**
   実機や FITOM_X で動かないときは、既存の部分も同じ重さで疑う。疑う範囲と候補は `dev/plan.md` の
   「試験のときに疑う範囲」
