@@ -112,7 +112,7 @@ SPFM FM の塔（`--interface SPFM_TOWER`）は、カートリッジの代わり
 | OPNB | `OPNB` | `opnb.json`（FM 4 音と SSG 3 音。ADPCM は鳴らさない） | YMFMEngine、FmGenEngine |
 
 SPFM Light の台（`--interface SPFM_LIGHT`）は、スロットに挿したモジュールを `--module` で書く（`rebirth_modules.json` の
-name）。録音をどこから取るか（台の出力か、モジュールの出力か）は、利用者に聞く。どれも実機では通していない（**未検証**）。
+name）。録音は台の音声出力から取る（利用者の情報）。どれも実機では通していない（**未検証**）。
 台は開くたびにリセットのコマンドを送る（`SPFMLight::initSequence`）ので、チップは毎回リセットの後の状態から鳴る。
 台が開けないとき（`HWPlugin_Init` が -2）は、塔を開いたときの経緯（`../plan.md` の「SPFM の仕様との照合」の決めたことの 7。
 速さと応答が仕様書と違った）を先に読む。台の応答は "LT"、速さは 1500000 bps だけを試している。
