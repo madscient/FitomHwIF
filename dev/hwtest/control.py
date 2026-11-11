@@ -1,6 +1,6 @@
 """対照（エミュレータで鳴らした値）を作り、control/ に書く。
 
-    py control.py RUN_DIR --pcm-catalog CATALOG [--repos DIR] [--only NAME ...]
+    py control.py RUN_DIR --pcm-catalog CATALOG [--repos DIR] [--only NAME ...] [--out DIR]
 
 RUN_DIR は作業用のディレクトリ（描画した WAV もここに残る。リポジトリの外に置く）。
 --repos は FMEngineTest・FitomEmuIF と各エンジンのリポジトリが並ぶディレクトリ。省略すると、
@@ -11,6 +11,10 @@ MEMORY）の描画に渡す。像はリポジトリに置かないので、contr
 --only は、描く試験の名前（targets.py）。書くと、その試験の対照だけを描いて control/ に足す。ほかの対照は
 描き直さない（FmGenEngine の OPNA・OPNB は描くたびに値が少し変わる）。control/binaries.txt の実行物が今のものと
 違えば止まる（対照ごとに実行物の版が食い違うため）。メモリの像が要る試験を描かなければ --pcm-catalog は要らない。
+
+--out は、対照を control/ ではなく DIR（リポジトリの外）に書く。control/binaries.txt とは比べず、DIR/binaries.txt に
+今の実行物を書く。control/binaries.txt と違う実行物しかないマシンで、足した試験の対照を仮に描いて実機の録音と
+比べるため（compare.py の --control に DIR を渡す）。control/ に足すのは、同じ実行物のあるマシンで --only を使う。
 
 経路は FMEngineTest → IHWPlugin → FitomEmuIF → エンジン で、オフライン描画（音は出さない）。
 FitomEmuIF はプロファイルの全エンジンを足して描画するので、エンジンとチップの組ごとにプロファイルを分ける。
@@ -76,7 +80,10 @@ def main():
     ap.add_argument('--repos', default=str(HERE.parents[2]))
     ap.add_argument('--pcm-catalog')
     ap.add_argument('--only', nargs='+', help='描く試験の名前。省くと全部')
+    ap.add_argument('--out', help='control/ の代わりに対照を書くディレクトリ（リポジトリの外）')
     a = ap.parse_args()
+    if a.out and Path(a.out).resolve().is_relative_to(HERE.parents[1]):
+        sys.exit('--out はリポジトリの外に置く')
     run, repos = Path(a.run_dir), Path(a.repos)
     for t in a.only or []:
         if t not in TARGETS:
@@ -101,8 +108,8 @@ def main():
                 seen.add(k)
                 record.append(f'{k}（PCM カタログ）\t{p.name}\tsha256 {hashlib.sha256(p.read_bytes()).hexdigest()[:16]}')
 
-    out = HERE / 'control'
-    if a.only:
+    out = Path(a.out) if a.out else HERE / 'control'
+    if a.only and not a.out:
         old = (out / 'binaries.txt').read_text(encoding='utf-8').splitlines()
         names = {r.split('\t')[0] for r in old}
         differ = [r for r in record if r.split('\t')[0] in names and r not in old]

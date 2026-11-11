@@ -52,7 +52,8 @@ ctest --test-dir build -C Release
 
 - **実機で試験したのは、MSXGCA の MSE 単体の OPLL (録音のスペクトルで確認) と、MSE+FM-PAC の FM-PAC/OPLL (電源を入れてから
   3 秒あけて書いたとき、録音で確認。4 回) と、MSE+FS-CA1 の FS-CA1/Y8950 の FM 部 (同じく 3 秒あけて書いたとき、録音で確認。
-  3 回。ADPCM は試していない) と、直挿しの Y8960 の OPLLEX・OPL2EX・SSGEX・SCCEX・OPM (同じく 3 秒あけて書いたとき、録音で確認。
+  3 回。ADPCM は試していない) と、`MSE+AudioWave` の AudioWave/Y8950 の FM 部 (同じく 3 秒あけて書いたとき、録音で確認。3 回。
+  ADPCM は試していない) と、直挿しの Y8960 の OPLLEX・OPL2EX・SSGEX・SCCEX・OPM (同じく 3 秒あけて書いたとき、録音で確認。
   各 3 回。OPM はミキサーの 7FFDh を 20h に下げて。ADPCM と `MSE+Y8960` は試していない) と、`MSE+MoonSound` に挿した互換の
   MSXBlaster の OPL4 の FM 部と AWM (録音で確認。各 3 回。直挿しでは音が出ない。MGA に 12V が無い) と、SPFM FM の塔 (3000000 bps の版) の
   OPNA (FM・SSG・リズム)・OPM・OPNB (FM・SSG。ADPCM は試していない) (録音で確認。各 3 回) だけ。ほかのインターフェースとカートリッジは実機で試験したことが無く、
@@ -452,9 +453,10 @@ FITOM_X はチップのメモリに波形を書かない (FITOM_X の `core/src/
   1 命令ずつ送った試験 1 回と、プラグイン経由の録音 1 回)。試験は FM-PAC と同じく `mkhw.py` が先頭の空きを 3000ms にする。
   先頭の空きを 200ms にしたプラグイン経由の録音 1 回では、`SPON` の約 2.5 秒後から後の書き込みが届かず、最後まで鳴らなかった。
   原因は未確認で、追わないことにした (`dev/plan.md` の「MSXGCA の実機の試験」の見送った案。再開の最初の手もそこにある)
-- AudioWave (`AudioWave`・`MSE+AudioWave`) の定義は、FS-CA1 の互換機として置いた。クロック (自前の 3.579545MHz) と I/O を開く手順
-  (FS-CA1 と同じ) は未検証 (利用者も分からない)。挿入の検出 (`SCHK`) に答えるかも分からず、答えなければ `HWPlugin_Init` が
-  失敗する (試験では `dev/hwtest/mkhw.py` の `--no-slot-detect` で避ける)。`dev/plan.md` の「MSXGCA 対応」の決めたことの 21
+- AudioWave の定義は、FS-CA1 の互換機として `MSE+AudioWave` だけを置いている (`dev/plan.md` の「MSXGCA 対応」の決めたことの 21・22)。
+  FM 部が鳴った (上の一覧。I/O を開く手順は FS-CA1 と同じで足りる)。直挿しは、初期化は通る (`SCHK` に答える) が音が出ない
+  (確認済み：1 回。MSXBlaster の直挿しと同じ形。12V かスロットのクロックかは未確認) ので、定義を外した。クロックが自前か
+  (MSE の自前のクロックと同じ値なので録音で分けられない) と ADPCM は未検証
 - Y8960 (`Y8960`・`MSE+Y8960`) の定義は、兄弟の `openMSX_Y8960` の `doc/fork/y8960/hardware-notes.md` (仕様書と RTL の読解) から
   書き、直挿しの `Y8960` の 5 チップをプラグイン経由で鳴らした (確認済み: Config v0.9.12 / BIOS v0.5.6、各 3 回。`dev/plan.md` の
   「MSXGCA の実機の試験」の経緯)。電源を入れた直後は書き込みが届かないので、プリセットの `power_on_wait_ms` (1000) で `SRST` と

@@ -122,7 +122,7 @@ MSE とパススルーのカートリッジは、合わせて 1 つのカート�
 |---|---|---|---|
 | FM-PAC | 不可 | `MSE+FM-PAC` | I/O は MSE の OPLL と重なるので、メモリの 7FF4h / 7FF5h で書く |
 | FS-CA1 | 不可 | `MSE+FS-CA1` | |
-| AudioWave | `AudioWave` | `MSE+AudioWave` | FS-CA1 の互換機。ADPCM の RAM は 256KB |
+| AudioWave | 不可 | `MSE+AudioWave` | FS-CA1 の互換機。ADPCM の RAM は 256KB。音は AudioWave の出力から取れる (MSE の OPLL と PSG はそこに出ない) |
 | SFG-01 / SFG-05 | 不可 | `MSE+SFG-01` / `MSE+SFG-05` | MSE に挿すにはスロットアダプタが要る |
 | Makoto | 不可 | `MSE+Makoto` | |
 | MoonSound | 不可 | `MSE+MoonSound` | +12V を使う |
@@ -141,6 +141,9 @@ MSE とパススルーのカートリッジは、合わせて 1 つのカート�
 音はほとんど聞こえない。この間に書き続けたとき、その後の書き込みが届かなくなったことが 1 回あり、原因は分かっていない。
 `HWPlugin_Init` の直後に書くときは 3 秒ほどあけること。`HWPlugin_Reset` の後にも同じ間があるかは確かめていない。
 実機 1 台での観測で、3 秒あけると欠けなかった。
+
+`MSE+AudioWave` は、実機 1 台で、`HWPlugin_Init` の 3 秒後から書いて FM 部が鳴ることを確かめた。それより早く書いたときと、
+ADPCM は確かめていない。クロックは自前の 3.579545MHz として定義してあり、MSE のクロックで動いているかは確かめていない。
 
 `Y8960` と `MSE+Y8960` の Y8960 は、電源を入れた直後は書き込みが届かない (Flash から SRAM へ BIOS を写している間とみている)。
 待たずに初期化の値 (9000h に 3Fh) を書くと、`SCCEX` が鳴らない。そのため、この 2 つの定義は `power_on_wait_ms` を 1000 にしてあり、
@@ -294,7 +297,7 @@ MSXGCA では、スロット 1 つがカートリッジのチップ 1 つにあ�
 | `MSE` | (MSE の 2 チップだけ) | | | | なし |
 | `MSE+FM-PAC` | `FM-PAC/OPLL` | `OPLL` | メモリ 7FF4h / 7FF5h | `slot_clock` | なし |
 | `MSE+FS-CA1` | `FS-CA1/Y8950` | `Y8950` | I/O C0h / C1h。ADPCM の RAM は 32KB | `slot_clock` | メモリ 7FFFh に 01h |
-| `AudioWave`、`MSE+AudioWave` | `AudioWave/Y8950` | `Y8950` | I/O C0h / C1h。ADPCM の RAM は 256KB | 3579545 Hz | メモリ 7FFFh に 01h |
+| `MSE+AudioWave` | `AudioWave/Y8950` | `Y8950` | I/O C0h / C1h。ADPCM の RAM は 256KB | 3579545 Hz | メモリ 7FFFh に 01h |
 | `MSE+SFG-01` | `SFG-01/OPM` | `OPM` | メモリ 3FF0h / 3FF1h | `slot_clock` | なし |
 | `MSE+SFG-05` | `SFG-05/OPM` | `OPM` | メモリ 3FF0h / 3FF1h | `slot_clock` | なし |
 | `MSE+Makoto` | `Makoto/OPNA` | `OPNA` | I/O 14h / 15h (ポート 0)、16h / 17h (ポート 1)。ADPCM の RAM は 256KB | 8000000 Hz | なし |

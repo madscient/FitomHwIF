@@ -94,12 +94,12 @@ TEST_CASE("presets: every listed cartridge parses")
     CartridgeCatalog cat = presets();
     const char* names[] = {"MSE", "MSE+FM-PAC", "MSE+FS-CA1", "MSE+SFG-01", "MSE+SFG-05",
                            "MSE+Makoto", "MSE+MoonSound", "MSE+SCC", "MSE+SCC+", "Y8960", "MSE+Y8960",
-                           "AudioWave", "MSE+AudioWave"};
+                           "MSE+AudioWave"};
     for (const char* name : names) {
         INFO(name);
         CHECK(cat.find(name) != nullptr);
     }
-    CHECK(cat.cartridges().size() == 13);
+    CHECK(cat.cartridges().size() == 12);
     // MSE 単体だけが SCHK を要求しない（SW1-2 を短絡しないので、MGA が検出しない）
     for (const auto& d : cat.cartridges()) {
         INFO(d.name);
@@ -112,7 +112,7 @@ TEST_CASE("presets: every listed cartridge parses")
         CHECK(d.powerOnWaitMs == (y8960 ? 1000u : 0u));
     }
     // MGA に直接挿して使えないカートリッジは、単体では定義しない
-    for (const char* name : {"FM-PAC", "FS-CA1", "SFG-01", "SFG-05", "Makoto", "SCC", "SCC+"}) {
+    for (const char* name : {"FM-PAC", "FS-CA1", "SFG-01", "SFG-05", "Makoto", "MoonSound", "SCC", "SCC+", "AudioWave"}) {
         INFO(name);
         CHECK(cat.find(name) == nullptr);
     }
@@ -155,24 +155,22 @@ TEST_CASE("presets: register map of each cartridge")
     CHECK(ca1->init[0].data == 0x01);
     CHECK(chipOf("MSE+FS-CA1", "Y8950").ports.at(0).address == 0xC0);
 
-    // AudioWave は FS-CA1 と同じ配置で、直挿しの定義は MSE のチップを持たない
-    for (const char* name : {"AudioWave", "MSE+AudioWave"}) {
-        INFO(name);
-        const auto* aw = cat.find(name);
+    // AudioWave は FS-CA1 と同じ配置
+    {
+        const auto* aw = cat.find("MSE+AudioWave");
         REQUIRE(aw != nullptr);
         REQUIRE(aw->init.size() == 1);
         CHECK(aw->init[0].space == BusSpace::Mem);
         CHECK(aw->init[0].address == 0x7FFF);
         CHECK(aw->init[0].data == 0x01);
-        const auto& y = chipOf(name, "Y8950");
+        const auto& y = chipOf("MSE+AudioWave", "Y8950");
         CHECK(y.name == "AudioWave/Y8950");
         CHECK(y.ports.at(0).space == BusSpace::Io);
         CHECK(y.ports.at(0).address == 0xC0);
         CHECK(y.ports.at(0).data == 0xC1);
         CHECK(y.adpcmRamKb == 256);
+        CHECK(aw->chips.size() == 3);
     }
-    CHECK(cat.find("AudioWave")->chips.size() == 1);
-    CHECK(cat.find("MSE+AudioWave")->chips.size() == 3);
 
     for (const char* name : {"MSE+SFG-01", "MSE+SFG-05"}) {
         INFO(name);
@@ -253,12 +251,8 @@ TEST_CASE("presets: clocks, with and without the profile's slot_clock")
     CHECK(clockOf("MSE+Makoto", "OPNA", 4000000) == 8000000);
     CHECK(clockOf("MSE+MoonSound", "OPL4", 4000000) == 33868800);
     CHECK(clockOf("MSE+MoonSound", "OPL4", 0) == 33868800);
-    for (const char* name : {"AudioWave", "MSE+AudioWave"}) {
-        INFO(name);
-        CHECK(clockOf(name, "Y8950", 0) == 3579545);
-        CHECK(clockOf(name, "Y8950", 4000000) == 3579545);
-    }
-    CHECK_FALSE(cat.find("AudioWave")->usesSlotClock());
+    CHECK(clockOf("MSE+AudioWave", "Y8950", 0) == 3579545);
+    CHECK(clockOf("MSE+AudioWave", "Y8950", 4000000) == 3579545);
     CHECK_FALSE(cat.find("Y8960")->usesSlotClock());
     // Y8960 は自前のクロック。SSG 部には YM2149 のクロック (単体の SSG と同じ意味) を渡す
     for (const char* cart : {"Y8960", "MSE+Y8960"}) {

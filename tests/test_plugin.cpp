@@ -159,6 +159,11 @@ TEST_CASE("plugin: MSXGCA profile errors are HW_ERR_INVALID_ARG")
         CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_INVALID_ARG);
     }
     {
+        // AudioWave は MGA に直接挿すと音が出ない (12V かスロットのクロックかは分けていない)
+        TempProfile p(profile(R"({ "slot": 0, "cartridge": "AudioWave" })"));
+        CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_INVALID_ARG);
+    }
+    {
         TempProfile p(profile(R"({ "slot": 0, "cartridge": "MSE+FM-PAC", "chip": "OPM" })"));
         CHECK(HWPlugin_Init(p.path().c_str()) == HW_ERR_INVALID_ARG);
     }

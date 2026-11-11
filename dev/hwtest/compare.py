@@ -249,9 +249,13 @@ def main():
     ap.add_argument('chip')
     ap.add_argument('takes', nargs='+')
     ap.add_argument('--all', action='store_true', help='印の無い行も出す')
+    ap.add_argument('--control', help='対照の CSV のディレクトリ（control.py --out で描いたもの）。省くと control/')
     a = ap.parse_args()
     takes = [load(p) for p in a.takes]
-    out, flagged, undecided, info = judge(a.chip, takes)
+    ctl = None
+    if a.control:
+        ctl = {e: load(Path(a.control) / f'{e}_{a.chip}.csv') for e in TARGETS[a.chip][2]}
+    out, flagged, undecided, info = judge(a.chip, takes, ctl)
     print(f'対照：{" / ".join(TARGETS[a.chip][2])}　録音：{info["takes"]} 回')
     if info['takes'] < 2:
         print('  1 回だけなので、揺らぎを測れていない。固定の許容だけで判定した')

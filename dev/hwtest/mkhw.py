@@ -1,7 +1,7 @@
 """実機（MSXGCA、SPFM FM の塔）で鳴らすためのプロファイルとテストスイートを RUN_DIR に作る。走らせはしない。
 
     py mkhw.py RUN_DIR --port COMn --cartridge NAME [--chip CHIP ...] [--test NAME] [--cartridge-slot 1] [--repos DIR]
-               [--no-slot-detect]
+               [--no-slot-detect] [--pcm-catalog CATALOG]
     py mkhw.py RUN_DIR --port COMn --interface SPFM_TOWER --chip CHIP [--repos DIR]
     py mkhw.py RUN_DIR --port COMn --interface SPFM_LIGHT --module NAME [--chip CHIP] [--module-clock HZ]
                [--light-slot 0] [--test NAME] [--repos DIR]
@@ -29,6 +29,10 @@ RUN_DIR に fitom_hw.dll と隣のファイル、FMEngineTest.exe、パッチ、
 suite_hw_<NAME>.json を置く。スイートはリアルタイム再生（fitom_hw.dll はオフライン描画を持たない）。
 FM-PAC・FS-CA1・Y8960 のチップには、先頭の空き（lead）を 3000ms に延ばしたパッチを書く（--lead-ms で変える）。
 
+--pcm-catalog は、プラグインが HWPlugin_Init でチップの RAM に像を書く試験（targets.py の HW_MEMORY。Y8950 の ADPCM）に
+要る PCM カタログ。カタログと、そこに書いてある像を RUN_DIR/pcm/ に写し、プロファイルの pcm_catalog に書く。像の sha256 を
+binaries.txt に書く。ほかの試験には付けない（付けると止まる）。
+
 --no-slot-detect は、RUN_DIR に写したカートリッジ定義で、そのカートリッジの slot_detect を false にする。プラグインは
 初期化で SCHK を送り、カートリッジが挿入の検出に答えなければ失敗する（MSE を除くカートリッジ）。答えないカートリッジを
 試すときに付ける。プリセットは変えない。binaries.txt に書く。
@@ -44,7 +48,7 @@ msxgca_cartridges.json・chip_waits.json がリポジトリのものと違って
 """
 import argparse, datetime, hashlib, json, shutil, subprocess, sys
 from pathlib import Path
-from targets import TARGETS, HW_PATCH_CHIP, patch_chip
+from targets import TARGETS, HW_PATCH_CHIP, HW_MEMORY, patch_chip
 import notes
 
 HERE = Path(__file__).resolve().parent
@@ -176,6 +180,7 @@ def main():
     ap.add_argument('--plugin-dir', default=str(ROOT / 'build' / 'Release'))
     ap.add_argument('--no-slot-detect', action='store_true',
                     help='RUN_DIR に写したカートリッジ定義で、このカートリッジの slot_detect を false にする（SCHK を送らない）')
+    ap.add_argument('--pcm-catalog', help='像を RAM に書く試験（targets.py の HW_MEMORY）の PCM カタログ')
     ap.add_argument('--allow-stale', action='store_true',
                     help='入力より古い実行物があっても止めない（警告を出し、binaries.txt に書く）')
     a = ap.parse_args()
@@ -303,6 +308,32 @@ def main():
         s = notes.schedule(run / 'patches' / f'{patch}.json')
         total_ms += s[-1]['t_on'] + s[-1]['note'] + s[-1]['rest']
 
+    keys = sorted({k for t in targets for k in HW_MEMORY.get(t, [])})
+    pcm = None
+    if keys and not a.pcm_catalog:
+        sys.exit(f'{"・".join(targets)} は像を RAM に書く試験。--pcm-catalog が要る（カタログのキー {"・".join(keys)}）')
+    if a.pcm_catalog and not keys:
+        sys.exit(f'--pcm-catalog は像を RAM に書く試験（targets.py の HW_MEMORY）だけで使う（{"・".join(targets)}）')
+    if keys:
+        src = Path(a.pcm_catalog)
+        images = json.loads(src.read_text(encoding='utf-8'))['images']
+        missing = [k for k in keys if k not in images]
+        if missing:
+            sys.exit(f'{src} にキー {"・".join(missing)} が無い')
+        (run / 'pcm').mkdir(exist_ok=True)
+        copied = {}
+        for k in keys:
+            img = Path(images[k])
+            img = img if img.is_absolute() else src.parent / img
+            shutil.copy2(img, run / 'pcm' / img.name)
+            copied[k] = img.name
+            line = f'{k}（PCM カタログ）\t{img.name}\tsha256 {hashlib.sha256(img.read_bytes()).hexdigest()[:16]}'
+            record.append(line)
+            with open(run / 'binaries.txt', 'a', encoding='utf-8', newline='\n') as f:
+                f.write(line + '\n')
+        (run / 'pcm' / src.name).write_text(json.dumps({'images': copied}, indent=2) + '\n', encoding='utf-8')
+        pcm = f'pcm/{src.name}'
+
     if cart:
         safe = a.cartridge.replace('+', 'P')
         profile = {'interfaces': [{'type': 'MSXGCA', 'port': a.port, 'slots': slots}]}
@@ -312,6 +343,8 @@ def main():
     else:
         safe = f'SPFM_TOWER_{chips[0]["chip"]}'
         profile = {'interfaces': [{'type': 'SPFM_TOWER', 'port': a.port}]}
+    if pcm:
+        profile = {'pcm_catalog': pcm, **profile}
     (run / f'hw_{safe}.json').write_text(json.dumps(profile, indent=2), encoding='utf-8')
     suite = {'test_suite': [{'plugin': 'fitom_hw.dll', 'profile': f'hw_{safe}.json', 'open': opens,
                              'patches': patches}]}

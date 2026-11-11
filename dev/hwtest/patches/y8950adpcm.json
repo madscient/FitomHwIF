@@ -1,0 +1,477 @@
+{
+  "_comment": [
+    "FitomHwIF の実機の試験用。mkadpcm.py で作った。Y8950 の ADPCM を、ADPCM の RAM に書いた正弦波の像で鳴らす。",
+    "像は mkadpcm.py --image で作る（8192 バイト、sha256 313352c457a56e8f）。カタログのキー ADPCM-B。",
+    "レジスタの値と書き込みの並びは FITOM_X の core/src/ADPCM_new.cpp の CYmDelta。",
+    "音程の注記は Delta-N から計算した周波数（3579545 / 72 × Delta-N / 65536 / 32）。"
+  ],
+  "sample_rate": 48000,
+  "global": {
+    "note_ms": 800,
+    "rest_ms": 200
+  },
+  "chips": {
+    "Y8950": {
+      "_comment": "Y8950 ADPCM。FM 部は鳴らさない",
+      "clock": 3579545,
+      "init": [
+        {
+          "reg": "0x01",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x07",
+          "val": "0x20"
+        },
+        {
+          "reg": "0x07",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x07",
+          "val": "0x01"
+        },
+        {
+          "reg": "0x07",
+          "val": "0x00"
+        }
+      ],
+      "channels": [
+        {
+          "ch": 99,
+          "_comment": "lead (silence)",
+          "init": [],
+          "key_on": [],
+          "key_off": [],
+          "note_ms": 200,
+          "rest_ms": 0
+        },
+        {
+          "ch": 0,
+          "_comment": "ADPCM 261.62Hz C4 deltaN=0x2B1C vol=0xFE",
+          "init": [],
+          "key_on": [
+            {
+              "reg": "0x09",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x0A",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x0B",
+              "val": "0xFF"
+            },
+            {
+              "reg": "0x0C",
+              "val": "0x07"
+            },
+            {
+              "reg": "0x10",
+              "val": "0x1C"
+            },
+            {
+              "reg": "0x11",
+              "val": "0x2B"
+            },
+            {
+              "reg": "0x12",
+              "val": "0xFE"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x04",
+              "val": "0x1B"
+            },
+            {
+              "reg": "0x04",
+              "val": "0x80"
+            },
+            {
+              "reg": "0x07",
+              "val": "0xA0"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x07",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x00"
+            }
+          ]
+        },
+        {
+          "ch": 1,
+          "_comment": "ADPCM 329.64Hz E4 deltaN=0x3651 vol=0xFE",
+          "init": [],
+          "key_on": [
+            {
+              "reg": "0x09",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x0A",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x0B",
+              "val": "0xFF"
+            },
+            {
+              "reg": "0x0C",
+              "val": "0x07"
+            },
+            {
+              "reg": "0x10",
+              "val": "0x51"
+            },
+            {
+              "reg": "0x11",
+              "val": "0x36"
+            },
+            {
+              "reg": "0x12",
+              "val": "0xFE"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x04",
+              "val": "0x1B"
+            },
+            {
+              "reg": "0x04",
+              "val": "0x80"
+            },
+            {
+              "reg": "0x07",
+              "val": "0xA0"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x07",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x00"
+            }
+          ]
+        },
+        {
+          "ch": 2,
+          "_comment": "ADPCM 392.01Hz G4 deltaN=0x4098 vol=0xFE",
+          "init": [],
+          "key_on": [
+            {
+              "reg": "0x09",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x0A",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x0B",
+              "val": "0xFF"
+            },
+            {
+              "reg": "0x0C",
+              "val": "0x07"
+            },
+            {
+              "reg": "0x10",
+              "val": "0x98"
+            },
+            {
+              "reg": "0x11",
+              "val": "0x40"
+            },
+            {
+              "reg": "0x12",
+              "val": "0xFE"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x04",
+              "val": "0x1B"
+            },
+            {
+              "reg": "0x04",
+              "val": "0x80"
+            },
+            {
+              "reg": "0x07",
+              "val": "0xA0"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x07",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x00"
+            }
+          ]
+        },
+        {
+          "ch": 3,
+          "_comment": "ADPCM 439.99Hz A4 deltaN=0x4880 vol=0x7F",
+          "init": [],
+          "key_on": [
+            {
+              "reg": "0x09",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x0A",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x0B",
+              "val": "0xFF"
+            },
+            {
+              "reg": "0x0C",
+              "val": "0x07"
+            },
+            {
+              "reg": "0x10",
+              "val": "0x80"
+            },
+            {
+              "reg": "0x11",
+              "val": "0x48"
+            },
+            {
+              "reg": "0x12",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x04",
+              "val": "0x1B"
+            },
+            {
+              "reg": "0x04",
+              "val": "0x80"
+            },
+            {
+              "reg": "0x07",
+              "val": "0xA0"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x07",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x00"
+            }
+          ]
+        },
+        {
+          "ch": 4,
+          "_comment": "ADPCM 523.25Hz C5 deltaN=0x5638 vol=0xFE",
+          "init": [],
+          "key_on": [
+            {
+              "reg": "0x09",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x0A",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x0B",
+              "val": "0xFF"
+            },
+            {
+              "reg": "0x0C",
+              "val": "0x07"
+            },
+            {
+              "reg": "0x10",
+              "val": "0x38"
+            },
+            {
+              "reg": "0x11",
+              "val": "0x56"
+            },
+            {
+              "reg": "0x12",
+              "val": "0xFE"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x04",
+              "val": "0x1B"
+            },
+            {
+              "reg": "0x04",
+              "val": "0x80"
+            },
+            {
+              "reg": "0x07",
+              "val": "0xA0"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x07",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x00"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

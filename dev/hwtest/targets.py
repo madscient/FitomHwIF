@@ -20,6 +20,7 @@ TARGETS = {
     'OPNB':   ('opnb',   'opnb', ['YMFMEngine', 'FmGenEngine']),
     # 元のパッチが None のものは FMEngineTest に無く、このリポジトリの道具で作る（OPL4AWM は mkawm.py）
     'OPL4AWM': ('opl4awm', None, ['YMFMEngine']),
+    'Y8950ADPCM': ('y8950adpcm', None, ['DSAemuEngine', 'YMFMEngine']),  # mkadpcm.py
     # RE:Birth のモジュール (RE1・RE4・SPFM Light)
     'OPN_8M':  ('opn_8m',  'opn',  ['YMFMEngine', 'FmGenEngine']),
     'OPN_4M':  ('opn_4m',  'opn',  ['YMFMEngine', 'FmGenEngine']),
@@ -36,6 +37,7 @@ TARGETS = {
 PATCH_CHIP = {
     'OPM4M': 'OPM',  # SPFM FM の塔の OPM。SFG と Y8960 の OPM (3579545 Hz) とパッチを分ける
     'OPL4AWM': 'OPL4',  # OPL4 の AWM。FM 部の試験 (OPL4) とパッチを分ける
+    'Y8950ADPCM': 'Y8950',  # Y8950 の ADPCM。FM 部の試験 (Y8950) とパッチを分ける
     'OPN_8M': 'OPN',    # RE1-YM2203 のオシレータ (利用者の情報)
     'OPN_4M': 'OPN',    # 同じモジュールのオシレータを 4MHz に替えたとき (替えられる、という利用者の情報)
     'OPN2_8M': 'OPN2',  # RE1-YM2612/3438 と、RE1-YMF288M+ に載せた OPN2L (利用者の情報)
@@ -60,6 +62,13 @@ HW_PATCH_CHIP = {
 # 像はリポジトリに置かず、control.py・listen.py の --pcm-catalog で渡す
 MEMORY = {
     'OPL4AWM': ['OPL4AWM'],  # 内蔵の波形 ROM (YRW801)
+    'Y8950ADPCM': ['ADPCM-B'],  # mkadpcm.py --image で作る
+}
+
+# 実機でも、プラグインが HWPlugin_Init でチップの RAM に像を書くもの (試験の名前 -> PCM カタログのキー)。
+# mkhw.py の --pcm-catalog で渡す。内蔵の ROM (OPL4AWM) は書かないので入れない
+HW_MEMORY = {
+    'Y8950ADPCM': ['ADPCM-B'],
 }
 
 

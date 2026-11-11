@@ -10,7 +10,7 @@
 - **未検証** — 作ったが、実機や本物の録音では動かしていない
 - **推測** — 根拠を一行添える
 
-この手順を実機と本物の録音で通したのは、MSE 単体の OPLL、`MSE+FM-PAC` の OPLL、`MSE+FS-CA1` の Y8950 の FM 部、
+この手順を実機と本物の録音で通したのは、MSE 単体の OPLL、`MSE+FM-PAC` の OPLL、`MSE+FS-CA1` と `MSE+AudioWave` の Y8950 の FM 部、
 直挿しの `Y8960` の 5 チップ（OPM はミキサーを下げて）、`MSE+MoonSound`（MSXBlaster）の OPL4 の FM 部と AWM
 （`../plan.md` の「MSXGCA の実機の試験」の経緯）と、SPFM FM の塔
 （3000000 bps の版）の OPNA・OPM（OPM4M）・OPNB（`../plan.md` の「SPFM の仕様との照合」の経緯）だけ。ほかのカートリッジとチップは、対照の描画と、
@@ -47,6 +47,7 @@
 | `targets.py` | 試験の名前（ふつうはチップ名）・パッチ・対照のエンジンの対応、クロックの差し替え |
 | `mkpatches.py` | `patches/` を作る（`opl4awm.json` を除く） |
 | `mkawm.py` | `patches/opl4awm.json`（OPL4 の AWM）を作る。FMEngineTest に AWM のパッチが無いので、FITOM_X の音色表から作る |
+| `mkadpcm.py` | `patches/y8950adpcm.json`（Y8950 の ADPCM）を作る。`--image DIR` で、ADPCM の RAM に書く像（正弦波）とカタログを DIR に書く（像はリポジトリに置かない） |
 | `control.py` | 対照を描画して測り、`control/` に書く |
 | `control/<エンジン>_<チップ>.csv` | 対照の測定値（区間ごと） |
 | `control/<エンジン>_<チップ>.env.json` | 対照の 10ms 枠の包絡。録音の位置合わせに使う |
@@ -76,7 +77,8 @@ MSE には外部電源をつなぎ、クロックは自前を選ぶ。録音は 
 |---|---|---|---|
 | `MSE+FM-PAC` | OPLL | `opll.json` | DSAemuEngine、YMFMEngine、NukedEngineApi |
 | `MSE+FS-CA1` | Y8950 | `y8950.json` | DSAemuEngine、YMFMEngine |
-| `AudioWave`、`MSE+AudioWave`（**未検証**。下の注） | Y8950 | `y8950.json` | DSAemuEngine、YMFMEngine |
+| `MSE+AudioWave`（下の注） | Y8950 | `y8950.json` | DSAemuEngine、YMFMEngine |
+| `MSE+FS-CA1`、`MSE+AudioWave` | Y8950（ADPCM。`--test Y8950ADPCM`。下の注） | `y8950adpcm.json` | DSAemuEngine、YMFMEngine |
 | `MSE+SFG-01`、`MSE+SFG-05` | OPM | `opm.json` | YMFMEngine、NukedEngineApi、FmGenEngine |
 | `MSE+Makoto` | OPNA | `opna.json`（8000000 Hz） | YMFMEngine、FmGenEngine |
 | `MSE+MoonSound` | OPL4（FM 部。`--test OPL4`） | `opl4.json` | YMFMEngine |
@@ -92,16 +94,18 @@ MSE には外部電源をつなぎ、クロックは自前を選ぶ。録音は 
 
 MSE の PSG（`MSE/SSG`）のパッチは無い。
 
-AudioWave は FS-CA1 の互換機（`../plan.md` の「MSXGCA 対応」の決めたことの 21）。定義の 3 つは仮の値で、実機で確かめていない：
+AudioWave は FS-CA1 の互換機（`../plan.md` の「MSXGCA 対応」の決めたことの 21・22）。MGA に直接挿すと音が出ないので、
+`MSE+AudioWave` で鳴らす。録音は AudioWave のライン出力から取る（MSE の OPLL と SSG はそこに出ない。利用者の情報）。
+この取り口では音が R にだけ入り、Y8950 はモノラルなので、`compare.py` の定位（`pan`）の印は読まない。
+I/O を開く手順（FS-CA1 と同じ、メモリの 7FFFh に 01h）と挿入の検出（`SCHK`）は実機で通った。クロック（自前の
+3.579545MHz）は、MSE の自前のクロックと同じ値なので、どちらで動いているかは録音で分けられない（**未検証**）。
+先頭の空きは FS-CA1 と同じ 3000ms にしてある（電源を入れた後に音が絞られる間が AudioWave にもあるかは確かめていない）。
 
-- クロック（自前の 3.579545MHz）。スロットのクロックで動いていれば、直挿しでは全体の音程の比がずれて出る
-- I/O を開く手順（FS-CA1 と同じ、メモリの 7FFFh に 01h）。違えば鳴らない
-- 挿入の検出。プラグインは初期化で `SCHK` を送り、カートリッジが答えなければ `HWPlugin_Init` が -2 で失敗する（ポートが
-  開けないときと同じ値で、FMEngineTest の表示では区別できない）。`MSE+AudioWave` も同じ（MSE は自分では答えず、パススルーの
-  カートリッジに任せる）。ほかのカートリッジでは開けるのに AudioWave だけが -2 になるときは、`mkhw.py` に
-  `--no-slot-detect` を付けて作り直す（作業用のディレクトリの定義だけ、`SCHK` を送らないようにする）
-
-先頭の空きは FS-CA1 と同じ 3000ms にしてある（電源を入れた後に音が絞られる間が AudioWave にもあるかは分からない）。
+Y8950 は FM 部（`Y8950`）と ADPCM（`Y8950ADPCM`）の 2 つの試験を持つので、`mkhw.py` で `--test` を書いて選ぶ（書かないと止まる）。
+ADPCM の試験は、プラグインが `HWPlugin_Init` で ADPCM の RAM に書く像が要る。`py mkadpcm.py --image <DIR>` で像とカタログを
+リポジトリの外に作り、`mkhw.py` に `--pcm-catalog <DIR>/y8950adpcm_catalog.json` を付ける（`control.py`・`listen.py` の
+`--pcm-catalog` にも同じものを渡す）。`MSE+AudioWave` では、再生した音程が注記より 15〜45% 高く化けた（`../plan.md` の
+「MSXGCA の実機の試験」の未決事項）。`control/` に ADPCM の対照はまだ無い（`control.py --out` で描いたものを `compare.py --control` で使った）。
 
 SPFM FM の塔（`--interface SPFM_TOWER`）は、カートリッジの代わりにチップを選ぶ。録音は塔の LINE OUT から取る。
 
