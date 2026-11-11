@@ -48,6 +48,7 @@
 | `mkpatches.py` | `patches/` を作る（`opl4awm.json` を除く） |
 | `mkawm.py` | `patches/opl4awm.json`（OPL4 の AWM）を作る。FMEngineTest に AWM のパッチが無いので、FITOM_X の音色表から作る |
 | `mkadpcm.py` | `patches/y8950adpcm.json`（Y8950 の ADPCM）を作る。`--image DIR` で、ADPCM の RAM に書く像（正弦波）とカタログを DIR に書く（像はリポジトリに置かない） |
+| `adpcmrb.ps1` | MGA に 1 命令ずつ送り、Y8950 の ADPCM の RAM に像の頭を書いて読み戻す（`-Mode` で書き方を選ぶ。`MSE+FS-CA1`・`MSE+AudioWave` の構成で、スロットは `-Slot`）。実機に送るので、走らせる前に利用者に一声かける |
 | `control.py` | 対照を描画して測り、`control/` に書く |
 | `control/<エンジン>_<チップ>.csv` | 対照の測定値（区間ごと） |
 | `control/<エンジン>_<チップ>.env.json` | 対照の 10ms 枠の包絡。録音の位置合わせに使う |
