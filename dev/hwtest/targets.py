@@ -37,15 +37,19 @@ PATCH_CHIP = {
     'OPM4M': 'OPM',  # SPFM FM の塔の OPM。SFG と Y8960 の OPM (3579545 Hz) とパッチを分ける
     'OPL4AWM': 'OPL4',  # OPL4 の AWM。FM 部の試験 (OPL4) とパッチを分ける
     'OPN_8M': 'OPN',    # RE1-YM2203 のオシレータ (利用者の情報)
-    'OPN_4M': 'OPN',    # 同じモジュールが基板で 1/2 にしていたときのため
+    'OPN_4M': 'OPN',    # 同じモジュールのオシレータを 4MHz に替えたとき (替えられる、という利用者の情報)
     'OPN2_8M': 'OPN2',  # RE1-YM2612/3438 と、RE1-YMF288M+ に載せた OPN2L (利用者の情報)
 }
 
 # 装置のチップ名と、鳴らすパッチのチップ名が違うもの (装置のチップ -> パッチのチップ)。
 # 対照のエンジンが装置のチップ名を持たないので、レジスタが互換のチップのパッチと対照で測る。
-# FMEngineTest はパッチのチップ名を Open の表の鍵にしか使わない
+# FMEngineTest は、プラグインの経路では、パッチのチップ名を Open の表の鍵と表示にしか使わない
+# (FMEngineTest の src/main.cpp の HWPluginTarget)
 HW_PATCH_CHIP = {
-    'OPN3':  'OPNA',  # YMF288。OPNA のうち ADPCM が無い。opna.json は ADPCM を鳴らさない
+    # YMF288。OPNA のうち ADPCM と分周のレジスタ (2Dh〜2Fh) が無い。opna.json が書くのは、ポート 0 の SSG (00h〜0Ah)・
+    # リズム (10h・11h・18h〜1Dh)・22h・27h〜29h・2Bh と、両ポートの FM (30h〜B6h) だけで、どちらにも触れない
+    'OPN3':  'OPNA',
+    # 対照は YM2612 のエンジン。エンジンの名前に OPN2C を持つのは NukedEngineApi だけなので、対照を分けていない
     'OPN2C': 'OPN2',
     'OPN2L': 'OPN2',
     'SSG':   'PSG',   # RE1-89XX に載せた YMZ294。対照は AY-3-8910 のもの
@@ -108,6 +112,12 @@ RELABEL = {'OPM4M', 'OPN_8M', 'OPN2_8M'}
 #  - SSG の区間の注記を、TP とクロックから計算した周波数 (クロック / (32 × TP)) に書き直す。元の注記は
 #    その半分で、対照のエンジンの音程と合わない
 OPN_FIX = {'OPN_8M', 'OPN_4M'}
+
+# FM の音のリリースを最速 (RR = 15) にするもの。OPN 系の元のパッチは RR = 1 で、キーオフの後も音がほとんど
+# 下がらず、次の区間の音に重なる。重なった音のうなりを notes.py が立ち上がりと取り違え、発音の位置が 100ms 前後
+# ずれる。FM の音だけが並ぶ OPN2 では、1 区間を無音にしても印がその区間に出ない (録音機の模型)。
+# OPNA・OPNB は元のままにする (実機の録音と対照がある。SSG とリズムの区間が位置の手がかりになる)
+FAST_RELEASE = {'OPN_8M', 'OPN_4M', 'OPN2_8M'}
 
 LEAD_MS = 200
 RATE = 48000

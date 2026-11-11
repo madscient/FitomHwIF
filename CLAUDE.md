@@ -453,7 +453,8 @@ FITOM_X はチップのメモリに波形を書かない (FITOM_X の `core/src/
   先頭の空きを 200ms にしたプラグイン経由の録音 1 回では、`SPON` の約 2.5 秒後から後の書き込みが届かず、最後まで鳴らなかった。
   原因は未確認で、追わないことにした (`dev/plan.md` の「MSXGCA の実機の試験」の見送った案。再開の最初の手もそこにある)
 - AudioWave (`AudioWave`・`MSE+AudioWave`) の定義は、FS-CA1 の互換機として置いた。クロック (自前の 3.579545MHz) と I/O を開く手順
-  (FS-CA1 と同じ) は未検証 (利用者も分からない)。`dev/plan.md` の「MSXGCA 対応」の決めたことの 21
+  (FS-CA1 と同じ) は未検証 (利用者も分からない)。挿入の検出 (`SCHK`) に答えるかも分からず、答えなければ `HWPlugin_Init` が
+  失敗する (試験では `dev/hwtest/mkhw.py` の `--no-slot-detect` で避ける)。`dev/plan.md` の「MSXGCA 対応」の決めたことの 21
 - Y8960 (`Y8960`・`MSE+Y8960`) の定義は、兄弟の `openMSX_Y8960` の `doc/fork/y8960/hardware-notes.md` (仕様書と RTL の読解) から
   書き、直挿しの `Y8960` の 5 チップをプラグイン経由で鳴らした (確認済み: Config v0.9.12 / BIOS v0.5.6、各 3 回。`dev/plan.md` の
   「MSXGCA の実機の試験」の経緯)。電源を入れた直後は書き込みが届かないので、プリセットの `power_on_wait_ms` (1000) で `SRST` と

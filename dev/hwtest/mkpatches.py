@@ -3,7 +3,7 @@
     py mkpatches.py FMENGINETEST_DIR
 
 FMENGINETEST_DIR は FMEngineTest のリポジトリ。src/patches/ から読む。
-元のパッチからの変更は次のものだけ（OPN_FIX の試験には、targets.py の OPN_FIX に書いた 2 つも）：
+元のパッチからの変更は次のものだけ（OPN_FIX・FAST_RELEASE の試験には、targets.py のそれぞれに書いたものも）：
   - 頭に LEAD_MS の、何も書かない区間を足す。YMFM の OPL4 で、チップの初期化と同じ時刻に書いた
     最初の音が鳴らない（エンジン直でも同じ）。実機でも、初期化の直後に音を書かずに済む
   - CLOCK にある試験は、クロックを装置のクロックに替える
@@ -16,7 +16,7 @@ FMENGINETEST_DIR は FMEngineTest のリポジトリ。src/patches/ から読む
 """
 import json, re, subprocess, sys
 from pathlib import Path
-from targets import TARGETS, SOURCE_CHIP, CLOCK, RELABEL, OPN_FIX, LEAD_MS, patch_chip
+from targets import TARGETS, SOURCE_CHIP, CLOCK, RELABEL, OPN_FIX, FAST_RELEASE, LEAD_MS, patch_chip
 
 sys.stdout.reconfigure(encoding='utf-8')
 src = Path(sys.argv[1])
@@ -72,6 +72,18 @@ for chip, (name, orig, _) in TARGETS.items():
             tp = regs[2 * n] | (regs[2 * n + 1] & 0x0F) << 8
             ch['_comment'] = f'SSG CH{"ABC"[n]} TP=0x{tp:03X} ({c["clock"] / (32 * tp):.1f}Hz)'
         changes.append('SSG の区間の注記を、TP とクロックから計算した周波数に書き直した')
+    if chip in FAST_RELEASE:
+        n = 0
+        for ch in c['channels']:
+            for w in ch.get('init', []):
+                r = int(w['reg'], 16)
+                # 80h〜8Eh は SL (上位 4 bit) と RR (下位 4 bit)。下位 2 bit が 3 の番地は無い
+                if 0x80 <= r <= 0x8E and r & 3 != 3:
+                    w['val'] = f'0x{int(w["val"], 16) | 0x0F:02X}'
+                    n += 1
+        if n == 0:
+            sys.exit(f'{orig}.json に 80h〜8Eh の書き込みが無い')
+        changes.append('FM の音の RR を 15 にした（キーオフの後の音が次の区間に重ならないように）')
     if src_chip == 'SSG' and any('_comment' not in ch for ch in c['channels']):
         for ch in c['channels']:
             if '_comment' in ch:

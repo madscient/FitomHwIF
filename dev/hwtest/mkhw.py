@@ -1,6 +1,7 @@
 """実機（MSXGCA、SPFM FM の塔）で鳴らすためのプロファイルとテストスイートを RUN_DIR に作る。走らせはしない。
 
     py mkhw.py RUN_DIR --port COMn --cartridge NAME [--chip CHIP ...] [--test NAME] [--cartridge-slot 1] [--repos DIR]
+               [--no-slot-detect]
     py mkhw.py RUN_DIR --port COMn --interface SPFM_TOWER --chip CHIP [--repos DIR]
     py mkhw.py RUN_DIR --port COMn --interface SPFM_LIGHT --module NAME [--chip CHIP] [--module-clock HZ]
                [--light-slot 0] [--test NAME] [--repos DIR]
@@ -27,6 +28,10 @@ NAME は msxgca_cartridges.json の name（MSE+FM-PAC、MSE+FS-CA1、MSE+MoonSou
 RUN_DIR に fitom_hw.dll と隣のファイル、FMEngineTest.exe、パッチ、hw_<NAME>.json（プロファイル）、
 suite_hw_<NAME>.json を置く。スイートはリアルタイム再生（fitom_hw.dll はオフライン描画を持たない）。
 FM-PAC・FS-CA1・Y8960 のチップには、先頭の空き（lead）を 3000ms に延ばしたパッチを書く（--lead-ms で変える）。
+
+--no-slot-detect は、RUN_DIR に写したカートリッジ定義で、そのカートリッジの slot_detect を false にする。プラグインは
+初期化で SCHK を送り、カートリッジが挿入の検出に答えなければ失敗する（MSE を除くカートリッジ）。答えないカートリッジを
+試すときに付ける。プリセットは変えない。binaries.txt に書く。
 
 HWPlugin_Open の JSON には port を書かず、インターフェースの番号で開く（プロファイルに 1 つだけ置く）。
 Open の port は、コントローラが返すポート名と文字列で比べるので、表記が違うと開けないため。
@@ -169,6 +174,8 @@ def main():
     ap.add_argument('--lead-ms', type=int, default=None,
                     help='パッチの先頭の空き (lead、ch 99) の長さ [ms]。省略時は LEAD_MS、無ければパッチのまま')
     ap.add_argument('--plugin-dir', default=str(ROOT / 'build' / 'Release'))
+    ap.add_argument('--no-slot-detect', action='store_true',
+                    help='RUN_DIR に写したカートリッジ定義で、このカートリッジの slot_detect を false にする（SCHK を送らない）')
     ap.add_argument('--allow-stale', action='store_true',
                     help='入力より古い実行物があっても止めない（警告を出し、binaries.txt に書く）')
     a = ap.parse_args()
@@ -177,6 +184,8 @@ def main():
     cart = None
     if a.interface != 'SPFM_LIGHT' and (a.module or a.module_clock):
         sys.exit('--module と --module-clock は SPFM_LIGHT だけで使う')
+    if a.interface != 'MSXGCA' and a.no_slot_detect:
+        sys.exit('--no-slot-detect は MSXGCA だけで使う')
     if a.interface == 'SPFM_LIGHT':
         if a.cartridge or not a.module:
             sys.exit('SPFM_LIGHT では --module が要る（--cartridge は使わない）')
@@ -241,6 +250,13 @@ def main():
     for f in CATALOGS:
         shutil.copy2(plugin_dir / f, run / f)
         record.append(provenance(f, plugin_dir / f, ROOT, [f]))
+    if a.no_slot_detect:
+        # 挿入の検出 (SCHK) に答えないカートリッジを試すため。プリセットは変えず、RUN_DIR の写しだけを変える
+        dj = json.loads((run / 'msxgca_cartridges.json').read_text(encoding='utf-8'))
+        next(c for c in dj['cartridges'] if c['name'] == a.cartridge)['slot_detect'] = False
+        (run / 'msxgca_cartridges.json').write_text(json.dumps(dj, indent=2, ensure_ascii=False) + '\n',
+                                                    encoding='utf-8', newline='\n')
+        record.append(f'# --no-slot-detect：RUN_DIR の msxgca_cartridges.json で {a.cartridge} の slot_detect を false にした')
     for f in ('FMEngineTest.exe', 'rtaudio.dll'):
         shutil.copy2(fmt_bin / f, run / f)
         own = f == 'FMEngineTest.exe'

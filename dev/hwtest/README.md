@@ -76,7 +76,7 @@ MSE には外部電源をつなぎ、クロックは自前を選ぶ。録音は 
 |---|---|---|---|
 | `MSE+FM-PAC` | OPLL | `opll.json` | DSAemuEngine、YMFMEngine、NukedEngineApi |
 | `MSE+FS-CA1` | Y8950 | `y8950.json` | DSAemuEngine、YMFMEngine |
-| `AudioWave`、`MSE+AudioWave` | Y8950 | `y8950.json` | DSAemuEngine、YMFMEngine |
+| `AudioWave`、`MSE+AudioWave`（**未検証**。下の注） | Y8950 | `y8950.json` | DSAemuEngine、YMFMEngine |
 | `MSE+SFG-01`、`MSE+SFG-05` | OPM | `opm.json` | YMFMEngine、NukedEngineApi、FmGenEngine |
 | `MSE+Makoto` | OPNA | `opna.json`（8000000 Hz） | YMFMEngine、FmGenEngine |
 | `MSE+MoonSound` | OPL4（FM 部。`--test OPL4`） | `opl4.json` | YMFMEngine |
@@ -92,6 +92,17 @@ MSE には外部電源をつなぎ、クロックは自前を選ぶ。録音は 
 
 MSE の PSG（`MSE/SSG`）のパッチは無い。
 
+AudioWave は FS-CA1 の互換機（`../plan.md` の「MSXGCA 対応」の決めたことの 21）。定義の 3 つは仮の値で、実機で確かめていない：
+
+- クロック（自前の 3.579545MHz）。スロットのクロックで動いていれば、直挿しでは全体の音程の比がずれて出る
+- I/O を開く手順（FS-CA1 と同じ、メモリの 7FFFh に 01h）。違えば鳴らない
+- 挿入の検出。プラグインは初期化で `SCHK` を送り、カートリッジが答えなければ `HWPlugin_Init` が -2 で失敗する（ポートが
+  開けないときと同じ値で、FMEngineTest の表示では区別できない）。`MSE+AudioWave` も同じ（MSE は自分では答えず、パススルーの
+  カートリッジに任せる）。ほかのカートリッジでは開けるのに AudioWave だけが -2 になるときは、`mkhw.py` に
+  `--no-slot-detect` を付けて作り直す（作業用のディレクトリの定義だけ、`SCHK` を送らないようにする）
+
+先頭の空きは FS-CA1 と同じ 3000ms にしてある（電源を入れた後に音が絞られる間が AudioWave にもあるかは分からない）。
+
 SPFM FM の塔（`--interface SPFM_TOWER`）は、カートリッジの代わりにチップを選ぶ。録音は塔の LINE OUT から取る。
 
 | チップ（`--chip`） | 試験の名前 | パッチ | 対照のエンジン |
@@ -101,7 +112,10 @@ SPFM FM の塔（`--interface SPFM_TOWER`）は、カートリッジの代わり
 | OPNB | `OPNB` | `opnb.json`（FM 4 音と SSG 3 音。ADPCM は鳴らさない） | YMFMEngine、FmGenEngine |
 
 SPFM Light の台（`--interface SPFM_LIGHT`）は、スロットに挿したモジュールを `--module` で書く（`rebirth_modules.json` の
-name）。録音はモジュールの出力から取る。どれも実機では通していない（**未検証**）。
+name）。録音をどこから取るか（台の出力か、モジュールの出力か）は、利用者に聞く。どれも実機では通していない（**未検証**）。
+台は開くたびにリセットのコマンドを送る（`SPFMLight::initSequence`）ので、チップは毎回リセットの後の状態から鳴る。
+台が開けないとき（`HWPlugin_Init` が -2）は、塔を開いたときの経緯（`../plan.md` の「SPFM の仕様との照合」の決めたことの 7。
+速さと応答が仕様書と違った）を先に読む。台の応答は "LT"、速さは 1500000 bps だけを試している。
 
 | モジュール（`--module`） | 載せたチップ（`--chip`） | `--module-clock` | 試験の名前 | 対照のエンジン |
 |---|---|---|---|---|
@@ -117,19 +131,32 @@ name）。録音はモジュールの出力から取る。どれも実機では�
 
 - `--module-clock` は、モジュールのオシレータが定義の `clock` と違うときに書く。そのクロックのパッチと対照が無ければ
   `mkhw.py` が止まる（3.579545MHz の OPN の試験は無い）
-- AudioWave は FS-CA1 の互換（`../plan.md` の「MSXGCA 対応」の決めたことの 21）。先頭の空きは FS-CA1 と同じ 3000ms にする。
-  定義のクロック（自前の 3.579545MHz）が違えば、全体の音程の比に出る
 - 対照のエンジンが名前を持たないチップ（OPN3、OPN2L、OPN2C、`RE1-89XX` の SSG・EPSG）は、レジスタが互換のチップのパッチで
-  鳴らす（`targets.py` の `HW_PATCH_CHIP`）。`opna.json` は ADPCM を鳴らさないので、ADPCM の無い YMF288 にも使う
+  鳴らす（`targets.py` の `HW_PATCH_CHIP`）。FMEngineTest は、プラグインの経路ではパッチのチップ名を Open の表の鍵と表示に
+  しか使わない（確認済み：FMEngineTest の `src/main.cpp` の `HWPluginTarget` を読んだ）。`opna.json` は ADPCM のレジスタも
+  分周のレジスタ（2Dh〜2Fh）も書かない（確認済み：パッチの書き込みを全部数えた）ので、どちらも無い YMF288 にも使う
+- OPN2L（YMF276）と OPN2C（YM3438）の対照は、YM2612 のエンジンのもの。YM2612 とは DAC の作りが違う（私の記憶。資料は
+  読んでいない）。エンジンがその違いを持つかも読んでいないので、音量の印が出たら、まずここを疑う
 - `OPN_8M`・`OPN_4M` のパッチは、初期化の頭で 2Dh を書いて分周を FM 1/6・SSG 1/4 に固定し、SSG の 3 音の注記を
   「クロック / (32 × TP)」で書き直してある（元のパッチの注記はその半分。`targets.py` の `OPN_FIX`）。`OPNA` のパッチは 2Dh を
   書かないので、YM2608・YMF288 はリセットの後の分周のまま鳴る
-- `OPN2_8M` は、鳴らない区間があると印が別の区間に出ることがある（模型で 1 件）。区間ごとの値で確かめる
+- `OPN_8M`・`OPN_4M`・`OPN2_8M` のパッチは、FM の音の RR を 15 にしてある（`targets.py` の `FAST_RELEASE`）。OPN 系の元の
+  パッチは RR が 1 で、キーオフの後も音がほとんど下がらず、次の区間に重なる。`OPNA`・`OPNB` のパッチは元のまま（重なる）
+- YMF288 は、SSG を FM・リズムとデジタルで混ぜて出す。資料（`YMF288.pdf` の 5-2-2）では、SSG の 1 チャンネル（レベル 15）は
+  FM の 1 スロット（TL = 0）の 0.25 倍。OPNA（SSG は別のアナログ出力）とは、SSG と FM の大きさの比が違ってよい
+- OPL3 のスネア（SD）とハイハット（HH）は、対照では右に振り切っている（確認済み：対照の `pan_head`。推測：SD と HH は、
+  パッチが右に振った CH7 のオペレータを使う）。模型で、
+  別の区間の左右を入れ替えた回に SD の定位の印が 1 つ出た（原因は未確認）。SD の定位の印だけでは、実機の不具合と言えない
+- `OPL2`（YM3812）の録音は、`../plan.md` の「MSXGCA の実機の試験」の未決事項「OPL2EX の打楽器が対照より低い理由」の決め手に
+  なる。`opl2.json` と `opl2ex.json` は、チップ名のほかは同じ（確認済み：中身を比べた）。YM3812 の録音を、`OPL2` の対照の
+  ほかに OPL2EX の対照でも測り（`notes.py patches/opl2ex.json <録音> --ref control/DSAemuEngine_OPL2EX.env.json`、
+  `compare.py OPL2EX <CSV> --all`）、打楽器の 5 音の `rel` を、Y8960 の録音（2026-11-09）の値と並べる（確認済み：エンジンの
+  WAV でこの手順が通る）
 - SN76489 は鳴らせない（モジュールの定義と書き込みの手順が無い）
 
 試験の名前は、`notes.py` に渡すパッチ、`compare.py`・`listen.py`・`recorder.py`・`bands.py` の引数、対照のファイル名
-（`control/<エンジン>_<試験の名前>.csv`）に使う。ふつうはチップ名と同じで、違うのは塔の OPM（`OPM4M`）と OPL4 の AWM
-（`OPL4AWM`）だけ。塔の OPM は SFG と Y8960 の OPM（3579545 Hz）とクロックが違うので、パッチと対照を分けている。
+（`control/<エンジン>_<試験の名前>.csv`）に使う。ふつうはチップ名と同じで、違うのは塔の OPM（`OPM4M`）、OPL4 の AWM
+（`OPL4AWM`）、RE:Birth のモジュールの OPN と OPN2（`OPN_8M`・`OPN_4M`・`OPN2_8M`。クロックを名前に持つ）。塔の OPM は SFG と Y8960 の OPM（3579545 Hz）とクロックが違うので、パッチと対照を分けている。
 `opm4m.json` は `opm.json` と書き込みが同じで、クロックと注記の周波数だけが違う（音程は 4000000 / 3579545 倍の 292〜585Hz）。
 OPL4 は FM 部と AWM の試験が同じチップとクロックなので、`mkhw.py` で `--test` を書いて選ぶ（書かないと止まる）。
 
@@ -158,11 +185,13 @@ py mkpatches.py ../../../FMEngineTest     # パッチを作り直すときだけ
 py mkawm.py ../../../FITOM_X              # AWM のパッチを作り直すときだけ
 py control.py <作業用のディレクトリ> --pcm-catalog <PCM のカタログ>   # WAV は作業用のディレクトリに残る（リポジトリの外に置く）
 py checkalign.py <同じディレクトリ>        # 位置合わせの精度
-py checkjudge.py <同じディレクトリ>        # 判定。最後の「NG の数」が 3 であること（OPL2EX と OPL2 の「1 回だけ」、OPN2_8M の「無音」。結果の読み方）
+py checkjudge.py <同じディレクトリ>        # 判定。最後の「NG の数」が 2 であること（OPL2EX と OPL2 の「1 回だけ」。結果の読み方）
 ```
 
 試験を足したときは、`control.py`・`checkalign.py`・`checkjudge.py` に `--only <試験の名前> ...` を付けると、その試験だけを
 描いて確かめる（ほかの対照は描き直さない。`control/binaries.txt` の実行物が今のものと違えば止まる）。
+上の「NG の数が 2」は、全部を通して回した値ではない（**未検証**）。この文書の前の版の値（1。OPL2EX）に、2026-11-11 に
+足した 6 つの試験を `--only` で回した結果（OPL2 の「1 回だけ」の 1 件だけ）を足した数。
 
 `--pcm-catalog` には、FITOM の `pcm_image_catalog.json` の形のカタログを渡す。OPL4 の AWM の対照は、カタログのキー
 `OPL4AWM` の像（内蔵の波形 ROM、YRW801）で描く。像はリポジトリに置かず、`control/binaries.txt` に sha256 の頭 16 桁だけを書く。

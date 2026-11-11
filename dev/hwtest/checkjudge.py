@@ -21,11 +21,11 @@ from dataclasses import replace
 from pathlib import Path
 import numpy as np
 import notes, compare, recsim
-from targets import TARGETS, only_from_argv as notes_only
+from targets import TARGETS, only_from_argv
 
 HERE = Path(__file__).resolve().parent
 SLOT = 3         # 壊す区間（頭の空きの次から 3 つ目）
-PAN_SLOT = {'OPNA': 1, 'OPL4': 1}   # 片側に振り切った区間（どちらも L だけ）
+PAN_SLOT = {'OPNA': 1, 'OPL4': 1, 'OPN2_8M': 1, 'OPL3': 1}   # 片側に振り切った区間（どれも L だけ）
 BAD = recsim.Recorder(hum_db=-50, white_db=-70, wander_db=1.0, jitter_ms=20, ppm=-300)
 
 
@@ -58,7 +58,7 @@ def main():
     sys.stdout.reconfigure(encoding='utf-8')
     run = Path(sys.argv[1])
     quick = '--quick' in sys.argv
-    only = notes_only(sys.argv)
+    only = only_from_argv(sys.argv)
     rec = recsim.Recorder()
     fails = 0
 
