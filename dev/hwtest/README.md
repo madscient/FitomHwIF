@@ -99,6 +99,31 @@ SPFM FM の塔（`--interface SPFM_TOWER`）は、カートリッジの代わり
 | OPM | `OPM4M` | `opm4m.json`（4000000 Hz） | YMFMEngine、NukedEngineApi、FmGenEngine |
 | OPNB | `OPNB` | `opnb.json`（FM 4 音と SSG 3 音。ADPCM は鳴らさない） | YMFMEngine、FmGenEngine |
 
+SPFM Light の台（`--interface SPFM_LIGHT`）は、スロットに挿したモジュールを `--module` で書く（`rebirth_modules.json` の
+name）。録音はモジュールの出力から取る。どれも実機では通していない（**未検証**）。
+
+| モジュール（`--module`） | 載せたチップ（`--chip`） | `--module-clock` | 試験の名前 | 対照のエンジン |
+|---|---|---|---|---|
+| `RE1-YM2203` | OPN | 8000000 | `OPN_8M` | YMFMEngine、FmGenEngine |
+| 同上（基板で 1/2 にしていたとき） | OPN | 4000000 | `OPN_4M` | 同上 |
+| `RE1-YM2608` | OPNA | | `OPNA` | YMFMEngine、FmGenEngine |
+| `RE1-YM2612/3438` | OPN2（YM3438 は `--chip OPN2C`） | 8000000 | `OPN2_8M` | YMFMEngine、NukedEngineApi |
+| `RE1-YMF288M+` | OPN3（YMF288） | | `OPNA` | YMFMEngine、FmGenEngine |
+| 同上 | `--chip OPN2L`（YMF276） | | `OPN2_8M` | YMFMEngine、NukedEngineApi |
+| `RE1-YM3812_3526` | OPL2 | | `OPL2` | DSAemuEngine、YMFMEngine、NukedEngineApi |
+| `RE1-YMF262-M` | OPL3 | | `OPL3` | YMFMEngine、NukedEngineApi |
+| `RE1-89XX` | PSG（AY-3-8910。YMZ294 は `--chip SSG`） | | `PSG` | EPSGemuEngine |
+
+- `--module-clock` は、モジュールのオシレータが定義の `clock` と違うときに書く。`RE1-YM2203` と `RE1-YM2612/3438` は、定義の値
+  （3579545、4000000）と利用者の情報（8MHz）が食い違っているので書く（`../plan.md` の「RE1・RE4・SPFM Light のモジュール定義」の
+  未決事項）
+- 対照のエンジンが名前を持たないチップ（OPN3、OPN2L、OPN2C、`RE1-89XX` の SSG・EPSG）は、レジスタが互換のチップのパッチで
+  鳴らす（`targets.py` の `HW_PATCH_CHIP`）。`opna.json` は ADPCM を鳴らさないので、ADPCM の無い YMF288 にも使う
+- `OPN_8M`・`OPN_4M` の SSG の 3 音は、対照が注記の 2 倍の音程で鳴る。実機と対照のどちらが正しいかは決まっていない。SSG の
+  区間は `fnear` ではなく `fpk` を読む（同じ未決事項）
+- `OPN2_8M` は、鳴らない区間があると印が別の区間に出ることがある（模型で 1 件）。区間ごとの値で確かめる
+- SN76489 は鳴らせない（モジュールの定義と書き込みの手順が無い）
+
 試験の名前は、`notes.py` に渡すパッチ、`compare.py`・`listen.py`・`recorder.py`・`bands.py` の引数、対照のファイル名
 （`control/<エンジン>_<試験の名前>.csv`）に使う。ふつうはチップ名と同じで、違うのは塔の OPM（`OPM4M`）と OPL4 の AWM
 （`OPL4AWM`）だけ。塔の OPM は SFG と Y8960 の OPM（3579545 Hz）とクロックが違うので、パッチと対照を分けている。
@@ -130,8 +155,11 @@ py mkpatches.py ../../../FMEngineTest     # パッチを作り直すときだけ
 py mkawm.py ../../../FITOM_X              # AWM のパッチを作り直すときだけ
 py control.py <作業用のディレクトリ> --pcm-catalog <PCM のカタログ>   # WAV は作業用のディレクトリに残る（リポジトリの外に置く）
 py checkalign.py <同じディレクトリ>        # 位置合わせの精度
-py checkjudge.py <同じディレクトリ>        # 判定。最後の「NG の数」が 1 であること（OPL2EX の「1 回だけ」。結果の読み方）
+py checkjudge.py <同じディレクトリ>        # 判定。最後の「NG の数」が 3 であること（OPL2EX と OPL2 の「1 回だけ」、OPN2_8M の「無音」。結果の読み方）
 ```
+
+試験を足したときは、`control.py`・`checkalign.py`・`checkjudge.py` に `--only <試験の名前> ...` を付けると、その試験だけを
+描いて確かめる（ほかの対照は描き直さない。`control/binaries.txt` の実行物が今のものと違えば止まる）。
 
 `--pcm-catalog` には、FITOM の `pcm_image_catalog.json` の形のカタログを渡す。OPL4 の AWM の対照は、カタログのキー
 `OPL4AWM` の像（内蔵の波形 ROM、YRW801）で描く。像はリポジトリに置かず、`control/binaries.txt` に sha256 の頭 16 桁だけを書く。
@@ -173,6 +201,12 @@ MGA とカートリッジのあるマシンで行う。**走らせる前に利�
    書かない。チップとクロックは塔で決まっている）。塔の録音は、塔の LINE OUT から取る。
    塔のポートを開いている間、録音に 1kHz とその倍音が -83dBFS 前後で出る（USB の雑音とみている）ので、試験の音程に 1kHz の
    倍数を使わない
+
+   SPFM Light の台は `--interface SPFM_LIGHT --module <モジュール>` で作る（上の表。スロットは `--light-slot`、既定は 0）
+
+   ```
+   py mkhw.py <作業用のディレクトリ> --port COMn --interface SPFM_LIGHT --module RE1-YM2203 --module-clock 8000000
+   ```
 
    鳴らすパッチは、チップ名と装置のクロックが合う試験を `targets.py` から選ぶ。最後に出る「測る試験の名前」を、手順 7 の
    `notes.py` のパッチと `compare.py` の引数に使う（塔の OPM は `OPM4M` で、パッチは `patches/opm4m.json`）
@@ -229,6 +263,7 @@ MGA とカートリッジのあるマシンで行う。**走らせる前に利�
   NukedEngineApi は +0.48〜+0.52%）。中央値が FmGenEngine に寄るので、注記どおりの音程の実機は、比が約 0.998 と出る
 - OPL4AWM の注記の音程は、FITOM_X の音色表の校正値（ALSA が実機で測った値の写し）が合っていれば鳴る音程。対照の YMFMEngine は、
   注記に対して 0〜+0.5%（確認済み：対照の fnear）。対照のエンジンが 1 つなので、エンジンの間の幅は無い
+- OPL2 も、1 回だけ録って比べると CY の音量に印が出ることがある（次の項の OPL2EX と同じ）
 - OPL2EX を 1 回だけ録って比べると、CY の音量（`rel`）に、正常でも印が出ることがある（録音機の模型の 1 回分で起きた。
   3 回分では出ない）。3 回録る
 - 音量は、録音の利得を除いた相対の値で比べる

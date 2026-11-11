@@ -1,8 +1,8 @@
 """notes.py の --ref の測り方を、録音を模した WAV で確かめる。
 
-    py checkalign.py RUN_DIR
+    py checkalign.py RUN_DIR [--only NAME ...]
 
-RUN_DIR は control.py に渡したディレクトリ（out/ に対照の WAV がある）。対照の WAV ごとに、
+RUN_DIR は control.py に渡したディレクトリ（out/ に対照の WAV がある）。--only は、確かめる試験の名前。対照の WAV ごとに、
 頭に LEAD 秒の無音を置き、区間ごとに尻を 0〜JITTER ms 削ってずれを積み、利得 GAIN dB と雑音 NOISE dBFS を
 足した WAV を作る（区間の尻を削るのは、前の音の余韻から次の音が立ち上がる形を残すため）。
 これを control/*.env.json に合わせて測り、control/*.csv と比べる。
@@ -17,7 +17,7 @@ import csv, sys, wave
 from pathlib import Path
 import numpy as np
 import notes
-from targets import TARGETS
+from targets import TARGETS, only_from_argv
 
 HERE = Path(__file__).resolve().parent
 LEAD, JITTER, GAIN, NOISE = 0.337, 12, -12.0, -70.0
@@ -52,7 +52,10 @@ def main():
     sys.stdout.reconfigure(encoding='utf-8')
     run = Path(sys.argv[1])
     total = 0
+    only = only_from_argv(sys.argv)
     for chip, (patch, _, engines) in TARGETS.items():
+        if only and chip not in only:
+            continue
         sched = notes.schedule(HERE / 'patches' / f'{patch}.json')
         for k, eng in enumerate(engines):
             name = f'{eng}_{chip}'

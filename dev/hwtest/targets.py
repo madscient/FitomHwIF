@@ -20,6 +20,15 @@ TARGETS = {
     'OPNB':   ('opnb',   'opnb', ['YMFMEngine', 'FmGenEngine']),
     # 元のパッチが None のものは FMEngineTest に無く、このリポジトリの道具で作る（OPL4AWM は mkawm.py）
     'OPL4AWM': ('opl4awm', None, ['YMFMEngine']),
+    # RE:Birth のモジュール (RE1・RE4・SPFM Light)
+    'OPN_8M':  ('opn_8m',  'opn',  ['YMFMEngine', 'FmGenEngine']),
+    'OPN_4M':  ('opn_4m',  'opn',  ['YMFMEngine', 'FmGenEngine']),
+    # FmGenEngine の OPN2 は定位を出さない (L・R の区間も中央)。対照に入れると、定位と音量の幅が 6dB 広がり、
+    # 6dB 下げた区間に印が出なくなるので外す
+    'OPN2_8M': ('opn2_8m', 'opn2', ['YMFMEngine', 'NukedEngineApi']),
+    'OPL2':    ('opl2',    'opl2', ['DSAemuEngine', 'YMFMEngine', 'NukedEngineApi']),
+    'OPL3':    ('opl3',    'opl3', ['YMFMEngine', 'NukedEngineApi']),
+    'PSG':     ('psg',     'ssg',  ['EPSGemuEngine']),
 }
 
 # 試験の名前とパッチの中のチップ名が違うもの (試験の名前 -> パッチのチップ名)。
@@ -27,6 +36,20 @@ TARGETS = {
 PATCH_CHIP = {
     'OPM4M': 'OPM',  # SPFM FM の塔の OPM。SFG と Y8960 の OPM (3579545 Hz) とパッチを分ける
     'OPL4AWM': 'OPL4',  # OPL4 の AWM。FM 部の試験 (OPL4) とパッチを分ける
+    'OPN_8M': 'OPN',    # RE1-YM2203 のオシレータ (利用者の情報)
+    'OPN_4M': 'OPN',    # 同じモジュールが基板で 1/2 にしていたときのため
+    'OPN2_8M': 'OPN2',  # RE1-YM2612/3438 と、RE1-YMF288M+ に載せた OPN2L (利用者の情報)
+}
+
+# 装置のチップ名と、鳴らすパッチのチップ名が違うもの (装置のチップ -> パッチのチップ)。
+# 対照のエンジンが装置のチップ名を持たないので、レジスタが互換のチップのパッチと対照で測る。
+# FMEngineTest はパッチのチップ名を Open の表の鍵にしか使わない
+HW_PATCH_CHIP = {
+    'OPN3':  'OPNA',  # YMF288。OPNA のうち ADPCM が無い。opna.json は ADPCM を鳴らさない
+    'OPN2C': 'OPN2',
+    'OPN2L': 'OPN2',
+    'SSG':   'PSG',   # RE1-89XX に載せた YMZ294。対照は AY-3-8910 のもの
+    'EPSG':  'PSG',   # 同じく AY-3-8930。互換モードの音だけを鳴らす
 }
 
 # 対照を描くのに、チップのメモリの像が要るもの (試験の名前 -> PCM カタログのキー)。
@@ -40,6 +63,17 @@ def patch_chip(target):
     return PATCH_CHIP.get(target, target)
 
 
+def only_from_argv(argv):
+    """--only の後ろに並べた試験の名前。--only が無ければ None。targets.py に無い名前があれば止める"""
+    if '--only' not in argv:
+        return None
+    names = argv[argv.index('--only') + 1:]
+    bad = [n for n in names if n not in TARGETS]
+    if bad or not names:
+        raise SystemExit(f'--only の名前が targets.py に無い：{" ".join(bad) or "（空）"}')
+    return names
+
+
 # 元のパッチのチップと違うチップで鳴らすもの (試験の名前 -> 元のパッチのチップ)。
 # Y8960 の拡張部は、元のチップのレジスタに足したレジスタ (音色バンク・定位・音量) をリセットの値のまま使う。
 # リセットの値は、元のチップと同じ音色・中央の定位・最大の音量
@@ -48,6 +82,7 @@ SOURCE_CHIP = {
     'OPL2EX': 'OPL2',
     'SSGEX':  'SSG',
     'SCCEX':  'SCC',
+    'PSG':    'SSG',
 }
 
 # 元のパッチからクロックを変えるもの。カートリッジのクロックに合わせる
@@ -56,11 +91,16 @@ CLOCK = {
     'OPNA': 8000000,  # Makoto
     'SSGEX': 1789772,  # Y8960 の SSG 部は YM2149 のクロックを受け取る。元の ssg.json は 3579545
     'OPM4M': 4000000,  # SPFM FM の塔
+    'OPN_8M': 8000000,
+    'OPN_4M': 4000000,
+    'OPN2_8M': 8000000,
+    'PSG': 1789772,      # RE1-89XX。3579545 Hz を基板で 1/2 にする
 }
 
 # クロックを変えたとき、注記の周波数をクロックの比で書き直すもの。notes.py は注記の周波数の ±6% で音を探すので、
-# それを超えてずれるものだけを書く (OPNA の 7987200 -> 8000000 は 0.16% で、書き直さない)
-RELABEL = {'OPM4M'}
+# それを超えてずれるものを書く (OPNA の 7987200 -> 8000000 は 0.16% で、書き直さない)。
+# OPN2_8M は 4.3%、OPN_4M (3993600 -> 4000000) は 0.16% で ±6% の内。OPN2_8M は探す幅の端に寄るので書き直す
+RELABEL = {'OPM4M', 'OPN_8M', 'OPN2_8M'}
 
 LEAD_MS = 200
 RATE = 48000

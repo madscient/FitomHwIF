@@ -47,12 +47,19 @@ for chip, (name, orig, _) in TARGETS.items():
         c['clock'] = CLOCK[chip]
         if chip in RELABEL:
             for ch in c['channels']:
-                # 書き直せる形は OPM の注記 ("CH1 C4 KC=0x3e (261.6Hz)") だけ。ほかの形は黙って残さずに止める
-                m = re.fullmatch(r'(CH\d+) \S+ (KC=0x[0-9A-Fa-f]+) \(([0-9.]+)Hz\)', ch.get('_comment', ''))
-                if not m:
-                    sys.exit(f'{orig}.json の注記 {ch.get("_comment")!r} を書き直せない')
-                ch['_comment'] = f'{m[1]} {m[2]} ({float(m[3]) * CLOCK[chip] / old:.1f}Hz)'
-            changes.append(f'注記の周波数を {CLOCK[chip]} Hz の値に書き直し、{old} Hz の音名を消した')
+                # 書き直せる形は、OPM の注記 ("CH1 C4 KC=0x3e (261.6Hz)") と、音名が無く周波数が 1 つだけの注記
+                # ("CH1 262Hz block=3 fnum=0x4D5") だけ。ほかの形は黙って残さずに止める
+                label = ch.get('_comment', '')
+                m = re.fullmatch(r'(CH\d+) \S+ (KC=0x[0-9A-Fa-f]+) \(([0-9.]+)Hz\)', label)
+                hz = re.findall(r'(?<![0-9A-Za-z.])[0-9]+(?:\.[0-9]+)?Hz', label)
+                if m:
+                    ch['_comment'] = f'{m[1]} {m[2]} ({float(m[3]) * CLOCK[chip] / old:.1f}Hz)'
+                elif len(hz) == 1 and not re.search(r'\b[A-G]#?\d\b', label):
+                    ch['_comment'] = label.replace(hz[0], f'{float(hz[0][:-2]) * CLOCK[chip] / old:.1f}Hz', 1)
+                else:
+                    sys.exit(f'{orig}.json の注記 {label!r} を書き直せない')
+            changes.append(f'注記の周波数を {CLOCK[chip]} Hz の値に書き直し、{old} Hz の音名を消した'
+                           if chip == 'OPM4M' else f'注記の周波数を {CLOCK[chip]} Hz の値に書き直した')
     if src_chip == 'SSG' and any('_comment' not in ch for ch in c['channels']):
         for ch in c['channels']:
             if '_comment' in ch:

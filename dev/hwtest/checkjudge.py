@@ -1,8 +1,9 @@
 """録音機の模型（recsim.py）で、notes.py と compare.py の判定を端から端まで確かめる。
 
-    py checkjudge.py RUN_DIR [--quick]
+    py checkjudge.py RUN_DIR [--quick] [--only NAME ...]
 
 RUN_DIR は control.py に渡したディレクトリ（out/ に対照の WAV がある）。
+--only は、確かめる試験の名前（control.py の --only で描いたものだけを確かめるとき）。最後に書く。
 
   正常：対照の各エンジンの WAV を、録音機の模型で 3 回録り（回ごとに雑音・ふらつき・ずれの乱数を替える）、
         判定する。印 * が 0 であることを見る
@@ -20,10 +21,10 @@ from dataclasses import replace
 from pathlib import Path
 import numpy as np
 import notes, compare, recsim
-from targets import TARGETS
+from targets import TARGETS, only_from_argv as notes_only
 
 HERE = Path(__file__).resolve().parent
-SLOT = 3          # 壊す区間（頭の空きの次から 3 つ目）
+SLOT = 3         # 壊す区間（頭の空きの次から 3 つ目）
 PAN_SLOT = {'OPNA': 1, 'OPL4': 1}   # 片側に振り切った区間（どちらも L だけ）
 BAD = recsim.Recorder(hum_db=-50, white_db=-70, wander_db=1.0, jitter_ms=20, ppm=-300)
 
@@ -57,6 +58,7 @@ def main():
     sys.stdout.reconfigure(encoding='utf-8')
     run = Path(sys.argv[1])
     quick = '--quick' in sys.argv
+    only = notes_only(sys.argv)
     rec = recsim.Recorder()
     fails = 0
 
@@ -71,6 +73,8 @@ def main():
               + (f'  印の所 {marks}' if marks else ''))
 
     for chip, (patch, _, engines) in TARGETS.items():
+        if only and chip not in only:
+            continue
         sched = notes.schedule(HERE / 'patches' / f'{patch}.json')
         for eng in (engines[:1] if quick else engines):
             x, rate = notes.read_wav(run / 'out' / f'{eng}_{chip}.wav')

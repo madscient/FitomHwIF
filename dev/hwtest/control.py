@@ -1,12 +1,16 @@
 """対照（エミュレータで鳴らした値）を作り、control/ に書く。
 
-    py control.py RUN_DIR --pcm-catalog CATALOG [--repos DIR]
+    py control.py RUN_DIR --pcm-catalog CATALOG [--repos DIR] [--only NAME ...]
 
 RUN_DIR は作業用のディレクトリ（描画した WAV もここに残る。リポジトリの外に置く）。
 --repos は FMEngineTest・FitomEmuIF と各エンジンのリポジトリが並ぶディレクトリ。省略すると、
 このリポジトリの隣を見る。各リポジトリは Release で組んでおく。
 --pcm-catalog は PCM のカタログ（FITOM の pcm_image_catalog.json の形）。メモリの像が要る試験（targets.py の
 MEMORY）の描画に渡す。像はリポジトリに置かないので、control/binaries.txt には像の sha256 だけを書く。
+
+--only は、描く試験の名前（targets.py）。書くと、その試験の対照だけを描いて control/ に足す。ほかの対照は
+描き直さない（FmGenEngine の OPNA・OPNB は描くたびに値が少し変わる）。control/binaries.txt の実行物が今のものと
+違えば止まる（対照ごとに実行物の版が食い違うため）。メモリの像が要る試験を描かなければ --pcm-catalog は要らない。
 
 経路は FMEngineTest → IHWPlugin → FitomEmuIF → エンジン で、オフライン描画（音は出さない）。
 FitomEmuIF はプロファイルの全エンジンを足して描画するので、エンジンとチップの組ごとにプロファイルを分ける。
@@ -28,6 +32,7 @@ BINARIES = {
     'FmGenEngine.dll': ('FMgenEngine', 'build/bin/Release/FmGenEngine.dll'),
     'DSAemuEngine.dll': ('DSAemuEngine', 'build/bin/Release/DSAemuEngine.dll'),
     'Y8960emuEngine.dll': ('Y8960emu', 'build/bin/Release/Y8960emuEngine.dll'),
+    'EPSGemuEngine.dll': ('EPSGemuEngine', 'build/bin/Release/EPSGemuEngine.dll'),
 }
 
 
@@ -70,9 +75,14 @@ def main():
     ap.add_argument('run_dir')
     ap.add_argument('--repos', default=str(HERE.parents[2]))
     ap.add_argument('--pcm-catalog')
+    ap.add_argument('--only', nargs='+', help='描く試験の名前。省くと全部')
     a = ap.parse_args()
     run, repos = Path(a.run_dir), Path(a.repos)
-    for t in MEMORY:
+    for t in a.only or []:
+        if t not in TARGETS:
+            sys.exit(f'{t} は targets.py に無い')
+    drawn = [t for t in TARGETS if not a.only or t in a.only]
+    for t in drawn:
         pcm_images(t, a.pcm_catalog)
     for d in ('patches', 'profiles', 'out'):
         (run / d).mkdir(parents=True, exist_ok=True)
@@ -85,14 +95,25 @@ def main():
         dirty = ' (作業ツリーに変更あり)' if git(repos / repo, 'status', '--porcelain') else ''
         record.append(f'{name}\t{repo} {git(repos / repo, "rev-parse", "--short", "HEAD")}{dirty}\tsha256 {h}')
     seen = set()
-    for t in MEMORY:
+    for t in drawn:
         for k, p in pcm_images(t, a.pcm_catalog):
             if k not in seen:
                 seen.add(k)
                 record.append(f'{k}（PCM カタログ）\t{p.name}\tsha256 {hashlib.sha256(p.read_bytes()).hexdigest()[:16]}')
 
+    out = HERE / 'control'
+    if a.only:
+        old = (out / 'binaries.txt').read_text(encoding='utf-8').splitlines()
+        names = {r.split('\t')[0] for r in old}
+        differ = [r for r in record if r.split('\t')[0] in names and r not in old]
+        if differ:
+            sys.exit('control/binaries.txt と違う実行物がある。--only を外して全部を描き直す：\n' + '\n'.join(differ))
+        record = old + [r for r in record if r.split('\t')[0] not in names]
+
     suite, jobs = [], []
     for target, (patch, _, engines) in TARGETS.items():
+        if target not in drawn:
+            continue
         chip = patch_chip(target)
         shutil.copy2(HERE / 'patches' / f'{patch}.json', run / 'patches' / f'{patch}.json')
         clock = json.loads((HERE / 'patches' / f'{patch}.json').read_text(encoding='utf-8'))['chips'][chip]['clock']
@@ -115,7 +136,6 @@ def main():
     if log.returncode != 0 or ' 0 failed, 0 skipped' not in last:
         sys.exit('描画に失敗したエントリがある。RUN_DIR/control.log を見る')
 
-    out = HERE / 'control'
     out.mkdir(exist_ok=True)
     for patch, name, wav in jobs:
         notes.write_envelope(run / wav, out / f'{name}.env.json')

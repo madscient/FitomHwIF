@@ -2,6 +2,14 @@
 
     py mkhw.py RUN_DIR --port COMn --cartridge NAME [--chip CHIP ...] [--test NAME] [--cartridge-slot 1] [--repos DIR]
     py mkhw.py RUN_DIR --port COMn --interface SPFM_TOWER --chip CHIP [--repos DIR]
+    py mkhw.py RUN_DIR --port COMn --interface SPFM_LIGHT --module NAME [--chip CHIP] [--module-clock HZ]
+               [--light-slot 0] [--test NAME] [--repos DIR]
+
+SPFM_LIGHT（SPFM Light の台）は、スロットに挿したモジュールを rebirth_modules.json の name で書く（--module）。差し替えて
+載せたチップは --chip（定義の alternatives のどれか）、オシレータが定義の clock と違うときは --module-clock。プロファイルの
+slots[] に module・chip・module_clock を書く。装置のクロックは、モジュールのクロックをチップの clock_divider で割った値。
+対照のエンジンが持たないチップ（OPN3・OPN2L・OPN2C、RE1-89XX の SSG・EPSG）は、レジスタが互換のチップのパッチで鳴らす
+（targets.py の HW_PATCH_CHIP）。先頭の空きの延長は使わない。
 
 SPFM_TOWER（SPFM FM の塔）は、チップとクロックが基板で決まっている（TOWER_CHIPS）。--chip で OPNA・OPM・OPNB の
 どれか 1 つを選ぶ。カートリッジ定義と先頭の空きの延長は使わない。以下の MSXGCA の説明のうち、プロファイルと Open の
@@ -31,7 +39,7 @@ msxgca_cartridges.json・chip_waits.json がリポジトリのものと違って
 """
 import argparse, datetime, hashlib, json, shutil, subprocess, sys
 from pathlib import Path
-from targets import TARGETS, patch_chip
+from targets import TARGETS, HW_PATCH_CHIP, patch_chip
 import notes
 
 HERE = Path(__file__).resolve().parent
@@ -54,6 +62,8 @@ INPUTS = {
     'fitom_hw.dll': ['src/', 'include/', 'plugin_sdk/', 'CMakeLists.txt'],
     'FMEngineTest.exe': ['src/main.cpp', 'include/', 'third_party/', 'cmake/', 'CMakeLists.txt'],
 }
+# DLL の隣に置く定義。リポジトリのものと違えば止め、RUN_DIR に写す
+CATALOGS = ('msxgca_cartridges.json', 'rebirth_modules.json', 'chip_waits.json')
 RECORDER = ('openMSX_Y8960', 'doc/fork/y8960/level/tones-mga.ps1')
 
 
@@ -146,8 +156,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('run_dir')
     ap.add_argument('--port', required=True)
-    ap.add_argument('--interface', default='MSXGCA', choices=['MSXGCA', 'SPFM_TOWER'])
+    ap.add_argument('--interface', default='MSXGCA', choices=['MSXGCA', 'SPFM_TOWER', 'SPFM_LIGHT'])
     ap.add_argument('--cartridge')
+    ap.add_argument('--module', help='SPFM_LIGHT のスロットに挿したモジュール（rebirth_modules.json の name）')
+    ap.add_argument('--module-clock', type=int, help='モジュールのオシレータ [Hz]。定義の clock と違うときに書く')
+    ap.add_argument('--light-slot', type=int, default=0, choices=[0, 1], help='SPFM_LIGHT のスロット')
     ap.add_argument('--chip', action='append', default=[])
     ap.add_argument('--cartridge-slot', type=int, default=1)
     ap.add_argument('--test', help='チップに試験が 2 つ以上あるとき（OPL4 の FM と AWM）に選ぶ試験の名前（targets.py）')
@@ -161,7 +174,29 @@ def main():
     run, plugin_dir, repos = Path(a.run_dir), Path(a.plugin_dir), Path(a.repos)
 
     cart = None
-    if a.interface == 'SPFM_TOWER':
+    if a.interface != 'SPFM_LIGHT' and (a.module or a.module_clock):
+        sys.exit('--module と --module-clock は SPFM_LIGHT だけで使う')
+    if a.interface == 'SPFM_LIGHT':
+        if a.cartridge or not a.module:
+            sys.exit('SPFM_LIGHT では --module が要る（--cartridge は使わない）')
+        defs = json.loads((plugin_dir / 'rebirth_modules.json').read_text(encoding='utf-8'))
+        mod = next((m for m in defs['modules'] if m['name'] == a.module), None)
+        if mod is None:
+            sys.exit(f'{a.module} は {plugin_dir / "rebirth_modules.json"} に無い')
+        if len(mod['chips']) != 1 or len(a.chip) > 1:
+            sys.exit('鳴らすチップは 1 回に 1 つ。チップが 2 つ以上のモジュールは扱っていない')
+        mc = mod['chips'][0]
+        hw_chip = a.chip[0] if a.chip else mc['chip']
+        if hw_chip not in [mc['chip']] + mc.get('alternatives', []):
+            sys.exit(f'{a.module} に {hw_chip} は載らない（{"・".join([mc["chip"]] + mc.get("alternatives", []))}）')
+        slot = {'slot': a.light_slot, 'module': a.module}
+        if hw_chip != mc['chip']:
+            slot['chip'] = hw_chip
+        if a.module_clock:
+            slot['module_clock'] = a.module_clock
+        chips = [{'chip': HW_PATCH_CHIP.get(hw_chip, hw_chip), 'hw_chip': hw_chip, 'light_slot': slot,
+                  'clock': (a.module_clock or mod['clock']) // mc.get('clock_divider', 1)}]
+    elif a.interface == 'SPFM_TOWER':
         if a.cartridge:
             sys.exit('SPFM_TOWER では --cartridge を使わない（チップは基板で決まっている）')
         if len(a.chip) != 1 or a.chip[0] not in TOWER_CHIPS:
@@ -188,7 +223,7 @@ def main():
     fmt_bin = fmt / 'build' / 'bin' / 'Release'
     stale = [r for r in (check_fresh(plugin_dir / 'fitom_hw.dll', ROOT, INPUTS['fitom_hw.dll']),
                          check_fresh(fmt_bin / 'FMEngineTest.exe', fmt, INPUTS['FMEngineTest.exe'])) if r]
-    for f in ('msxgca_cartridges.json', 'chip_waits.json'):
+    for f in CATALOGS:
         if (plugin_dir / f).read_bytes() != (ROOT / f).read_bytes():
             stale.append(f'{plugin_dir / f} がリポジトリの {f} と違う。このリポジトリを Release で組み直す')
     for s in stale:
@@ -202,7 +237,7 @@ def main():
         shutil.copy2(f, run / f.name)
         own = f.name == 'fitom_hw.dll'
         record.append(provenance(f.name, f, ROOT if own else None, INPUTS['fitom_hw.dll']))
-    for f in ('msxgca_cartridges.json', 'chip_waits.json'):
+    for f in CATALOGS:
         shutil.copy2(plugin_dir / f, run / f)
         record.append(provenance(f, plugin_dir / f, ROOT, [f]))
     for f in ('FMEngineTest.exe', 'rtaudio.dll'):
@@ -243,6 +278,8 @@ def main():
             slots.append({'slot': i, 'cartridge': a.cartridge, 'chip': chip_name(c),
                           'cartridge_slot': a.cartridge_slot})
             opens[chip] = {'type': 'MSXGCA', 'slot': i}
+        elif a.interface == 'SPFM_LIGHT':
+            opens[chip] = {'type': 'SPFM_LIGHT', 'slot': c['light_slot']['slot']}
         else:
             opens[chip] = {'type': 'SPFM_TOWER', 'slot': c['tower_slot']}
         patches.append(f'patches/{patch}.json')
@@ -252,6 +289,9 @@ def main():
     if cart:
         safe = a.cartridge.replace('+', 'P')
         profile = {'interfaces': [{'type': 'MSXGCA', 'port': a.port, 'slots': slots}]}
+    elif a.interface == 'SPFM_LIGHT':
+        safe = f'SPFM_LIGHT_{chips[0]["hw_chip"]}'
+        profile = {'interfaces': [{'type': 'SPFM_LIGHT', 'port': a.port, 'slots': [chips[0]['light_slot']]}]}
     else:
         safe = f'SPFM_TOWER_{chips[0]["chip"]}'
         profile = {'interfaces': [{'type': 'SPFM_TOWER', 'port': a.port}]}

@@ -7,3 +7,4 @@ FmGenEngine.dll	FMgenEngine 4e3e82e	sha256 99a98a3739253909
 DSAemuEngine.dll	DSAemuEngine 46c2fbe	sha256 632621fb0f224bce
 Y8960emuEngine.dll	Y8960emu 40298b9	sha256 386a9f9a7c59ab43
 OPL4AWM（PCM カタログ）	yrw801.rom	sha256 0481e861f639fa3d
+EPSGemuEngine.dll	EPSGemuEngine 72f70d6	sha256 56546c1a04ad93d2
