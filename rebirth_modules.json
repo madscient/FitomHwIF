@@ -38,8 +38,7 @@
     {
       "name": "RE1-YM2612/3438",
       "description": "OPN2 (YM2612)。YM3438 (OPN2C) も載せられる",
-      "_comment": "clock は利用者の記憶による値で、確かめていない。",
-      "clock": 4000000,
+      "clock": 8000000,
       "chips": [
         { "chip": "OPN2", "alternatives": ["OPN2C"],
           "ports": [ { "address": 0, "data": 1 }, { "address": 2, "data": 3 } ] }
@@ -85,7 +84,8 @@
     {
       "name": "RE1-YM2203",
       "description": "OPN (YM2203)",
-      "clock": 3579545,
+      "_comment": "オシレータを 4MHz や 3.579545MHz に替えたときは、module_clock に書く。",
+      "clock": 8000000,
       "chips": [
         { "chip": "OPN",
           "ports": [ { "address": 0, "data": 1 } ] }

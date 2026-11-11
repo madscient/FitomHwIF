@@ -385,6 +385,14 @@ Makoto、SFG-01/05 とそれらの互換機。続く指示で SCC と SCC+（SNA
     要るので +12V から 5V を作っている、という推測）。前提：MGA に 12V を足した版が出ないこと。変える値段：カートリッジ定義の
     1 エントリ、試験（`tests/test_msxgca.cpp` の数とチップの番号、`tests/test_plugin.cpp` の「直挿しの MoonSound は失敗する」）、
     `docs/profile-reference.md` の表と例、`README.md`・`docs/README.md` の 1 文、`dev/hwtest/README.md` の表と説明
+21. **AudioWave（FS-CA1 の互換機）の定義を、直挿しの `AudioWave` と `MSE+AudioWave` の 2 つ足す**（利用者の決定、2026-11-11。
+    名前と、MSE 経由も足すことと、ADPCM の RAM が 256KB であることは利用者の答え）。チップの名前は `AudioWave/Y8950`。
+    クロックが自前かと、I/O を開く手順は、利用者も分からない。利用者の選択で、自前の 3.579545MHz、FS-CA1 と同じ手順
+    （メモリの 7FFFh に 01h、I/O の C0h/C1h）として置いた（**未検証**。実機の録音で確かめる：クロックは全体の音程の比、
+    手順は鳴るかどうか）。`MSE+AudioWave` もクロックは同じ値にした（`slot_clock` に左右されない）。±12V と音声出力の要否は
+    聞いていない（直挿しの定義を置くのは利用者の指定）。前提：AudioWave の配置が FS-CA1 と同じであること。変える値段：
+    カートリッジ定義の 2 エントリ、`tests/test_msxgca.cpp`（数、配置、クロック）、`docs/profile-reference.md` の 2 つの表、
+    `README.md`・`docs/README.md` の 1 文、`dev/hwtest/README.md` の表と `mkhw.py` の `LEAD_MS`
 
 ### 外に出る値（このセッションで決めたもの。変えるならプロファイルの書式・文書・プリセットに波及する）
 
@@ -872,6 +880,8 @@ MSXGCA に挿したカートリッジを FMEngineTest で鳴らした録音を�
   スロットのクロックと ±12V が要るので、直挿しの定義を置いていない）。足すのに要る情報を利用者に聞いている：定義の名前（外に出る
   値）、クロックが自前か、I/O を開く手順、ADPCM の RAM の大きさ。足す値段：カートリッジ定義の 1〜2 エントリ、試験
   （`tests/test_msxgca.cpp` の数）、`docs/profile-reference.md` の表、`mkhw.py` の `LEAD_MS`
+  → 決めた（2026-11-11）：「MSXGCA（MSXPLAYer Game Cartridge Adapter）対応」の決めたことの 21。クロックと I/O を開く手順は
+  未検証のまま置いた。電源を入れた後の間（FS-CA1 は約 2.2 秒）が AudioWave にもあるかは分からない。試験は同じ 3000ms を空ける
 - Y8960 の実機の版（Config と BIOS）。兄弟の記録では、2026-11-06 に Config `Y8960_v0.9.12`、BIOS `MSXSSE_v0.5.6` に書き換えた
   （`../openMSX_Y8960` の `implementation-plan.md` の 2026-11-06 (17)。読み出して確認したと書いてある）。その後に書き換えたかは、
   録るときに利用者に聞いて、結果に添える。
@@ -1510,11 +1520,17 @@ RE1・RE4・SPFM Light のスロットに載ったモジュールに、FITOM の
   （11-06 の利用者の記憶）で、食い違う。実機の試験はプロファイルの `module_clock` で 8000000 を渡す（`mkhw.py` の
   `--module-clock`）。プリセットを直すかは利用者に聞いている。直す値段：`rebirth_modules.json` の 2 つの値と OPN2 の `_comment`、
   `docs/profile-reference.md` にクロックの表があればその行、クロックを見ている試験
+  → 決めた（利用者、2026-11-11）：プリセットを 8000000 に直した（`rebirth_modules.json`、`tests/test_rebirth.cpp`、
+  `docs/profile-reference.md` の表）。試験は、直す前の定義で落ちることを見た（確認済み）。`mkhw.py` の `--module-clock` は
+  要らなくなった
 - **OPN のモジュールが 8MHz をチップにそのまま入れているか。** YM2203 の入力クロックの上限は 4.2MHz、という私の記憶がある
   （推測：データシートを今は読んでいない）。基板で 1/2 にしていれば、FITOM に渡すクロックは 4MHz で、定義に `clock_divider` 2 が
   要る。利用者に聞いている。実機の音程で決まる：`OPN_8M` の対照は FM の 1 音目が 524Hz、`OPN_4M` は 262Hz
+  → 利用者の情報（2026-11-11）：8MHz をそのまま入れている。4MHz にも 3.579545MHz にもできる。3.579545MHz の OPN の試験は
+  作っていない（要るときは `targets.py` に 1 行と、対照の描画）
 - **SN76489 は鳴らせない。** モジュールの定義が無く（決めたことの 6）、`SPFMLight::writeSN76489` も外してある
   （「SPFM の仕様との照合」の決めたことの 4）。モジュールの配線か SPFM Light の書き方の資料が要る。利用者に聞いている
+  → 保留のまま（利用者、2026-11-11）
 - **OPN の SSG の音程が、対照の 2 エンジンとも注記の 2 倍。** `opn_4m.json` の SSG の 3 音（注記 262・330・392Hz）は、YMFMEngine・
   FmGenEngine とも 523・661・786Hz で鳴る（確認済み：`control/*_OPN_4M.csv` の `fpk`。注記の周波数の線は 18〜70dB 下）。
   `OPN_8M` も同じ比。OPNA の同じ TP の SSG は注記どおり（`control/*_OPNA.csv`）。元のパッチ（FMEngineTest の `opn.json`）の注記と、

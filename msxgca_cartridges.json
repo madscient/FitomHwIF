@@ -86,6 +86,51 @@
       ]
     },
     {
+      "name": "AudioWave",
+      "description": "AudioWave MSX-AUDIO (Y8950)",
+      "_comment": "FS-CA1 互換。配置と I/O を開く手順は FS-CA1 と同じ、クロックは自前の 3.579545MHz として置いた (どちらも確かめていない)。ADPCM の RAM は 256KB。",
+      "init": [
+        { "space": "mem", "address": "0x7FFF", "data": "0x01" }
+      ],
+      "chips": [
+        {
+          "name": "AudioWave/Y8950", "chip": "Y8950", "clock": 3579545, "adpcm_ram_kb": 256,
+          "ports": [
+            { "type": "latch", "space": "io", "address": "0xC0", "data": "0xC1" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "MSE+AudioWave",
+      "description": "MSX SOUND ENHANCER + AudioWave MSX-AUDIO (Y8950)",
+      "_comment": "AudioWave の項と同じ。",
+      "slot_clock": 3579545,
+      "init": [
+        { "space": "mem", "address": "0x7FFF", "data": "0x01" }
+      ],
+      "chips": [
+        {
+          "name": "MSE/OPLL", "chip": "OPLL", "clock": "slot",
+          "ports": [
+            { "type": "latch", "space": "io", "address": "0x7C", "data": "0x7D" }
+          ]
+        },
+        {
+          "name": "MSE/SSG", "chip": "SSG", "clock": "slot", "clock_divider": 2,
+          "ports": [
+            { "type": "latch", "space": "io", "address": "0xA0", "data": "0xA1" }
+          ]
+        },
+        {
+          "name": "AudioWave/Y8950", "chip": "Y8950", "clock": 3579545, "adpcm_ram_kb": 256,
+          "ports": [
+            { "type": "latch", "space": "io", "address": "0xC0", "data": "0xC1" }
+          ]
+        }
+      ]
+    },
+    {
       "name": "MSE+SFG-01",
       "description": "MSX SOUND ENHANCER + Yamaha SFG-01 (YM2151)",
       "_comment": "SFG を MSE に挿すにはスロットアダプタが要る。",

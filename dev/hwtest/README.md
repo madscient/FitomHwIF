@@ -76,6 +76,7 @@ MSE には外部電源をつなぎ、クロックは自前を選ぶ。録音は 
 |---|---|---|---|
 | `MSE+FM-PAC` | OPLL | `opll.json` | DSAemuEngine、YMFMEngine、NukedEngineApi |
 | `MSE+FS-CA1` | Y8950 | `y8950.json` | DSAemuEngine、YMFMEngine |
+| `AudioWave`、`MSE+AudioWave` | Y8950 | `y8950.json` | DSAemuEngine、YMFMEngine |
 | `MSE+SFG-01`、`MSE+SFG-05` | OPM | `opm.json` | YMFMEngine、NukedEngineApi、FmGenEngine |
 | `MSE+Makoto` | OPNA | `opna.json`（8000000 Hz） | YMFMEngine、FmGenEngine |
 | `MSE+MoonSound` | OPL4（FM 部。`--test OPL4`） | `opl4.json` | YMFMEngine |
@@ -104,19 +105,20 @@ name）。録音はモジュールの出力から取る。どれも実機では�
 
 | モジュール（`--module`） | 載せたチップ（`--chip`） | `--module-clock` | 試験の名前 | 対照のエンジン |
 |---|---|---|---|---|
-| `RE1-YM2203` | OPN | 8000000 | `OPN_8M` | YMFMEngine、FmGenEngine |
-| 同上（基板で 1/2 にしていたとき） | OPN | 4000000 | `OPN_4M` | 同上 |
+| `RE1-YM2203` | OPN | | `OPN_8M` | YMFMEngine、FmGenEngine |
+| 同上（オシレータを 4MHz に替えたとき） | OPN | 4000000 | `OPN_4M` | 同上 |
 | `RE1-YM2608` | OPNA | | `OPNA` | YMFMEngine、FmGenEngine |
-| `RE1-YM2612/3438` | OPN2（YM3438 は `--chip OPN2C`） | 8000000 | `OPN2_8M` | YMFMEngine、NukedEngineApi |
+| `RE1-YM2612/3438` | OPN2（YM3438 は `--chip OPN2C`） | | `OPN2_8M` | YMFMEngine、NukedEngineApi |
 | `RE1-YMF288M+` | OPN3（YMF288） | | `OPNA` | YMFMEngine、FmGenEngine |
 | 同上 | `--chip OPN2L`（YMF276） | | `OPN2_8M` | YMFMEngine、NukedEngineApi |
 | `RE1-YM3812_3526` | OPL2 | | `OPL2` | DSAemuEngine、YMFMEngine、NukedEngineApi |
 | `RE1-YMF262-M` | OPL3 | | `OPL3` | YMFMEngine、NukedEngineApi |
 | `RE1-89XX` | PSG（AY-3-8910。YMZ294 は `--chip SSG`） | | `PSG` | EPSGemuEngine |
 
-- `--module-clock` は、モジュールのオシレータが定義の `clock` と違うときに書く。`RE1-YM2203` と `RE1-YM2612/3438` は、定義の値
-  （3579545、4000000）と利用者の情報（8MHz）が食い違っているので書く（`../plan.md` の「RE1・RE4・SPFM Light のモジュール定義」の
-  未決事項）
+- `--module-clock` は、モジュールのオシレータが定義の `clock` と違うときに書く。そのクロックのパッチと対照が無ければ
+  `mkhw.py` が止まる（3.579545MHz の OPN の試験は無い）
+- AudioWave は FS-CA1 の互換（`../plan.md` の「MSXGCA 対応」の決めたことの 21）。先頭の空きは FS-CA1 と同じ 3000ms にする。
+  定義のクロック（自前の 3.579545MHz）が違えば、全体の音程の比に出る
 - 対照のエンジンが名前を持たないチップ（OPN3、OPN2L、OPN2C、`RE1-89XX` の SSG・EPSG）は、レジスタが互換のチップのパッチで
   鳴らす（`targets.py` の `HW_PATCH_CHIP`）。`opna.json` は ADPCM を鳴らさないので、ADPCM の無い YMF288 にも使う
 - `OPN_8M`・`OPN_4M` の SSG の 3 音は、対照が注記の 2 倍の音程で鳴る。実機と対照のどちらが正しいかは決まっていない。SSG の
@@ -205,7 +207,7 @@ MGA とカートリッジのあるマシンで行う。**走らせる前に利�
    SPFM Light の台は `--interface SPFM_LIGHT --module <モジュール>` で作る（上の表。スロットは `--light-slot`、既定は 0）
 
    ```
-   py mkhw.py <作業用のディレクトリ> --port COMn --interface SPFM_LIGHT --module RE1-YM2203 --module-clock 8000000
+   py mkhw.py <作業用のディレクトリ> --port COMn --interface SPFM_LIGHT --module RE1-YM2203
    ```
 
    鳴らすパッチは、チップ名と装置のクロックが合う試験を `targets.py` から選ぶ。最後に出る「測る試験の名前」を、手順 7 の

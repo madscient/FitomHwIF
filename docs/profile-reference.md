@@ -122,6 +122,7 @@ MSE とパススルーのカートリッジは、合わせて 1 つのカート�
 |---|---|---|---|
 | FM-PAC | 不可 | `MSE+FM-PAC` | I/O は MSE の OPLL と重なるので、メモリの 7FF4h / 7FF5h で書く |
 | FS-CA1 | 不可 | `MSE+FS-CA1` | |
+| AudioWave | `AudioWave` | `MSE+AudioWave` | FS-CA1 の互換機。ADPCM の RAM は 256KB |
 | SFG-01 / SFG-05 | 不可 | `MSE+SFG-01` / `MSE+SFG-05` | MSE に挿すにはスロットアダプタが要る |
 | Makoto | 不可 | `MSE+Makoto` | |
 | MoonSound | 不可 | `MSE+MoonSound` | +12V を使う |
@@ -293,6 +294,7 @@ MSXGCA では、スロット 1 つがカートリッジのチップ 1 つにあ�
 | `MSE` | (MSE の 2 チップだけ) | | | | なし |
 | `MSE+FM-PAC` | `FM-PAC/OPLL` | `OPLL` | メモリ 7FF4h / 7FF5h | `slot_clock` | なし |
 | `MSE+FS-CA1` | `FS-CA1/Y8950` | `Y8950` | I/O C0h / C1h。ADPCM の RAM は 32KB | `slot_clock` | メモリ 7FFFh に 01h |
+| `AudioWave`、`MSE+AudioWave` | `AudioWave/Y8950` | `Y8950` | I/O C0h / C1h。ADPCM の RAM は 256KB | 3579545 Hz | メモリ 7FFFh に 01h |
 | `MSE+SFG-01` | `SFG-01/OPM` | `OPM` | メモリ 3FF0h / 3FF1h | `slot_clock` | なし |
 | `MSE+SFG-05` | `SFG-05/OPM` | `OPM` | メモリ 3FF0h / 3FF1h | `slot_clock` | なし |
 | `MSE+Makoto` | `Makoto/OPNA` | `OPNA` | I/O 14h / 15h (ポート 0)、16h / 17h (ポート 1)。ADPCM の RAM は 256KB | 8000000 Hz | なし |
@@ -407,12 +409,12 @@ MSE は外部電源をつないで使う。MSE の電源をスロット電源に
 | `RE1-YM2151` | `OPM` | `OPP`、`OPZ` (少しの改造が要る) | 3579545 Hz | 同じ | — |
 | `RE1-YMF262-M` | `OPL3` | — | 14318180 Hz | 同じ | — |
 | `RE1-89XX` | `PSG` (AY-3-8910/8912/8913) | `SSG` (YMZ294)、`EPSG` (AY-3-8930) | 3579545 Hz | 半分 (AY は基板の分周スイッチで、YMZ294 はチップの中で 1/2) | — |
-| `RE1-YM2612/3438` | `OPN2` | `OPN2C` (YM3438) | 4000000 Hz | 同じ | — |
+| `RE1-YM2612/3438` | `OPN2` | `OPN2C` (YM3438) | 8000000 Hz | 同じ | — |
 | `RE1-Y8950` | `Y8950` | — | 3579545 Hz | 同じ | 256KB |
 | `RE1-YMF288M+` | `OPN3` | `OPN2L` (変換基板を使う) | 8000000 Hz | 同じ | — |
 | `RE1-YM2608` | `OPNA` | — | 8000000 Hz | 同じ | 256KB |
 | `RE1-YM2608 SMD` | `OPNA` | — | 8000000 Hz | 同じ | 256KB |
-| `RE1-YM2203` | `OPN` | — | 3579545 Hz | 同じ | — |
+| `RE1-YM2203` | `OPN` | — | 8000000 Hz | 同じ | — |
 | `RE1-YM2413` | `OPLL` | `OPLLX`、`OPLL2`、`OPLLP` | 3579545 Hz | 同じ | — |
 | `RE1-YM3812_3526` | `OPL2` | `OPL` (YM3526) | 3579545 Hz | 同じ | — |
 

@@ -104,17 +104,17 @@ TEST_CASE("rebirth presets: chips, alternatives, clocks and ports")
         unsigned                 ramKb;
         int                      ports;
     };
-    // 値は利用者の情報 (2026-11-06) と RE:Birth のモジュールの一覧のページから
+    // 値は利用者の情報と RE:Birth のモジュールの一覧のページから
     const Want wants[] = {
         {"RE1-YM2151",      {"OPM", "OPP", "OPZ"},               3579545,  0,   1},
         {"RE1-YMF262-M",    {"OPL3"},                            14318180, 0,   2},
         {"RE1-89XX",        {"PSG", "SSG", "EPSG"},              1789772,  0,   1},
-        {"RE1-YM2612/3438", {"OPN2", "OPN2C"},                   4000000,  0,   2},
+        {"RE1-YM2612/3438", {"OPN2", "OPN2C"},                   8000000,  0,   2},
         {"RE1-Y8950",       {"Y8950"},                           3579545,  256, 1},
         {"RE1-YMF288M+",    {"OPN3", "OPN2L"},                   8000000,  0,   2},
         {"RE1-YM2608",      {"OPNA"},                            8000000,  256, 2},
         {"RE1-YM2608 SMD",  {"OPNA"},                            8000000,  256, 2},
-        {"RE1-YM2203",      {"OPN"},                             3579545,  0,   1},
+        {"RE1-YM2203",      {"OPN"},                             8000000,  0,   1},
         {"RE1-YM2413",      {"OPLL", "OPLLX", "OPLL2", "OPLLP"}, 3579545,  0,   1},
         {"RE1-YM3812_3526", {"OPL2", "OPL"},                     3579545,  0,   1},
     };
