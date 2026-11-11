@@ -1537,6 +1537,21 @@ RE1・RE4・SPFM Light のスロットに載ったモジュールに、FITOM の
   エンジンの OPN の SSG の分周のどちらが実チップと違うかは未確認。実機の SSG の区間の `fpk` で決まる。`notes.py` は注記の ±6% で
   探すので、SSG の区間の `fnear` は当てにならない。`compare.py` は実機と対照の `fnear` を比べるので、SSG の区間に印が出ても
   それだけでは実機の不具合と言えない
+  → 利用者の指摘（2026-11-11）：OPN と OPNA には、SSG 部の分周比を決めるレジスタ（2Dh〜2Fh）がある。読んだこと：元のパッチ
+  （`opn.json`・`opna.json`）は 2Dh〜2Fh を書かない（確認済み：grep）。YMEngine と FMgenEngine はこの分周を持ち、初期値は
+  2Dh 相当（FM 1/6、SSG 1/4。`../YMEngine/src/FmChip.h`・`../FMgenEngine/src/FmGenChip.h` の読解）。FITOM_X の `core/src` の
+  `.cpp` に、2Dh〜2Fh を書く箇所は見つからなかった（`prescal` と `0x2d`〜`0x2f` で探した範囲）。OPN の 4MHz と OPNA の 8MHz は、
+  同じ TP なら同じ音程になる（分周が OPN は 1/16、OPNA は 1/32）。`opn.json` の SSG は TP が `opna.json` の半分で、注記は同じ
+  なので、ずれているのは `opn.json` の注記（推測：PC-8801 の「124800 / TP」とも合う。データシートは読んでいない。実チップでは
+  確かめていない）
+  → 決めた（利用者、2026-11-11）：試験のパッチ `opn_8m.json`・`opn_4m.json` に 2 つ手を入れる（`targets.py` の `OPN_FIX`）。
+  (a) 初期化の頭で 2Dh を書いて分周を固定する。理由：実チップのリセットの後の分周を確かめていない。(b) SSG の区間の注記を
+  「クロック / (32 × TP)」で書き直す。確認済み：描き直した対照は、SSG の 3 音が注記と合い（4MHz で 523.0・661.4・786.2Hz）、
+  2Dh を足す前の対照と、注記に依らない欄（位置・大きさ・`fpk`・倍音）が同じ（FmGenEngine の SSG の 1 区間の `peak` が 0.1dB
+  違うだけ。同じエンジンの OPNA・OPNB で知られている描くたびの揺れと同じ形）。模型の判定は NG 0。OPNA のパッチは変えていない
+  （塔の実機の記録と対照を共有している。SSG の注記は対照と合っている）。YMF288 と YM2608 の実機で、リセットの後の分周が
+  2Dh 相当でなければ、`OPNA` の試験で全体の音程がずれて出る
+  → FITOM_X が 8MHz の OPN で 2Dh〜2Fh をどう扱うかは、利用者が別に検討する（2026-11-11）
 - **OPN2 の試験（`OPN2_8M`）の道具の穴。** 模型（`checkjudge.py`）で、1 区間を無音にすると印がその区間でなく 2 つ後ろの区間の
   `f0` に出る（NG 1 件）。`checkalign.py` の簡単な模型では、YMFMEngine の WAV で発音の位置が 120〜250ms ずれる。YMFMEngine の
   OPN2 は無音の区間にも -41dBFS（ピーク）の成分を出す（確認済み：`control/YMFMEngine_OPN2_8M.csv` の頭の空きの `peak`）。それが

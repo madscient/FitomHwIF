@@ -3,7 +3,9 @@
     "FitomHwIF の実機の試験用。FMEngineTest cf8857f の src/patches/opn.json から mkpatches.py で作った。",
     "頭に 200 ms の空きの区間を足した",
     "clock を 3993600 から 8000000 に替えた",
-    "注記の周波数を 8000000 Hz の値に書き直した"
+    "注記の周波数を 8000000 Hz の値に書き直した",
+    "初期化の頭に 2Dh の書き込みを足した（分周を FM 1/6・SSG 1/4 に固定）",
+    "SSG の区間の注記を、TP とクロックから計算した周波数に書き直した"
   ],
   "sample_rate": 48000,
   "global": {
@@ -15,6 +17,10 @@
       "_comment": "OPN (YM2203) 3ch FM + 3ch SSG",
       "clock": 8000000,
       "init": [
+        {
+          "reg": "0x2D",
+          "val": "0x00"
+        },
         {
           "reg": "0x27",
           "val": "0x00"
@@ -419,7 +425,7 @@
         },
         {
           "ch": 10,
-          "_comment": "SSG CHA 524.8Hz",
+          "_comment": "SSG CHA TP=0x0EF (1046.0Hz)",
           "init": [
             {
               "reg": "0x0",
@@ -453,7 +459,7 @@
         },
         {
           "ch": 11,
-          "_comment": "SSG CHB 661.1Hz",
+          "_comment": "SSG CHB TP=0x0BD (1322.8Hz)",
           "init": [
             {
               "reg": "0x2",
@@ -487,7 +493,7 @@
         },
         {
           "ch": 12,
-          "_comment": "SSG CHC 785.3Hz",
+          "_comment": "SSG CHC TP=0x09F (1572.3Hz)",
           "init": [
             {
               "reg": "0x4",
