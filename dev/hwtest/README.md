@@ -13,7 +13,9 @@
 この手順を実機と本物の録音で通したのは、MSE 単体の OPLL、`MSE+FM-PAC` の OPLL、`MSE+FS-CA1` と `MSE+AudioWave` の Y8950 の FM 部、
 直挿しの `Y8960` の 5 チップ（OPM はミキサーを下げて）、`MSE+MoonSound`（MSXBlaster）の OPL4 の FM 部と AWM
 （`../plan.md` の「MSXGCA の実機の試験」の経緯）と、SPFM FM の塔
-（3000000 bps の版）の OPNA・OPM（OPM4M）・OPNB（`../plan.md` の「SPFM の仕様との照合」の経緯）だけ。ほかのカートリッジとチップは、対照の描画と、
+（3000000 bps の版）の OPNA・OPM（OPM4M）・OPNB（`../plan.md` の「SPFM の仕様との照合」の経緯）と、SPFM Light の台の
+`RE1-YM2608`（OPNA）・`RE1-YM3812_3526`（YM3812）・`RE1-Y8950`（Y8950 の FM 部）（`../plan.md` の「RE1・RE4・SPFM Light の
+モジュール定義」の経緯）だけ。ほかのカートリッジとチップは、対照の描画と、
 録音機の模型（`recsim.py`）で作った WAV での判定までしか確かめていない（**未検証**）。
 
 ## 何と何を比べるか
@@ -118,10 +120,17 @@ SPFM FM の塔（`--interface SPFM_TOWER`）は、カートリッジの代わり
 
 SPFM Light の台（`--interface SPFM_LIGHT`）は、スロットに挿したモジュールを `--module` で書く（`rebirth_modules.json` の
 name）。録音は台の音声出力から取る（利用者の情報。端子を間違えると、録音の頭から 50・60Hz 系の大きな雑音だけが入る）。
-台の出力には音量のつまみがあり、飽和しない位置に合わせてから録る。実機で通したのは `RE1-YM2608`（OPNA）と `RE1-YM3812_3526`（YM3812）だけ（`../plan.md` の
-「RE1・RE4・SPFM Light のモジュール定義」の経緯の 2026-11-12）。ほかのモジュールは未検証。音が出ないときは、モジュールに
+台の出力には音量のつまみがあり、飽和しない位置に合わせてから録る。実機で通したのは `RE1-YM2608`（OPNA）と `RE1-YM3812_3526`（YM3812）と
+`RE1-Y8950`（Y8950 の FM 部）だけ（`../plan.md` の「RE1・RE4・SPFM Light のモジュール定義」の経緯の 2026-11-12・2026-11-14）。
+`RE1-Y8950` の ADPCM は鳴らなかった（同じ節の未決事項）。ほかのモジュールは未検証。音が出ないときは、モジュールに
 オシレータが載っているかも見る（OPNA のモジュールに載っていなかったことがある）。
 台は開くたびにリセットのコマンドを送る（`SPFMLight::initSequence`）ので、チップは毎回リセットの後の状態から鳴る。
+逆に、FMEngineTest が終わってもチップは止まらず、最後の状態のまま鳴り続ける（MGA のように電源を切らない）。`y8950.json` の HH は
+鍵を離しても止まらない（音色の RR が 0）ので、次の回の録音の頭に入り、`notes.py` が雑音の床を取り違える。回ごとに、録音を始める前に
+台を一度開いてリセットする。`mkhw.py` は台のとき、作業用のディレクトリに lead だけを鳴らすスイート `suite_reset_<名前>.json` を作る
+（像の転送をしないよう `pcm_catalog` を外したプロファイルで開く）。`FMEngineTest.exe suite_reset_SPFM_LIGHT_Y8950.json` のように走らせる。
+作業用のディレクトリの `chip_waits.json` の写しで待ちを変えるときは、範囲を重ねない。重ねると読み込みが断り、`HWPlugin_Init` が
+−4 で止まる。既にある範囲を分けて書く（例：00h〜1Ah を 00h〜0Eh・0Fh・10h〜1Ah に）。
 台が開けないとき（`HWPlugin_Init` が -2）は、塔を開いたときの経緯（`../plan.md` の「SPFM の仕様との照合」の決めたことの 7。
 速さと応答が仕様書と違った）を先に読む。台の応答は "LT"、速さは 1500000 bps だけを試している。
 
@@ -134,6 +143,8 @@ name）。録音は台の音声出力から取る（利用者の情報。端子�
 | `RE1-YMF288M+` | OPN3（YMF288） | | `OPNA` | YMFMEngine、FmGenEngine |
 | 同上 | `--chip OPN2L`（YMF276） | | `OPN2_8M` | YMFMEngine、NukedEngineApi |
 | `RE1-YM3812_3526` | OPL2 | | `OPL2` | DSAemuEngine、YMFMEngine、NukedEngineApi |
+| `RE1-Y8950` | Y8950（FM 部。`--test Y8950`） | | `Y8950` | DSAemuEngine、YMFMEngine |
+| 同上 | Y8950（ADPCM。`--test Y8950ADPCM`。`--pcm-catalog` が要る） | | `Y8950ADPCM` | DSAemuEngine、YMFMEngine |
 | `RE1-YMF262-M` | OPL3 | | `OPL3` | YMFMEngine、NukedEngineApi |
 | `RE1-89XX` | PSG（AY-3-8910。YMZ294 は `--chip SSG`） | | `PSG` | EPSGemuEngine |
 

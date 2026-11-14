@@ -10,7 +10,8 @@ SPFM_LIGHT（SPFM Light の台）は、スロットに挿したモジュール�
 載せたチップは --chip（定義の alternatives のどれか）、オシレータが定義の clock と違うときは --module-clock。プロファイルの
 slots[] に module・chip・module_clock を書く。装置のクロックは、モジュールのクロックをチップの clock_divider で割った値。
 対照のエンジンが持たないチップ（OPN3・OPN2L・OPN2C、RE1-89XX の SSG・EPSG）は、レジスタが互換のチップのパッチで鳴らす
-（targets.py の HW_PATCH_CHIP）。先頭の空きの延長は使わない。
+（targets.py の HW_PATCH_CHIP）。先頭の空きの延長は使わない。台は FMEngineTest が終わってもチップを止めないので、録音の前に
+台を開いてリセットするだけのスイート suite_reset_<NAME>.json（プロファイル hw_<NAME>_reset.json、パッチ patches/reset.json）も作る。
 
 SPFM_TOWER（SPFM FM の塔）は、チップとクロックが基板で決まっている（TOWER_CHIPS）。--chip で OPNA・OPM・OPNB の
 どれか 1 つを選ぶ。カートリッジ定義と先頭の空きの延長は使わない。以下の MSXGCA の説明のうち、プロファイルと Open の
@@ -350,6 +351,21 @@ def main():
                              'patches': patches}]}
     (run / f'suite_hw_{safe}.json').write_text(json.dumps(suite, indent=2), encoding='utf-8')
     print(f'作った：{run / f"hw_{safe}.json"}、{run / f"suite_hw_{safe}.json"}')
+    if a.interface == 'SPFM_LIGHT':
+        # 台は FMEngineTest が終わってもチップを止めない (鳴り続けた音が次の回の録音の頭に入る)。開けば FEh でリセットされるので、
+        # lead だけを鳴らすスイートを、録音を始める前に走らせる。像の転送が要らないので pcm_catalog を外したプロファイルで開く
+        pchip = chips[0]['chip']
+        lead = {'ch': 99, '_comment': 'lead (silence)', 'key_on': [], 'key_off': [], 'note_ms': 200, 'rest_ms': 0}
+        reset_patch = {'_comment': ['mkhw.py が作った。台を開いてチップをリセットするだけ（lead の無音を鳴らす）'],
+                       'sample_rate': 48000,
+                       'chips': {pchip: {'clock': pj['chips'][pchip]['clock'], 'init': [], 'channels': [lead]}}}
+        (run / 'patches' / 'reset.json').write_text(json.dumps(reset_patch, indent=2, ensure_ascii=False), encoding='utf-8')
+        reset_profile = {k: v for k, v in profile.items() if k != 'pcm_catalog'}
+        (run / f'hw_{safe}_reset.json').write_text(json.dumps(reset_profile, indent=2), encoding='utf-8')
+        reset_suite = {'test_suite': [{'plugin': 'fitom_hw.dll', 'profile': f'hw_{safe}_reset.json', 'open': opens,
+                                       'patches': ['patches/reset.json']}]}
+        (run / f'suite_reset_{safe}.json').write_text(json.dumps(reset_suite, indent=2), encoding='utf-8')
+        print(f'録音を始める前に毎回（RUN_DIR で）：FMEngineTest.exe suite_reset_{safe}.json（台を開いてチップをリセットする）')
     print(f'素性（{run / "binaries.txt"}）：')
     for r in record:
         print('  ' + r)
