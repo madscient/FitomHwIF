@@ -411,13 +411,18 @@ def ref_lag_ms(m, ref_env, rate, sched):
     return max(cands, key=lambda cv: (pitch_hits(m, rate, sched, cv[0]), agree(cv[0]), cv[1]))[0]
 
 
-def locate(x, rate, sched, align, ref):
-    """区間ごとの発音の位置（サンプル）と、全体の位置（ms）。"""
+def locate(x, rate, sched, align, ref, first_on=None):
+    """区間ごとの発音の位置（サンプル）と、全体の位置（ms）。
+    first_on は align のときだけ使う、頭の空きを除いた最初の区間の発音の位置（サンプル）。録音の最初の音が区間ではない
+    とき（実機の電源を入れた音など）に、呼ぶ側が別の手がかりで見つけて渡す。"""
     m = x.sum(axis=1) / 2
     ms = rate / 1000
     shift = 0
     if ref is not None:
         shift = int(ref_lag_ms(m, ref, rate, sched) * ms)
+    elif align and first_on is not None:
+        k = next(i for i, s in enumerate(sched) if not s['label'].startswith('lead'))
+        shift = first_on - int(sched[k]['t_on'] * ms)
     elif align:
         allr = frames_rms(m, rate, 0, len(m))
         floor = np.percentile(allr, 5)
@@ -440,11 +445,11 @@ def locate(x, rate, sched, align, ref):
     return ons, shift / ms
 
 
-def measure(x, rate, sched, align, ref=None):
+def measure(x, rate, sched, align, ref=None, first_on=None):
     x = highpass(x, rate)
     m = x.sum(axis=1) / 2
     ms = rate / 1000
-    ons, shift = locate(x, rate, sched, align, ref)
+    ons, shift = locate(x, rate, sched, align, ref, first_on)
     first = next((on for on, s in zip(ons, sched) if not s['label'].startswith('lead')), ons[0])
     nb = first - int(20 * ms)
     noise = Noise(x, rate, max(nb - int(NOISE_MAX_MS * ms), 0), nb)

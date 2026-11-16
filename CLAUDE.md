@@ -54,7 +54,8 @@ ctest --test-dir build -C Release
   3 秒あけて書いたとき、録音で確認。4 回) と、MSE+FS-CA1 の FS-CA1/Y8950 の FM 部 (同じく 3 秒あけて書いたとき、録音で確認。
   3 回。ADPCM は試していない) と、`MSE+AudioWave` の AudioWave/Y8950 の FM 部 (同じく 3 秒あけて書いたとき、録音で確認。3 回。
   ADPCM は試していない) と、直挿しの Y8960 の OPLLEX・OPL2EX・SSGEX・SCCEX・OPM (同じく 3 秒あけて書いたとき、録音で確認。
-  各 3 回。OPM はミキサーの 7FFDh を 20h に下げて。ADPCM と `MSE+Y8960` は試していない) と、`MSE+MoonSound` に挿した互換の
+  各 3 回。OPM はミキサーの 7FFDh を 20h に下げて。ADPCM と `MSE+Y8960` は試していない) と、`MSE+SCC` の Konami SCC の SCC
+  (ミラーの試験。録音で確認。3 回。電源を入れてから 3 秒待って初期化を書く作業用の定義で。待たない定義では試していない) と、`MSE+MoonSound` に挿した互換の
   MSXBlaster の OPL4 の FM 部と AWM (録音で確認。各 3 回。直挿しでは音が出ない。MGA に 12V が無い) と、SPFM FM の塔 (3000000 bps の版) の
   OPNA (FM・SSG・リズム)・OPM・OPNB (FM・SSG。ADPCM は試していない) (録音で確認。各 3 回) と、SPFM Light の台のスロット 0 の
   `RE1-YM2608` の OPNA (FM・SSG。リズムは録音が飽和して判定できず) と `RE1-YM3812_3526` の YM3812 と `RE1-Y8950` の Y8950 の
