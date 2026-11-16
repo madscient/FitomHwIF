@@ -49,6 +49,8 @@
 | `targets.py` | 試験の名前（ふつうはチップ名）・パッチ・対照のエンジンの対応、クロックの差し替え |
 | `mkpatches.py` | `patches/` を作る（`opl4awm.json` を除く） |
 | `mkawm.py` | `patches/opl4awm.json`（OPL4 の AWM）を作る。FMEngineTest に AWM のパッチが無いので、FITOM_X の音色表から作る |
+| `mksccmirror.py` | `patches/sccmirror.json`（SCC）と `patches/sccexmirror.json`（Y8960 の SCC）を作る。9890h-989Fh が 9880h-988Fh のミラーかを見る試験 |
+| `sccmirror.py` | SCC のミラーの試験を、鳴らした WAV から判定する（`compare.py` の代わり。下の「SCC のミラーの試験」） |
 | `mkadpcm.py` | `patches/y8950adpcm.json`（Y8950 の ADPCM）を作る。`--image DIR` で、ADPCM の RAM に書く像（正弦波）とカタログを DIR に書く（像はリポジトリに置かない） |
 | `adpcmrb.ps1` | MGA に 1 命令ずつ送り、Y8950 の ADPCM の RAM に像の頭を書いて読み戻す（`-Mode` で書き方を選ぶ。`MSE+FS-CA1`・`MSE+AudioWave` の構成で、スロットは `-Slot`）。実機に送るので、走らせる前に利用者に一声かける |
 | `control.py` | 対照を描画して測り、`control/` に書く |
@@ -86,12 +88,14 @@ MSE には外部電源をつなぎ、クロックは自前を選ぶ。録音は 
 | `MSE+Makoto` | OPNA | `opna.json`（8000000 Hz） | YMFMEngine、FmGenEngine |
 | `MSE+MoonSound` | OPL4（FM 部。`--test OPL4`） | `opl4.json` | YMFMEngine |
 | 同上 | OPL4（AWM。`--test OPL4AWM`） | `opl4awm.json` | YMFMEngine |
-| `MSE+SCC` | SCC | `scc.json` | DSAemuEngine |
+| `MSE+SCC` | SCC（`--test SCC`） | `scc.json` | DSAemuEngine |
+| 同上 | SCC（ミラーの試験。`--test SCCMIRROR`。下の「SCC のミラーの試験」） | `sccmirror.json` | DSAemuEngine |
 | `MSE+SCC+` | SCCP | `sccp.json` | DSAemuEngine |
 | `Y8960`、`MSE+Y8960` | OPLLEX | `opllex.json` | DSAemuEngine、Y8960emuEngine |
 | 同上 | OPL2EX | `opl2ex.json` | DSAemuEngine、Y8960emuEngine |
 | 同上 | SSGEX | `ssgex.json`（1789772 Hz） | DSAemuEngine |
-| 同上 | SCCEX | `sccex.json` | DSAemuEngine |
+| 同上 | SCCEX（`--test SCCEX`） | `sccex.json` | DSAemuEngine |
+| 同上 | SCCEX（ミラーの試験。`--test SCCEXMIRROR`） | `sccexmirror.json` | DSAemuEngine |
 | 同上 | OPM | `opm.json` | YMFMEngine、NukedEngineApi、FmGenEngine |
 | `MSE`（`--chip MSE/OPLL`） | OPLL | `opll.json` | DSAemuEngine、YMFMEngine、NukedEngineApi |
 
@@ -322,6 +326,41 @@ MGA とカートリッジのあるマシンで行う。**走らせる前に利�
 - 「鳴らない」`*` は、録音でその区間に見込まれる S/N が十分あるのに、鳴っていなかったもの。見込みが足りなければ `?`
 - 発音の位置の精度：模型の録音で、ほとんどの区間で 10ms 以内、立ち上がりの遅い音や余韻の重なる区間で 100ms まで
   外れる。位置がずれると `attack`・`rel20` が動くので、この 2 つは `compare.py` では比べない
+
+## SCC のミラーの試験
+
+SCC の 9890h-989Fh（周波数・音量・チャンネルの有効）が 9880h-988Fh のミラーかを見る。Konami SCC（`MSE+SCC`）と
+Y8960 の SCC（`Y8960`）で同じ書き込みをする。CH.A だけを鳴らし、どちらの番地に書くかで区間を分けてある。区間ごとに、
+ミラーが効くときと効かないときで、鳴る音程か無音かが違う（値は `mksccmirror.py`、見込みはパッチの `_sccmirror`）。
+
+| 区間 | 9890h 系に書くもの | ミラーが効くとき | 効かないとき |
+|---|---|---|---|
+| S1 | 無し（すべて 9880h 系） | 261Hz | 261Hz（基準） |
+| S2 | 周波数・音量・有効 | 439Hz | 無音 |
+| S3 | 周波数 | 330Hz | 195Hz（9880h 系に先に書いた値） |
+| S4 | 音量 | 261Hz | 無音 |
+| S5 | 有効 | 294Hz | 無音 |
+| S6 | 無し（すべて 9880h 系） | 261Hz | 261Hz（基準。途中で壊れていないこと） |
+
+```powershell
+py mkhw.py <RUN_DIR> --port COMn --cartridge MSE+SCC --chip SCC --test SCCMIRROR
+py mkhw.py <RUN_DIR> --port COMn --cartridge Y8960 --chip SCCEX --test SCCEXMIRROR
+# いつもどおり鳴らして録る（「実機で鳴らす」）。判定は compare.py ではなく sccmirror.py
+py sccmirror.py patches\sccmirror.json <録音.wav> [<録音2.wav> ...]
+```
+
+区間ごとに `MIRRORED`（ミラーが効く見込みに合う）、`NOT mirrored`（効かない見込みに合う）、`unclear`（どちらでもない）を出す。
+S1・S6 が `reference ok` でなければ、位置合わせか録音がおかしいので、その録音の判定は使わない（そう書いて出す）。
+位置は最初の発音（S1）で合わせる。雑音やポップで取り違えるときは、`--ref` に対照の WAV か包絡を渡す。対照は
+`py control.py <RUN> --only SCCMIRROR SCCEXMIRROR --out <DIR>` で描ける。ミラーの見込みが違っても、S1・S3・S6 が両方の
+見込みで鳴るので、どちらの対照に合わせても位置は合う（下の確かめたこと）。SCCEX の対照でミラーが効くのは、
+DSAemuEngine `047946d` から。
+
+確かめたこと（2026-11-16。実機ではまだ鳴らしていない。**実機では未検証**）：DSAemuEngine `047946d` で
+描いた WAV で、`SCC`（emu2212。ミラーを持たない）は S2-S5 がすべて `NOT mirrored`、`SCCEX`（ミラーを持つ）はすべて
+`MIRRORED`。同じ WAV を実機の録音の大きさ（最大 -8dBFS）に揃えて `recsim.py` の既定の模型に通すと、最初の発音で
+合わせても同じ判定。`checkjudge.py` の悪い模型（ハム -50dBFS など）では、最初の発音で合わせると位置を取り違え、
+「判定は使わない」と出た。`--ref` で対照に合わせると、同じ見込みの対照でも、もう一方の見込みの対照でも正しく判定した。
 
 ## 耳で聞き比べる
 

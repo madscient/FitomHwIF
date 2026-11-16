@@ -843,6 +843,8 @@ MSXGCA に挿したカートリッジを FMEngineTest で鳴らした録音を�
 
 ### 未決事項
 
+- **SCC のミラーの実測**（2026-11-16 に道具を用意した。下の経緯）。利用者が `MSE+SCC`（Konami SCC）と `Y8960` で鳴らして録る。
+  結果は DSAemuEngine の側で emu2212#2 にコメントで足す（利用者の決定）
 - Makoto の実機の試験。実物が手元に無いので、すぐには行えない（利用者、2026-11-05）
 - 直挿しの `MoonSound` の定義を残すか。上の「MSXGCA（MSXPLAYer Game Cartridge Adapter）対応」の決めたことの 12（単体で使えない
   カートリッジの定義を置かない）が拠った同じ節の 11 の表の「直挿し 可」は、使用電力を考えていない（11 の追記）。直挿しで動くかを
@@ -1538,6 +1540,15 @@ MSXGCA に挿したカートリッジを FMEngineTest で鳴らした録音を�
   - 「MSXGCA 対応」の決めたことの 22（直挿しの `AudioWave` を外す）を入れた。確認済み：試験 79 件が通る（Release）。判別力：先に
     試験だけを直して、外す前の定義で走らせると 3 か所落ちた（カートリッジの数 13、単体の `AudioWave` が在る、直挿しの `AudioWave` の
     `HWPlugin_Init` が `HW_ERR_OPEN_FAILED`（−2））
+- 2026-11-16（MGA の無いマシン）：利用者の依頼「実測用の道具とデータを準備」。DSAemuEngine が上流に出した emu2212#2（SCC の
+  9890h-989Fh は 9880h-988Fh のミラー、という主張。実チップで測らずに出した）を、実チップの測定で後追いするため（利用者、同日）。
+  `mksccmirror.py` で `patches/sccmirror.json`（`MSE+SCC` の SCC）と `patches/sccexmirror.json`（`Y8960` の SCCEX）を作り、
+  `targets.py` に `SCCMIRROR`・`SCCEXMIRROR` を足し、判定の `sccmirror.py` を書いた（区間と手順は `hwtest/README.md` の
+  「SCC のミラーの試験」）。これで `MSE+SCC` の SCC と `Y8960` の SCCEX は、音の試験でも `mkhw.py` の `--test` で選ぶ（OPL4・Y8950 と
+  同じ）。確認済み：DSAemuEngine `047946d` で描いた WAV と、それを `recsim.py` に通した WAV で、判定が 2 つの見込みを見分けた
+  （README の確かめたこと）。最初の判定は区間の最大のピークを見ていて、模型の録音の無音の区間でハム（50Hz）を拾ったので、見込みの
+  音程それぞれの大きさを基準の区間（S1・S6）と比べる形に直した。対照は `control/` に足していない（このマシンの実行物が
+  `control/binaries.txt` と違う）。実機では未検証
 
 ---
 

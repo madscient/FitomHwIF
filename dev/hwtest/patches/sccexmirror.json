@@ -1,0 +1,418 @@
+{
+  "_comment": [
+    "FitomHwIF の実機の試験用。mksccmirror.py で作る。9890h-989Fh が 9880h-988Fh のミラーかを見る",
+    "CH.A だけを鳴らす。B-E は音量 0、有効は区間ごとに書く"
+  ],
+  "_sccmirror": [
+    {
+      "label": "261.4Hz S1 all at 9880h-988Fh (reference); not mirrored: 261.4Hz",
+      "mirrored_hz": 261.36,
+      "not_mirrored_hz": 261.36
+    },
+    {
+      "label": "438.7Hz S2 all at 9890h-989Fh; not mirrored: silent",
+      "mirrored_hz": 438.67,
+      "not_mirrored_hz": null
+    },
+    {
+      "label": "330.0Hz S3 frequency at 9890h, volume and enable at 9880h; not mirrored: 195.2Hz",
+      "mirrored_hz": 329.97,
+      "not_mirrored_hz": 195.22
+    },
+    {
+      "label": "261.4Hz S4 volume at 989Ah, frequency and enable at 9880h; not mirrored: silent",
+      "mirrored_hz": 261.36,
+      "not_mirrored_hz": null
+    },
+    {
+      "label": "293.6Hz S5 enable at 989Fh, frequency and volume at 9880h; not mirrored: silent",
+      "mirrored_hz": 293.6,
+      "not_mirrored_hz": null
+    },
+    {
+      "label": "261.4Hz S6 all at 9880h-988Fh again; not mirrored: 261.4Hz",
+      "mirrored_hz": 261.36,
+      "not_mirrored_hz": 261.36
+    }
+  ],
+  "sample_rate": 48000,
+  "global": {
+    "note_ms": 800,
+    "rest_ms": 200
+  },
+  "chips": {
+    "SCCEX": {
+      "_comment": "reg は 0x9800 からの位置。0x80-0x8F と、そのミラーとして試す 0x90-0x9F",
+      "clock": 3579545,
+      "init": [
+        {
+          "reg": "0xE0",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x8B",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x8C",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x8D",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x8E",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x8F",
+          "val": "0x00"
+        }
+      ],
+      "channels": [
+        {
+          "ch": 99,
+          "_comment": "lead (silence)",
+          "init": [],
+          "key_on": [],
+          "key_off": [],
+          "note_ms": 200,
+          "rest_ms": 0
+        },
+        {
+          "ch": 0,
+          "_comment": "261.4Hz S1 all at 9880h-988Fh (reference); not mirrored: 261.4Hz",
+          "init": [
+            {
+              "reg": "0x00",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x01",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x02",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x03",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x04",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x05",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x06",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x07",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x08",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x09",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x0A",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x0B",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x0C",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x0D",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x0E",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x0F",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x10",
+              "val": "0x80"
+            },
+            {
+              "reg": "0x11",
+              "val": "0x80"
+            },
+            {
+              "reg": "0x12",
+              "val": "0x80"
+            },
+            {
+              "reg": "0x13",
+              "val": "0x80"
+            },
+            {
+              "reg": "0x14",
+              "val": "0x80"
+            },
+            {
+              "reg": "0x15",
+              "val": "0x80"
+            },
+            {
+              "reg": "0x16",
+              "val": "0x80"
+            },
+            {
+              "reg": "0x17",
+              "val": "0x80"
+            },
+            {
+              "reg": "0x18",
+              "val": "0x80"
+            },
+            {
+              "reg": "0x19",
+              "val": "0x80"
+            },
+            {
+              "reg": "0x1A",
+              "val": "0x80"
+            },
+            {
+              "reg": "0x1B",
+              "val": "0x80"
+            },
+            {
+              "reg": "0x1C",
+              "val": "0x80"
+            },
+            {
+              "reg": "0x1D",
+              "val": "0x80"
+            },
+            {
+              "reg": "0x1E",
+              "val": "0x80"
+            },
+            {
+              "reg": "0x1F",
+              "val": "0x80"
+            },
+            {
+              "reg": "0x80",
+              "val": "0xAB"
+            },
+            {
+              "reg": "0x81",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x8A",
+              "val": "0x0F"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0x8F",
+              "val": "0x01"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x8F",
+              "val": "0x00"
+            }
+          ]
+        },
+        {
+          "ch": 0,
+          "_comment": "438.7Hz S2 all at 9890h-989Fh; not mirrored: silent",
+          "init": [
+            {
+              "reg": "0x80",
+              "val": "0x3C"
+            },
+            {
+              "reg": "0x81",
+              "val": "0x02"
+            },
+            {
+              "reg": "0x8A",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x90",
+              "val": "0xFE"
+            },
+            {
+              "reg": "0x91",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x9A",
+              "val": "0x0F"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0x9F",
+              "val": "0x01"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x9F",
+              "val": "0x00"
+            }
+          ]
+        },
+        {
+          "ch": 0,
+          "_comment": "330.0Hz S3 frequency at 9890h, volume and enable at 9880h; not mirrored: 195.2Hz",
+          "init": [
+            {
+              "reg": "0x80",
+              "val": "0x3C"
+            },
+            {
+              "reg": "0x81",
+              "val": "0x02"
+            },
+            {
+              "reg": "0x90",
+              "val": "0x52"
+            },
+            {
+              "reg": "0x91",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x8A",
+              "val": "0x0F"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0x8F",
+              "val": "0x01"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x8F",
+              "val": "0x00"
+            }
+          ]
+        },
+        {
+          "ch": 0,
+          "_comment": "261.4Hz S4 volume at 989Ah, frequency and enable at 9880h; not mirrored: silent",
+          "init": [
+            {
+              "reg": "0x80",
+              "val": "0xAB"
+            },
+            {
+              "reg": "0x81",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x8A",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x9A",
+              "val": "0x0F"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0x8F",
+              "val": "0x01"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x8F",
+              "val": "0x00"
+            }
+          ]
+        },
+        {
+          "ch": 0,
+          "_comment": "293.6Hz S5 enable at 989Fh, frequency and volume at 9880h; not mirrored: silent",
+          "init": [
+            {
+              "reg": "0x80",
+              "val": "0x7C"
+            },
+            {
+              "reg": "0x81",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x8A",
+              "val": "0x0F"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0x9F",
+              "val": "0x01"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x9F",
+              "val": "0x00"
+            }
+          ]
+        },
+        {
+          "ch": 0,
+          "_comment": "261.4Hz S6 all at 9880h-988Fh again; not mirrored: 261.4Hz",
+          "init": [
+            {
+              "reg": "0x80",
+              "val": "0xAB"
+            },
+            {
+              "reg": "0x81",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x8A",
+              "val": "0x0F"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0x8F",
+              "val": "0x01"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x8F",
+              "val": "0x00"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
