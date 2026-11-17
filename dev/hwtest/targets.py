@@ -25,6 +25,10 @@ TARGETS = {
     # 対照の DSAemuEngine は、SCC（emu2212）がミラーを持たず、SCCEX が持つ
     'SCCMIRROR':   ('sccmirror',   None, ['DSAemuEngine']),
     'SCCEXMIRROR': ('sccexmirror', None, ['DSAemuEngine']),
+    # OPL2 の 9 チャンネルの音量が揃っているかを見る（mkchvol.py。判定は chvol.py）。判定はチャンネルどうしで比べ、
+    # 対照とは比べないので、対照は位置合わせ（--ref）と描画の確かめに使う 1 つだけにする
+    'OPL2CHVOL':   ('opl2chvol',   None, ['DSAemuEngine']),
+    'OPL2EXCHVOL': ('opl2exchvol', None, ['DSAemuEngine']),
     # RE:Birth のモジュール (RE1・RE4・SPFM Light)
     'OPN_8M':  ('opn_8m',  'opn',  ['YMFMEngine', 'FmGenEngine']),
     'OPN_4M':  ('opn_4m',  'opn',  ['YMFMEngine', 'FmGenEngine']),
@@ -44,6 +48,8 @@ PATCH_CHIP = {
     'Y8950ADPCM': 'Y8950',  # Y8950 の ADPCM。FM 部の試験 (Y8950) とパッチを分ける
     'SCCMIRROR': 'SCC',      # SCC のミラーの試験。音の試験 (SCC) とパッチを分ける
     'SCCEXMIRROR': 'SCCEX',  # 同じく Y8960 の SCC
+    'OPL2CHVOL': 'OPL2',       # チャンネルごとの音量の試験。音の試験 (OPL2) とパッチを分ける
+    'OPL2EXCHVOL': 'OPL2EX',   # 同じく Y8960 の OPL2EX
     'OPN_8M': 'OPN',    # RE1-YM2203 のオシレータ (利用者の情報)
     'OPN_4M': 'OPN',    # 同じモジュールのオシレータを 4MHz に替えたとき (替えられる、という利用者の情報)
     'OPN2_8M': 'OPN2',  # RE1-YM2612/3438 と、RE1-YMF288M+ に載せた OPN2L (利用者の情報)

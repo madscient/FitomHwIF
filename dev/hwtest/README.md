@@ -51,6 +51,8 @@
 | `mkawm.py` | `patches/opl4awm.json`（OPL4 の AWM）を作る。FMEngineTest に AWM のパッチが無いので、FITOM_X の音色表から作る |
 | `mksccmirror.py` | `patches/sccmirror.json`（SCC）と `patches/sccexmirror.json`（Y8960 の SCC）を作る。9890h-989Fh が 9880h-988Fh のミラーかを見る試験 |
 | `sccmirror.py` | SCC のミラーの試験を、鳴らした WAV から判定する（`compare.py` の代わり。下の「SCC のミラーの試験」） |
+| `mkchvol.py` | `patches/opl2chvol.json`（YM3812）と `patches/opl2exchvol.json`（Y8960 の OPL2EX）を作る。9 チャンネルの音量が揃っているかを見る試験 |
+| `chvol.py` | チャンネルの音量の試験を、鳴らした WAV から判定する（`compare.py` の代わり。下の「OPL2 のチャンネルの音量の試験」） |
 | `sccprobe.ps1` | MGA に 1 命令ずつ送り、Konami SCC のカートリッジの ROM の頭と SCC の窓（波形の RAM）を読み戻す。カートリッジに読み書きが届いているかを見る。実機に送るので、走らせる前に利用者に一声かける |
 | `mkadpcm.py` | `patches/y8950adpcm.json`（Y8950 の ADPCM）を作る。`--image DIR` で、ADPCM の RAM に書く像（正弦波）とカタログを DIR に書く（像はリポジトリに置かない） |
 | `adpcmrb.ps1` | MGA に 1 命令ずつ送り、Y8950 の ADPCM の RAM に像の頭を書いて読み戻す（`-Mode` で書き方を選ぶ。`MSE+FS-CA1`・`MSE+AudioWave` の構成で、スロットは `-Slot`）。実機に送るので、走らせる前に利用者に一声かける |
@@ -93,7 +95,8 @@ MSE には外部電源をつなぎ、クロックは自前を選ぶ。録音は 
 | 同上 | SCC（ミラーの試験。`--test SCCMIRROR`。下の「SCC のミラーの試験」） | `sccmirror.json` | DSAemuEngine |
 | `MSE+SCC+` | SCCP | `sccp.json` | DSAemuEngine |
 | `Y8960`、`MSE+Y8960` | OPLLEX | `opllex.json` | DSAemuEngine、Y8960emuEngine |
-| 同上 | OPL2EX | `opl2ex.json` | DSAemuEngine、Y8960emuEngine |
+| 同上 | OPL2EX（`--test OPL2EX`） | `opl2ex.json` | DSAemuEngine、Y8960emuEngine |
+| 同上 | OPL2EX（チャンネルの音量の試験。`--test OPL2EXCHVOL`。下の「OPL2 のチャンネルの音量の試験」） | `opl2exchvol.json` | DSAemuEngine |
 | 同上 | SSGEX | `ssgex.json`（1789772 Hz） | DSAemuEngine |
 | 同上 | SCCEX（`--test SCCEX`） | `sccex.json` | DSAemuEngine |
 | 同上 | SCCEX（ミラーの試験。`--test SCCEXMIRROR`） | `sccexmirror.json` | DSAemuEngine |
@@ -147,7 +150,8 @@ name）。録音は台の音声出力から取る（利用者の情報。端子�
 | `RE1-YM2612/3438` | OPN2（YM3438 は `--chip OPN2C`） | | `OPN2_8M` | YMFMEngine、NukedEngineApi |
 | `RE1-YMF288M+` | OPN3（YMF288） | | `OPNA` | YMFMEngine、FmGenEngine |
 | 同上 | `--chip OPN2L`（YMF276） | | `OPN2_8M` | YMFMEngine、NukedEngineApi |
-| `RE1-YM3812_3526` | OPL2 | | `OPL2` | DSAemuEngine、YMFMEngine、NukedEngineApi |
+| `RE1-YM3812_3526` | OPL2（`--test OPL2`） | | `OPL2` | DSAemuEngine、YMFMEngine、NukedEngineApi |
+| 同上 | OPL2（チャンネルの音量の試験。`--test OPL2CHVOL`） | | `OPL2CHVOL` | DSAemuEngine |
 | `RE1-Y8950` | Y8950（FM 部。`--test Y8950`） | | `Y8950` | DSAemuEngine、YMFMEngine |
 | 同上 | Y8950（ADPCM。`--test Y8950ADPCM`。`--pcm-catalog` が要る） | | `Y8950ADPCM` | DSAemuEngine、YMFMEngine |
 | `RE1-YMF262-M` | OPL3 | | `OPL3` | YMFMEngine、NukedEngineApi |
@@ -371,6 +375,47 @@ ROM の頭（4000h）が `FF` で読める（2026-11-16 に 1 回。挿し直す
   S2-S5 がすべて `NOT mirrored`
 - 閾値：鳴らなかった録音の全体で、雑音だけの窓の「近くの床からの高さ」は最大 +12dB。実機で鳴った音は最小 +37dB
 - `recsim.py` の模型と `checkjudge.py` の悪い模型は、今の判定では走らせていない
+
+## OPL2 のチャンネルの音量の試験
+
+OPL2 の 9 チャンネルの音量が揃っているかを見る。YM3812（SPFM Light の `RE1-YM3812_3526`）と Y8960 の OPL2EX（`Y8960`）で
+同じ書き込みをする。各チャンネルで、キャリアだけ（CAR）とモジュレータだけ（MOD）を、330.0Hz の同じ音色の正弦波で鳴らす
+（AR 15・DR 0・SL 0・持続・RR 15・TL 0。CON = 1 で、鳴らさない側は TL 63・AR 0）。試す区間の前に毎回、CH0 のキャリアの
+基準（REF）を挟む（値は `mkchvol.py`、区間の並びはパッチの `_chvol`）。
+
+| 区間 | 鳴らすもの |
+|---|---|
+| MARK1 | CH0 のキャリア、261.7Hz（位置合わせの目印） |
+| REF01、CAR CH0、REF02、CAR CH1、…、REF09、CAR CH8 | 基準と、各チャンネルのキャリアだけ（330.0Hz） |
+| REF10、MOD CH0、…、REF18、MOD CH8 | 基準と、各チャンネルのモジュレータだけ（330.0Hz） |
+| REF19、MARK2 | 基準と、終わりの目印（261.7Hz） |
+
+1 区間は発音 500ms・余韻 200ms で、全体は約 28 秒（先頭の空きを除く）。どの区間も同じ大きさで鳴るので、録音の利得は
+1 区間が −6dBFS 前後になるように合わせる。
+
+```powershell
+py mkhw.py <RUN_DIR> --port COMn --interface SPFM_LIGHT --module RE1-YM3812_3526 --test OPL2CHVOL
+py mkhw.py <RUN_DIR> --port COMn --cartridge Y8960 --chip OPL2EX --test OPL2EXCHVOL
+# いつもどおり鳴らして録る（「実機で鳴らす」。台は録る前にリセットのスイートを走らせる）。判定は compare.py ではなく chvol.py
+py chvol.py patches\opl2chvol.json <録音.wav> [<録音2.wav> ...]
+```
+
+`chvol.py` は、試す区間の 330Hz の大きさを、両隣の基準の平均との差（`rel`）にする。録音の利得のゆっくりした揺れは、これで
+消える。判定は 18 区間の `rel` の中央値からの差（`dev`）で行う：|dev| ≤ 0.5dB で `equal`、dev ≤ −1.0dB で `LOWER`、
+dev ≥ 1.0dB で `HIGHER`、その間は `unclear`、S/N 30dB 未満は `?`。閾値は録る前に決めた。位置は MARK1 の音程の持続音を探して
+合わせる（`sccmirror.py` と同じ。`--ref` に対照の WAV か包絡を渡すと対照に合わせる。対照は
+`py control.py <RUN> --only OPL2CHVOL OPL2EXCHVOL --out <DIR>`）。MARK1・MARK2 が鳴っていなければ、その録音の判定は使わない。
+録音を複数渡すと、区間ごとの `dev` の平均と回ごとの幅を最後に出す。
+
+jtopl の master のチャンネルごとの音量の段（`hdl/jtopl_acc.v`。注記では CH1 −3dB、CH2・CH3 −2dB）が注記どおりに掛かれば、
+CAR CH1〜CH3 が `LOWER` になる。
+
+確かめたこと（2026-11-17。`../plan.md` の経緯）：
+- DSAemuEngine の描画（`--offline`）：OPL2・OPL2EX とも、18 区間すべて `equal`（dev 0.00dB）
+- 判別力：描画の CAR CH1 を −3dB、CAR CH2・CH3 を −2dB にした WAV で、その 3 区間だけが `LOWER`。`recsim.py`（既定値）で 3 回ずつ
+  録った WAV を目印で合わせると、揃った方は全部 `equal`（|dev| の最大 0.06dB）、段を掛けた方は同じ 3 区間だけが `LOWER`
+- 何も鳴らない録音は「判定は使わない」
+- 実機では未検証
 
 ## 耳で聞き比べる
 

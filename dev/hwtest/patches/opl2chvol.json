@@ -1,0 +1,3248 @@
+{
+  "_comment": [
+    "FitomHwIF の実機の試験用。mkchvol.py で作る。OPL2 の 9 チャンネルの音量が揃っているかを見る",
+    "各チャンネルのキャリアだけとモジュレータだけを、同じ音程で鳴らす。試す区間の前に CH0 の基準を挟む"
+  ],
+  "_chvol": [
+    {
+      "label": "261.7Hz MARK1 CH0 carrier (alignment)",
+      "kind": "mark",
+      "ch": 0,
+      "hz": 261.72
+    },
+    {
+      "label": "330.0Hz REF01 CH0 carrier (reference)",
+      "kind": "ref",
+      "ch": 0,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz CAR CH0 (carrier only)",
+      "kind": "car",
+      "ch": 0,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz REF02 CH0 carrier (reference)",
+      "kind": "ref",
+      "ch": 0,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz CAR CH1 (carrier only)",
+      "kind": "car",
+      "ch": 1,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz REF03 CH0 carrier (reference)",
+      "kind": "ref",
+      "ch": 0,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz CAR CH2 (carrier only)",
+      "kind": "car",
+      "ch": 2,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz REF04 CH0 carrier (reference)",
+      "kind": "ref",
+      "ch": 0,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz CAR CH3 (carrier only)",
+      "kind": "car",
+      "ch": 3,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz REF05 CH0 carrier (reference)",
+      "kind": "ref",
+      "ch": 0,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz CAR CH4 (carrier only)",
+      "kind": "car",
+      "ch": 4,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz REF06 CH0 carrier (reference)",
+      "kind": "ref",
+      "ch": 0,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz CAR CH5 (carrier only)",
+      "kind": "car",
+      "ch": 5,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz REF07 CH0 carrier (reference)",
+      "kind": "ref",
+      "ch": 0,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz CAR CH6 (carrier only)",
+      "kind": "car",
+      "ch": 6,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz REF08 CH0 carrier (reference)",
+      "kind": "ref",
+      "ch": 0,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz CAR CH7 (carrier only)",
+      "kind": "car",
+      "ch": 7,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz REF09 CH0 carrier (reference)",
+      "kind": "ref",
+      "ch": 0,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz CAR CH8 (carrier only)",
+      "kind": "car",
+      "ch": 8,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz REF10 CH0 carrier (reference)",
+      "kind": "ref",
+      "ch": 0,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz MOD CH0 (modulator only)",
+      "kind": "mod",
+      "ch": 0,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz REF11 CH0 carrier (reference)",
+      "kind": "ref",
+      "ch": 0,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz MOD CH1 (modulator only)",
+      "kind": "mod",
+      "ch": 1,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz REF12 CH0 carrier (reference)",
+      "kind": "ref",
+      "ch": 0,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz MOD CH2 (modulator only)",
+      "kind": "mod",
+      "ch": 2,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz REF13 CH0 carrier (reference)",
+      "kind": "ref",
+      "ch": 0,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz MOD CH3 (modulator only)",
+      "kind": "mod",
+      "ch": 3,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz REF14 CH0 carrier (reference)",
+      "kind": "ref",
+      "ch": 0,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz MOD CH4 (modulator only)",
+      "kind": "mod",
+      "ch": 4,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz REF15 CH0 carrier (reference)",
+      "kind": "ref",
+      "ch": 0,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz MOD CH5 (modulator only)",
+      "kind": "mod",
+      "ch": 5,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz REF16 CH0 carrier (reference)",
+      "kind": "ref",
+      "ch": 0,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz MOD CH6 (modulator only)",
+      "kind": "mod",
+      "ch": 6,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz REF17 CH0 carrier (reference)",
+      "kind": "ref",
+      "ch": 0,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz MOD CH7 (modulator only)",
+      "kind": "mod",
+      "ch": 7,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz REF18 CH0 carrier (reference)",
+      "kind": "ref",
+      "ch": 0,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz MOD CH8 (modulator only)",
+      "kind": "mod",
+      "ch": 8,
+      "hz": 329.99
+    },
+    {
+      "label": "330.0Hz REF19 CH0 carrier (reference)",
+      "kind": "ref",
+      "ch": 0,
+      "hz": 329.99
+    },
+    {
+      "label": "261.7Hz MARK2 CH0 carrier (alignment)",
+      "kind": "mark",
+      "ch": 0,
+      "hz": 261.72
+    }
+  ],
+  "sample_rate": 48000,
+  "global": {
+    "note_ms": 500,
+    "rest_ms": 200
+  },
+  "chips": {
+    "OPL2": {
+      "_comment": "01h = 00h（波形選択を切る）、08h = 00h、BDh = 00h（リズムを切る）。全チャンネルのオペレータを鳴らさない側にしてから始める",
+      "clock": 3579545,
+      "init": [
+        {
+          "reg": "0x01",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x08",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xBD",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x20",
+          "val": "0x21"
+        },
+        {
+          "reg": "0x40",
+          "val": "0x3F"
+        },
+        {
+          "reg": "0x60",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x80",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0xE0",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x23",
+          "val": "0x21"
+        },
+        {
+          "reg": "0x43",
+          "val": "0x3F"
+        },
+        {
+          "reg": "0x63",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x83",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0xE3",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xB0",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x21",
+          "val": "0x21"
+        },
+        {
+          "reg": "0x41",
+          "val": "0x3F"
+        },
+        {
+          "reg": "0x61",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x81",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0xE1",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x24",
+          "val": "0x21"
+        },
+        {
+          "reg": "0x44",
+          "val": "0x3F"
+        },
+        {
+          "reg": "0x64",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x84",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0xE4",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xB1",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x22",
+          "val": "0x21"
+        },
+        {
+          "reg": "0x42",
+          "val": "0x3F"
+        },
+        {
+          "reg": "0x62",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x82",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0xE2",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x25",
+          "val": "0x21"
+        },
+        {
+          "reg": "0x45",
+          "val": "0x3F"
+        },
+        {
+          "reg": "0x65",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x85",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0xE5",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xB2",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x28",
+          "val": "0x21"
+        },
+        {
+          "reg": "0x48",
+          "val": "0x3F"
+        },
+        {
+          "reg": "0x68",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x88",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0xE8",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x2B",
+          "val": "0x21"
+        },
+        {
+          "reg": "0x4B",
+          "val": "0x3F"
+        },
+        {
+          "reg": "0x6B",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x8B",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0xEB",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xB3",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x29",
+          "val": "0x21"
+        },
+        {
+          "reg": "0x49",
+          "val": "0x3F"
+        },
+        {
+          "reg": "0x69",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x89",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0xE9",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x2C",
+          "val": "0x21"
+        },
+        {
+          "reg": "0x4C",
+          "val": "0x3F"
+        },
+        {
+          "reg": "0x6C",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x8C",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0xEC",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xB4",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x2A",
+          "val": "0x21"
+        },
+        {
+          "reg": "0x4A",
+          "val": "0x3F"
+        },
+        {
+          "reg": "0x6A",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x8A",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0xEA",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x2D",
+          "val": "0x21"
+        },
+        {
+          "reg": "0x4D",
+          "val": "0x3F"
+        },
+        {
+          "reg": "0x6D",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x8D",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0xED",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xB5",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x30",
+          "val": "0x21"
+        },
+        {
+          "reg": "0x50",
+          "val": "0x3F"
+        },
+        {
+          "reg": "0x70",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x90",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0xF0",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x33",
+          "val": "0x21"
+        },
+        {
+          "reg": "0x53",
+          "val": "0x3F"
+        },
+        {
+          "reg": "0x73",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x93",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0xF3",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xB6",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x31",
+          "val": "0x21"
+        },
+        {
+          "reg": "0x51",
+          "val": "0x3F"
+        },
+        {
+          "reg": "0x71",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x91",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0xF1",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x34",
+          "val": "0x21"
+        },
+        {
+          "reg": "0x54",
+          "val": "0x3F"
+        },
+        {
+          "reg": "0x74",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x94",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0xF4",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xB7",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x32",
+          "val": "0x21"
+        },
+        {
+          "reg": "0x52",
+          "val": "0x3F"
+        },
+        {
+          "reg": "0x72",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x92",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0xF2",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x35",
+          "val": "0x21"
+        },
+        {
+          "reg": "0x55",
+          "val": "0x3F"
+        },
+        {
+          "reg": "0x75",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x95",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0xF5",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xB8",
+          "val": "0x00"
+        }
+      ],
+      "channels": [
+        {
+          "ch": 99,
+          "_comment": "lead (silence)",
+          "init": [],
+          "key_on": [],
+          "key_off": [],
+          "note_ms": 200,
+          "rest_ms": 0
+        },
+        {
+          "ch": 0,
+          "_comment": "261.7Hz MARK1 CH0 carrier (alignment)",
+          "init": [
+            {
+              "reg": "0x20",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x40",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x23",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x43",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x63",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x83",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE3",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC0",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA0",
+              "val": "0x59"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB0",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB0",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 0,
+          "_comment": "330.0Hz REF01 CH0 carrier (reference)",
+          "init": [
+            {
+              "reg": "0x20",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x40",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x23",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x43",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x63",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x83",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE3",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC0",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA0",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB0",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB0",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 0,
+          "_comment": "330.0Hz CAR CH0 (carrier only)",
+          "init": [
+            {
+              "reg": "0x20",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x40",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x23",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x43",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x63",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x83",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE3",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC0",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA0",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB0",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB0",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 0,
+          "_comment": "330.0Hz REF02 CH0 carrier (reference)",
+          "init": [
+            {
+              "reg": "0x20",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x40",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x23",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x43",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x63",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x83",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE3",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC0",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA0",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB0",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB0",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 1,
+          "_comment": "330.0Hz CAR CH1 (carrier only)",
+          "init": [
+            {
+              "reg": "0x21",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x41",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x61",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x81",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE1",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x24",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x44",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x64",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x84",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE4",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC1",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA1",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB1",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB1",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 0,
+          "_comment": "330.0Hz REF03 CH0 carrier (reference)",
+          "init": [
+            {
+              "reg": "0x20",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x40",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x23",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x43",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x63",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x83",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE3",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC0",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA0",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB0",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB0",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 2,
+          "_comment": "330.0Hz CAR CH2 (carrier only)",
+          "init": [
+            {
+              "reg": "0x22",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x42",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x62",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x82",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE2",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x25",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x45",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x65",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x85",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE5",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC2",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA2",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB2",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB2",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 0,
+          "_comment": "330.0Hz REF04 CH0 carrier (reference)",
+          "init": [
+            {
+              "reg": "0x20",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x40",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x23",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x43",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x63",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x83",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE3",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC0",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA0",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB0",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB0",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 3,
+          "_comment": "330.0Hz CAR CH3 (carrier only)",
+          "init": [
+            {
+              "reg": "0x28",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x48",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x68",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x88",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x2B",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x4B",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x6B",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x8B",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xEB",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC3",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA3",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB3",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB3",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 0,
+          "_comment": "330.0Hz REF05 CH0 carrier (reference)",
+          "init": [
+            {
+              "reg": "0x20",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x40",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x23",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x43",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x63",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x83",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE3",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC0",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA0",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB0",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB0",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 4,
+          "_comment": "330.0Hz CAR CH4 (carrier only)",
+          "init": [
+            {
+              "reg": "0x29",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x49",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x69",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x89",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE9",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x2C",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x4C",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x6C",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x8C",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xEC",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC4",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA4",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB4",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB4",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 0,
+          "_comment": "330.0Hz REF06 CH0 carrier (reference)",
+          "init": [
+            {
+              "reg": "0x20",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x40",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x23",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x43",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x63",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x83",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE3",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC0",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA0",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB0",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB0",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 5,
+          "_comment": "330.0Hz CAR CH5 (carrier only)",
+          "init": [
+            {
+              "reg": "0x2A",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x4A",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x6A",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x8A",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xEA",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x2D",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x4D",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x6D",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x8D",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xED",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC5",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA5",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB5",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB5",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 0,
+          "_comment": "330.0Hz REF07 CH0 carrier (reference)",
+          "init": [
+            {
+              "reg": "0x20",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x40",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x23",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x43",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x63",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x83",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE3",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC0",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA0",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB0",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB0",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 6,
+          "_comment": "330.0Hz CAR CH6 (carrier only)",
+          "init": [
+            {
+              "reg": "0x30",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x50",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x70",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x90",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xF0",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x33",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x53",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x73",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x93",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xF3",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC6",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA6",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB6",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB6",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 0,
+          "_comment": "330.0Hz REF08 CH0 carrier (reference)",
+          "init": [
+            {
+              "reg": "0x20",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x40",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x23",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x43",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x63",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x83",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE3",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC0",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA0",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB0",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB0",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 7,
+          "_comment": "330.0Hz CAR CH7 (carrier only)",
+          "init": [
+            {
+              "reg": "0x31",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x51",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x71",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x91",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xF1",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x34",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x54",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x74",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x94",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xF4",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC7",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA7",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB7",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB7",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 0,
+          "_comment": "330.0Hz REF09 CH0 carrier (reference)",
+          "init": [
+            {
+              "reg": "0x20",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x40",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x23",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x43",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x63",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x83",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE3",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC0",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA0",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB0",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB0",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 8,
+          "_comment": "330.0Hz CAR CH8 (carrier only)",
+          "init": [
+            {
+              "reg": "0x32",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x52",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x72",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x92",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xF2",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x35",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x55",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x75",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x95",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xF5",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC8",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA8",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB8",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB8",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 0,
+          "_comment": "330.0Hz REF10 CH0 carrier (reference)",
+          "init": [
+            {
+              "reg": "0x20",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x40",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x23",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x43",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x63",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x83",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE3",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC0",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA0",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB0",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB0",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 0,
+          "_comment": "330.0Hz MOD CH0 (modulator only)",
+          "init": [
+            {
+              "reg": "0x20",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x40",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x60",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x23",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x43",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x63",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x83",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE3",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC0",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA0",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB0",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB0",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 0,
+          "_comment": "330.0Hz REF11 CH0 carrier (reference)",
+          "init": [
+            {
+              "reg": "0x20",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x40",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x23",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x43",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x63",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x83",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE3",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC0",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA0",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB0",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB0",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 1,
+          "_comment": "330.0Hz MOD CH1 (modulator only)",
+          "init": [
+            {
+              "reg": "0x21",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x41",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x61",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x81",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE1",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x24",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x44",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x64",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x84",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE4",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC1",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA1",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB1",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB1",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 0,
+          "_comment": "330.0Hz REF12 CH0 carrier (reference)",
+          "init": [
+            {
+              "reg": "0x20",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x40",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x23",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x43",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x63",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x83",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE3",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC0",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA0",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB0",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB0",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 2,
+          "_comment": "330.0Hz MOD CH2 (modulator only)",
+          "init": [
+            {
+              "reg": "0x22",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x42",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x62",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x82",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE2",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x25",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x45",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x65",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x85",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE5",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC2",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA2",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB2",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB2",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 0,
+          "_comment": "330.0Hz REF13 CH0 carrier (reference)",
+          "init": [
+            {
+              "reg": "0x20",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x40",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x23",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x43",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x63",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x83",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE3",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC0",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA0",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB0",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB0",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 3,
+          "_comment": "330.0Hz MOD CH3 (modulator only)",
+          "init": [
+            {
+              "reg": "0x28",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x48",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x68",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x88",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x2B",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x4B",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x6B",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x8B",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xEB",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC3",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA3",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB3",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB3",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 0,
+          "_comment": "330.0Hz REF14 CH0 carrier (reference)",
+          "init": [
+            {
+              "reg": "0x20",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x40",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x23",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x43",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x63",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x83",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE3",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC0",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA0",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB0",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB0",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 4,
+          "_comment": "330.0Hz MOD CH4 (modulator only)",
+          "init": [
+            {
+              "reg": "0x29",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x49",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x69",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x89",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE9",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x2C",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x4C",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x6C",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x8C",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xEC",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC4",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA4",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB4",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB4",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 0,
+          "_comment": "330.0Hz REF15 CH0 carrier (reference)",
+          "init": [
+            {
+              "reg": "0x20",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x40",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x23",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x43",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x63",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x83",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE3",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC0",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA0",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB0",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB0",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 5,
+          "_comment": "330.0Hz MOD CH5 (modulator only)",
+          "init": [
+            {
+              "reg": "0x2A",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x4A",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x6A",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x8A",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xEA",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x2D",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x4D",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x6D",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x8D",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xED",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC5",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA5",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB5",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB5",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 0,
+          "_comment": "330.0Hz REF16 CH0 carrier (reference)",
+          "init": [
+            {
+              "reg": "0x20",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x40",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x23",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x43",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x63",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x83",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE3",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC0",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA0",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB0",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB0",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 6,
+          "_comment": "330.0Hz MOD CH6 (modulator only)",
+          "init": [
+            {
+              "reg": "0x30",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x50",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x70",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x90",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xF0",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x33",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x53",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x73",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x93",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xF3",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC6",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA6",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB6",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB6",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 0,
+          "_comment": "330.0Hz REF17 CH0 carrier (reference)",
+          "init": [
+            {
+              "reg": "0x20",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x40",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x23",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x43",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x63",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x83",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE3",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC0",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA0",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB0",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB0",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 7,
+          "_comment": "330.0Hz MOD CH7 (modulator only)",
+          "init": [
+            {
+              "reg": "0x31",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x51",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x71",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x91",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xF1",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x34",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x54",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x74",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x94",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xF4",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC7",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA7",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB7",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB7",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 0,
+          "_comment": "330.0Hz REF18 CH0 carrier (reference)",
+          "init": [
+            {
+              "reg": "0x20",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x40",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x23",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x43",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x63",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x83",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE3",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC0",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA0",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB0",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB0",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 8,
+          "_comment": "330.0Hz MOD CH8 (modulator only)",
+          "init": [
+            {
+              "reg": "0x32",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x52",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x72",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x92",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xF2",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x35",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x55",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x75",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x95",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xF5",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC8",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA8",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB8",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB8",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 0,
+          "_comment": "330.0Hz REF19 CH0 carrier (reference)",
+          "init": [
+            {
+              "reg": "0x20",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x40",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x23",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x43",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x63",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x83",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE3",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC0",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA0",
+              "val": "0xB3"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB0",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB0",
+              "val": "0x11"
+            }
+          ]
+        },
+        {
+          "ch": 0,
+          "_comment": "261.7Hz MARK2 CH0 carrier (alignment)",
+          "init": [
+            {
+              "reg": "0x20",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x40",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x23",
+              "val": "0x21"
+            },
+            {
+              "reg": "0x43",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x63",
+              "val": "0xF0"
+            },
+            {
+              "reg": "0x83",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0xE3",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xC0",
+              "val": "0x31"
+            },
+            {
+              "reg": "0xA0",
+              "val": "0x59"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0xB0",
+              "val": "0x31"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0xB0",
+              "val": "0x11"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
