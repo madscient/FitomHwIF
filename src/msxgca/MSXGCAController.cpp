@@ -114,11 +114,14 @@ void MSXGCAController::start()
     resync();
     checkCartridges();
     (void)command("SPON");
+    unsigned waitMs = 0;
+    for (const auto& s : slots_) waitMs = std::max(waitMs, s.config.cartridge.powerOnWaitMs);
+    // Y8960 は電源を入れてから立ち上がるまで SRST が効かない (SPON の直後の SRST では OPL2 が電源投入の状態のまま残った)。
+    // SRST の後にも立ち上がりの間があるので、init の前にもう一度待つ
+    if (waitMs > 0) std::this_thread::sleep_for(std::chrono::milliseconds(waitMs));
     // SPON だけではチップがリセットされない (FS-CA1 の Y8950 は電源投入の状態のまま残った)。
     // init の書き込みはリセットで消えるので、SRST はその前に送る
     (void)command("SRST");
-    unsigned waitMs = 0;
-    for (const auto& s : slots_) waitMs = std::max(waitMs, s.config.cartridge.powerOnWaitMs);
     if (waitMs > 0) std::this_thread::sleep_for(std::chrono::milliseconds(waitMs));
 
     running_ = true;

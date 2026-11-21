@@ -302,6 +302,7 @@ MSXGCAController(const std::string& port, std::vector<MSXGCASlotConfig> slots);
 MSXGCAController(const std::string& port, std::vector<MSXGCASlotConfig> slots, Options options);
 ```
 MGA を開き、カートリッジの有無を確かめ (`SCHK`。カートリッジ定義の `slot_detect` が `false` のカートリッジだけなら送らない)、スロットの電源を入れ (`SPON`)、スロットをリセットし (`SRST`)、カートリッジ定義の `init` を書く。
+カートリッジ定義に `power_on_wait_ms` があれば、`SPON` と `SRST` の間、`SRST` と `init` の間で、それぞれその時間待つ (同じ MGA の定義のうち最大の値)。
 `port` が空なら USB の ID (VID:PID = 0B49:26D2) で MGA を探し、1 台だけ見つかったときに使う。
 `port` を指定しても、USB の ID が MGA でなければ開かずに `hw::HWError` を送出する。
 
@@ -325,6 +326,7 @@ MGA が応答しない・スクリプトが失敗したなどでエラーの状�
 void reset(unsigned int pulseUs = 10u) override;  // pulseUs 無視
 ```
 MGA の `SRST` でスロットをリセットし、カートリッジ定義の `init` を書き直す。貯めた書き込みを送り切るまで待つ。
+`power_on_wait_ms` があれば、`SRST` と `init` の間でその時間待つ。
 
 ```cpp
 void flush();

@@ -722,7 +722,7 @@ TEST_CASE("reset: SRST then the init writes again")
     CHECK(enables == 2);
 }
 
-TEST_CASE("power_on_wait_ms: the wait comes between SRST and the init writes, on open and on reset")
+TEST_CASE("power_on_wait_ms: the wait comes between SPON and SRST on open, and between SRST and the init writes on open and on reset")
 {
     auto f = std::make_shared<FakeMga>();
     CartridgeCatalog cat = presets();
@@ -735,6 +735,12 @@ TEST_CASE("power_on_wait_ms: the wait comes between SRST and the init writes, on
     auto lk = f->lock();
     REQUIRE(f->resets == 2);
     REQUIRE(f->commandTimes.size() == f->commands.size());
+    auto spon = std::find(f->commands.begin(), f->commands.end(), "SPON");
+    REQUIRE(spon != f->commands.end());
+    auto firstReset = std::find(spon, f->commands.end(), "SRST");
+    REQUIRE(firstReset != f->commands.end());
+    CHECK(f->commandTimes[static_cast<std::size_t>(firstReset - f->commands.begin())] -
+          f->commandTimes[static_cast<std::size_t>(spon - f->commands.begin())] >= wait);
     int seen = 0;
     for (std::size_t i = 0; i < f->commands.size(); ++i) {
         if (f->commands[i] != "SRST") continue;
