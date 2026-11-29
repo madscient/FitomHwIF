@@ -30,7 +30,6 @@ MSXGCA (MSXPLAYer Game Cartridge Adapter。以下 MGA) に挿した MSX 用の�
 | 文書 | 読者 |
 |---|---|
 | `dev/plan.md` | AI・開発者 |
-| `dev/hwtest/README.md` (MSXGCA の実機の試験の手順。対照と測る道具は同じディレクトリ) | AI・開発者 |
 | `README.md`・`docs/README.md` (同じ内容。片方を直したら写す) | 開発者・エンドユーザー |
 | `docs/api-reference.md`・`docs/profile-reference.md` | 開発者・エンドユーザー |
 | `CLAUDE.md` | AI |
@@ -67,6 +66,7 @@ ctest --test-dir build -C Release
   実機や FITOM_X で動かないときは、既存の部分も同じ重さで疑う。疑う範囲と候補は `dev/plan.md` の
   「試験のときに疑う範囲」
 - MGA と実物のカートリッジは、このリポジトリを作業するもう一方のマシンにある。実機の試験はそちらで行う
+- 実機の試験の道具・試験用のパッチ・手順は FMEngineTest の `dev/hwtest/` (`README.md`)。新しい測定の記録はそこの `plan.md` に書く
 - **実機で走らせる前・ポートに何かを送る前に、利用者に一声かける**
 - **break を送らない。** MGA の試作機が応答しなくなった (`../mgadump/doc/porting-notes.md`)
 - MGA 以外のシリアルポートには送らない。`MSXGCAController` は VID:PID が MGA のポートだけを開く
@@ -101,8 +101,7 @@ FitomHwIF/
 │   └── rebirth/                    # RE:Birth のモジュール定義の実装 (静的ライブラリ rebirth)
 ├── tests/                          # 試験 (Catch2)。fake/ に MGA の偽物
 ├── dev/
-│   ├── plan.md                     # 作業計画と経緯
-│   └── hwtest/                     # MSXGCA の実機の試験：試験用パッチ、エミュレータの対照、測る道具 (Python)。control_wav/ は聞き比べ用の WAV の置き場 (git 非追跡)
+│   └── plan.md                     # 作業計画と経緯
 ├── msxgca_cartridges.json          # MSXGCA のカートリッジ定義 (プリセット)。ビルドで DLL の隣に写す
 ├── rebirth_modules.json            # RE:Birth のモジュール定義 (プリセット)。ビルドで DLL の隣に写す
 ├── chip_waits.json                 # チップの書き込みの後の待ち (プリセット)。ビルドで DLL の隣に写す
@@ -453,7 +452,7 @@ FITOM_X はチップのメモリに波形を書かない (FITOM_X の `core/src/
     `FMEngineTest` は `HWPlugin_Write` の戻り値を見ないので、`0 failed` は書き込みの成功を意味しない。実機の試験は
     録音で確かめる
 - FM-PAC (`MSE+FM-PAC`) は、電源を入れてから約 1.5 秒 (推定。実機 1 台での観測) は書き込みが効かない。プラグインは待たず、
-  `dev/hwtest/mkhw.py` が試験用パッチの先頭の空きを延ばして吸収する。理由と前提は `dev/plan.md` の「MSXGCA の実機の試験」の
+  FMEngineTest の `dev/hwtest/mkhw.py` が試験用パッチの先頭の空きを延ばして吸収する。理由と前提は `dev/plan.md` の「MSXGCA の実機の試験」の
   決めたこと 12。`HWPlugin_Reset` の後に同じ間があるかは確かめていない
 - FS-CA1 (`MSE+FS-CA1`) は、電源を入れてから約 2.2 秒、Y8950 の音が出口で約 49dB 絞られる。書き込みはその間も届く (確認済み:
   1 命令ずつ送った試験 1 回と、プラグイン経由の録音 1 回)。試験は FM-PAC と同じく `mkhw.py` が先頭の空きを 3000ms にする。
