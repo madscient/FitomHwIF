@@ -29,6 +29,11 @@ TARGETS = {
     # 対照とは比べないので、対照は位置合わせ（--ref）と描画の確かめに使う 1 つだけにする
     'OPL2CHVOL':   ('opl2chvol',   None, ['DSAemuEngine']),
     'OPL2EXCHVOL': ('opl2exchvol', None, ['DSAemuEngine']),
+    # OPZ のキーオンの方式・左右の出力・打ち直しのダンプを見る（mkopz.py。判定は opzkey.py）。OPMKEY は同じ書き込みを
+    # 本物の YM2151 で鳴らす対照。判定は仮説ごとの模型と比べ、対照のエンジンとは比べない。YMFMEngine は OPZ の
+    # ymfm の出力のうち片側（data[0]）しか出さないので、OPZKEY の対照の R は ymfm の答えではない
+    'OPZKEY': ('opzkey', None, ['YMFMEngine']),
+    'OPMKEY': ('opmkey', None, ['YMFMEngine']),
     # RE:Birth のモジュール (RE1・RE4・SPFM Light)
     'OPN_8M':  ('opn_8m',  'opn',  ['YMFMEngine', 'FmGenEngine']),
     'OPN_4M':  ('opn_4m',  'opn',  ['YMFMEngine', 'FmGenEngine']),
@@ -50,6 +55,8 @@ PATCH_CHIP = {
     'SCCEXMIRROR': 'SCCEX',  # 同じく Y8960 の SCC
     'OPL2CHVOL': 'OPL2',       # チャンネルごとの音量の試験。音の試験 (OPL2) とパッチを分ける
     'OPL2EXCHVOL': 'OPL2EX',   # 同じく Y8960 の OPL2EX
+    'OPZKEY': 'OPZ',   # OPZ の試験は今これだけだが、後から足す音の試験と名前を分けておく
+    'OPMKEY': 'OPM',   # OPZKEY の対照。音の試験 (OPM) とパッチを分ける
     'OPN_8M': 'OPN',    # RE1-YM2203 のオシレータ (利用者の情報)
     'OPN_4M': 'OPN',    # 同じモジュールのオシレータを 4MHz に替えたとき (替えられる、という利用者の情報)
     'OPN2_8M': 'OPN2',  # RE1-YM2612/3438 と、RE1-YMF288M+ に載せた OPN2L (利用者の情報)

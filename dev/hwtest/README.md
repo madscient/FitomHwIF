@@ -15,7 +15,8 @@
 （`../plan.md` の「MSXGCA の実機の試験」の経緯）と、SPFM FM の塔
 （3000000 bps の版）の OPNA・OPM（OPM4M）・OPNB（`../plan.md` の「SPFM の仕様との照合」の経緯）と、SPFM Light の台の
 `RE1-YM2608`（OPNA）・`RE1-YM3812_3526`（YM3812）・`RE1-Y8950`（Y8950 の FM 部）（`../plan.md` の「RE1・RE4・SPFM Light の
-モジュール定義」の経緯）だけ。ほかのカートリッジとチップは、対照の描画と、
+モジュール定義」の経緯）と、SPFM Light の台の `RE1-YM2151` の YM2151 と YM2414 の `OPMKEY`・`OPZKEY`（`../plan.md` の
+「OPZ（YM2414）の実チップの試験」の経緯）だけ。ほかのカートリッジとチップは、対照の描画と、
 録音機の模型（`recsim.py`）で作った WAV での判定までしか確かめていない（**未検証**）。
 
 ## 何と何を比べるか
@@ -53,6 +54,8 @@
 | `sccmirror.py` | SCC のミラーの試験を、鳴らした WAV から判定する（`compare.py` の代わり。下の「SCC のミラーの試験」） |
 | `mkchvol.py` | `patches/opl2chvol.json`（YM3812）と `patches/opl2exchvol.json`（Y8960 の OPL2EX）を作る。9 チャンネルの音量が揃っているかを見る試験 |
 | `chvol.py` | チャンネルの音量の試験を、鳴らした WAV から判定する（`compare.py` の代わり。下の「OPL2 のチャンネルの音量の試験」） |
+| `mkopz.py` | `patches/opzkey.json`（OPZ）と `patches/opmkey.json`（OPM の対照）を作る。OPZ のキーオンの方式・左右の出力・打ち直しの落ち込みを見る試験 |
+| `opzkey.py` | OPZ の試験を、鳴らした WAV から測り、仮説ごとの見込みと並べる（`compare.py` の代わり。下の「OPZ のキーオン・出力・打ち直しの試験」） |
 | `sccprobe.ps1` | MGA に 1 命令ずつ送り、Konami SCC のカートリッジの ROM の頭と SCC の窓（波形の RAM）を読み戻す。カートリッジに読み書きが届いているかを見る。実機に送るので、走らせる前に利用者に一声かける |
 | `mkadpcm.py` | `patches/y8950adpcm.json`（Y8950 の ADPCM）を作る。`--image DIR` で、ADPCM の RAM に書く像（正弦波）とカタログを DIR に書く（像はリポジトリに置かない） |
 | `adpcmrb.ps1` | MGA に 1 命令ずつ送り、Y8950 の ADPCM の RAM に像の頭を書いて読み戻す（`-Mode` で書き方を選ぶ。`MSE+FS-CA1`・`MSE+AudioWave` の構成で、スロットは `-Slot`）。実機に送るので、走らせる前に利用者に一声かける |
@@ -129,7 +132,8 @@ SPFM FM の塔（`--interface SPFM_TOWER`）は、カートリッジの代わり
 SPFM Light の台（`--interface SPFM_LIGHT`）は、スロットに挿したモジュールを `--module` で書く（`rebirth_modules.json` の
 name）。録音は台の音声出力から取る（利用者の情報。端子を間違えると、録音の頭から 50・60Hz 系の大きな雑音だけが入る）。
 台の出力には音量のつまみがあり、飽和しない位置に合わせてから録る。実機で通したのは `RE1-YM2608`（OPNA）と `RE1-YM3812_3526`（YM3812）と
-`RE1-Y8950`（Y8950 の FM 部）だけ（`../plan.md` の「RE1・RE4・SPFM Light のモジュール定義」の経緯の 2026-11-12・2026-11-14）。
+`RE1-Y8950`（Y8950 の FM 部）（`../plan.md` の「RE1・RE4・SPFM Light のモジュール定義」の経緯の 2026-11-12・2026-11-14）と、
+`RE1-YM2151` の YM2151 と YM2414 の `OPMKEY`・`OPZKEY`（`../plan.md` の「OPZ（YM2414）の実チップの試験」の経緯）だけ。
 `RE1-Y8950` の ADPCM は鳴らなかった（同じ節の未決事項）。ほかのモジュールは未検証。音が出ないときは、モジュールに
 オシレータが載っているかも見る（OPNA のモジュールに載っていなかったことがある）。
 台は開くたびにリセットのコマンドを送る（`SPFMLight::initSequence`）ので、チップは毎回リセットの後の状態から鳴る。
@@ -156,6 +160,8 @@ name）。録音は台の音声出力から取る（利用者の情報。端子�
 | 同上 | Y8950（ADPCM。`--test Y8950ADPCM`。`--pcm-catalog` が要る） | | `Y8950ADPCM` | DSAemuEngine、YMFMEngine |
 | `RE1-YMF262-M` | OPL3 | | `OPL3` | YMFMEngine、NukedEngineApi |
 | `RE1-89XX` | PSG（AY-3-8910。YMZ294 は `--chip SSG`） | | `PSG` | EPSGemuEngine |
+| `RE1-YM2151` | OPM（OPZ の試験の対照。`--test OPMKEY`。下の「OPZ のキーオン・出力・打ち直しの試験」） | | `OPMKEY` | YMFMEngine |
+| 同上（YM2414 に差し替えたもの） | OPZ（`--chip OPZ --test OPZKEY`） | | `OPZKEY` | YMFMEngine |
 
 - `--module-clock` は、モジュールのオシレータが定義の `clock` と違うときに書く。そのクロックのパッチと対照が無ければ
   `mkhw.py` が止まる（3.579545MHz の OPN の試験は無い）
@@ -416,6 +422,45 @@ CAR CH1〜CH3 が `LOWER` になる。
   録った WAV を目印で合わせると、揃った方は全部 `equal`（|dev| の最大 0.06dB）、段を掛けた方は同じ 3 区間だけが `LOWER`
 - 何も鳴らない録音は「判定は使わない」
 - 実機では未検証
+
+## OPZ のキーオン・出力・打ち直しの試験
+
+OPZ（YM2414）のキーオンの方式、左右の出力、リリースの途中で打ち直したときの落ち込み（ダンプ）を見る。資料（ymfm、sr4、
+oykenkyu、Undocumented Sound Chips、YM2414-LLE）がここで食い違う。同じ書き込みを本物の YM2151 でも鳴らし（`OPMKEY`）、判定の
+道具と録音の経路の確かめにする。資料の食い違いと結果は `../plan.md` の「OPZ（YM2414）の実チップの試験」。
+
+どの区間も CH0 の C2 だけを正弦波で鳴らす。区間の群（値は `mkopz.py`、区間の並びはパッチの `_opzkey`）：
+
+| 群 | 区間 | 見るもの |
+|---|---|---|
+| MARK | MARK1、MARK2 | 位置合わせの目印。08h と 20h の bit6 の両方でキーオンし、どの仮説でも鳴る |
+| K | K1〜K7 | キーオンの方式。08h だけ、20h の bit6 だけ、両方で入れて片方で切る、08h のスロットマスク |
+| P | P11〜P46 | 左右の出力。20h の bit7・bit6 と 30h の bit0 の 6 通りを、テストレジスタ（0Ah・15h）の 4 通りの値で |
+| D | D1A・D1B、D2A・D2B | 打ち直し。A で鳴らして離し、リリースの途中に B で打ち直す |
+| S | SD2 | キーオンしない区間。D の組の間で、前の組のリリースの尾を消す |
+
+```powershell
+py mkopz.py   # パッチを作り直すときだけ
+py mkhw.py <RUN_DIR> --port COMn --interface SPFM_LIGHT --module RE1-YM2151 --chip OPZ --test OPZKEY
+py mkhw.py <RUN_DIR> --port COMn --interface SPFM_LIGHT --module RE1-YM2151 --light-slot 1 --test OPMKEY
+# いつもどおり鳴らして録る（「実機で鳴らす」。台は録る前にリセットのスイートを走らせる）。判定は compare.py ではなく opzkey.py
+py opzkey.py patches\opzkey.json <録音.wav> [<録音2.wav> ...]
+py opzkey.py patches\opmkey.json <録音.wav> [<録音2.wav> ...]
+```
+
+`opzkey.py` は区間ごとに、L・R に鳴っているか（`LR`・`L`・`R`・`-`。区間の音程に無く、別の音程で鳴れば頭に `~`）、鍵を離した
+後に止まるか（`stop`・`cont`）、D の B では打ち直しの落ち込み（`DAMP`・`continuous`）を出し、仮説ごとの見込みと並べる。見込みは
+区間の書き込みを仮説ごとの模型に通して出す（模型の中身は `opzkey.py` の先頭の説明）。位置は、MARK1 と MARK2 の間隔から書き込み
+1 件の時間を求めて時刻表を直し、区間ごとにその音程が鳴り始める位置で追い直す（リアルタイム再生では、区間の頭の書き込みの時間
+だけ遅れが積もる）。`control/` に対照は無い（判定は対照と比べない。YMFMEngine は ymfm の OPZ の出力の片側しか出さない）。
+
+確かめたこと（2026-11-29。`../plan.md` の経緯）：
+- 判別力：ymfm の OPZ の描画は模型 `ymfm` と、YM2414-LLE の描画は模型 `lle` と、ymfm の OPM の描画は模型 `opm` と、35 区間すべてで
+  合う。`ymfm` と `lle` は 32 区間で見込みが違う
+- 実機の OPM（3 回）：模型 `opm`（データシート）と 35 区間すべてで合い、打ち直しは continuous
+- 実機の OPZ（3 回）：区間ごとの記号は 3 回とも同じ。キーオン（K）と打ち直し（D）は `lle` と合い、`ymfm` と違う。出力（P）は、
+  L と R を入れ替えると `lle` と合う（`../plan.md` の未決事項）
+- 鳴らない録音（台の別の端子から録ったもの）は、「最初の目印（MARK1）の音が見つからない」と出して判定を使わない
 
 ## 耳で聞き比べる
 
