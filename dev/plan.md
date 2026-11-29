@@ -757,7 +757,7 @@ MSXGCA に挿したカートリッジを FMEngineTest で鳴らした録音を�
     前提：MSXBlaster の波形 ROM が、対照に渡す ROM と同じ中身であること（利用者の情報、2026-11-10）。FITOM_X が AWM を ROM の音色
     だけで使うこと（`COPL4AWM` の注記）。変える値段：試験の名前を変えるなら `targets.py`、`control/` の 2 本、README、この項
 18. **実チップを測る道具は FMEngineTest に移す。移すのは道具だけで、過去の記録はこの文書に残す**（2026-11-17。利用者の決定。
-    `dev/hwtest/` は 2026-11-30 に移した。openMSX_Y8960 の `level/` はまだ）。決めたことの 1 と、見送った案の「道具を FMEngineTest の `scripts/` に置く案」を覆す。理由：この道具は、
+    `dev/hwtest/` は 2026-11-30 に移した。openMSX_Y8960 の `level/` は移さないことにした）。決めたことの 1 と、見送った案の「道具を FMEngineTest の `scripts/` に置く案」を覆す。理由：この道具は、
     このリポジトリのプラグインの確かめの外の測定（emu2212 の SCC のミラー、jtopl の EG とチャンネルの音量）に使われるように
     なり、決めたことの 1 の前提（実機の試験はこのリポジトリの残りの作業）が当てはまらなくなった。このリポジトリの道具と設定は、
     本来このリポジトリ自身の動作確認のため（利用者）。FMEngineTest は、同じパッチを実機のプラグインとエミュレータのプラグインで
@@ -779,6 +779,9 @@ MSXGCA に挿したカートリッジを FMEngineTest で鳴らした録音を�
     新しい記録の置き場（FMEngineTest の `dev/hwtest/plan.md`）、README の参照の直し方は利用者が決めた（FMEngineTest のクロコを
     通して受けた。決めたことと理由は移した先の plan.md）。openMSX_Y8960 の `level/` は今回は移さない。先にこのリポジトリを済ませ、
     次に FMEngineTest のクロコが `level/` の分類表を出して利用者が決める（同じく利用者）。git の履歴は移っていない
+    → 2026-11-30：openMSX_Y8960 の `level/` は移さない。openMSX_Y8960 の側で、`dev/hwtest` を指す所を FMEngineTest に向け直す
+    （利用者の言葉「level/ は推奨どおり」。FMEngineTest のクロコを通して受けた。この項の「対象」の `level/` を覆す。分類と理由は
+    FMEngineTest の `dev/hwtest/plan.md` の決めたことの 6、`953d66b`）
 
 ### 見送った案
 
