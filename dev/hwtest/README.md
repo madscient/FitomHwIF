@@ -56,6 +56,7 @@
 | `chvol.py` | チャンネルの音量の試験を、鳴らした WAV から判定する（`compare.py` の代わり。下の「OPL2 のチャンネルの音量の試験」） |
 | `mkopz.py` | `patches/opzkey.json`（OPZ）と `patches/opmkey.json`（OPM の対照）を作る。OPZ のキーオンの方式・左右の出力・打ち直しの落ち込みを見る試験 |
 | `opzkey.py` | OPZ の試験を、鳴らした WAV から測り、仮説ごとの見込みと並べる（`compare.py` の代わり。下の「OPZ のキーオン・出力・打ち直しの試験」） |
+| `opzfreq.py` | OPZ の周波数の試験を、鳴らした WAV から測り、2 つの見込みと比べる（`compare.py` の代わり。下の「OPZ の周波数の試験」） |
 | `opzref/` | OPZ の試験の判定を描画で確かめる道具。ymfm を直接回すもの（`opzrender.cpp`）と、YM2414-LLE を回して SO・SH1・SH2 を WAV に解くもの（`lle_render.c`・`lle_decode.py`）、パッチを書き込みの時刻表にするもの（`timeline.py`）。組み方は各ファイルの頭 |
 | `sccprobe.ps1` | MGA に 1 命令ずつ送り、Konami SCC のカートリッジの ROM の頭と SCC の窓（波形の RAM）を読み戻す。カートリッジに読み書きが届いているかを見る。実機に送るので、走らせる前に利用者に一声かける |
 | `mkadpcm.py` | `patches/y8950adpcm.json`（Y8950 の ADPCM）を作る。`--image DIR` で、ADPCM の RAM に書く像（正弦波）とカタログを DIR に書く（像はリポジトリに置かない） |
@@ -163,6 +164,7 @@ name）。録音は台の音声出力から取る（利用者の情報。端子�
 | `RE1-89XX` | PSG（AY-3-8910。YMZ294 は `--chip SSG`） | | `PSG` | EPSGemuEngine |
 | `RE1-YM2151` | OPM（OPZ の試験の対照。`--test OPMKEY`。下の「OPZ のキーオン・出力・打ち直しの試験」） | | `OPMKEY` | YMFMEngine |
 | 同上（YM2414 に差し替えたもの） | OPZ（`--chip OPZ --test OPZKEY`） | | `OPZKEY` | YMFMEngine |
+| 同上（YM2414 に差し替えたもの） | OPZ（周波数の試験。`--chip OPZ --test OPZFREQ`） | | `OPZFREQ` | YMFMEngine |
 
 - `--module-clock` は、モジュールのオシレータが定義の `clock` と違うときに書く。そのクロックのパッチと対照が無ければ
   `mkhw.py` が止まる（3.579545MHz の OPN の試験は無い）
@@ -476,6 +478,27 @@ py opzkey.py patches\opzkey.json <DIR>\ymfm_opz.wav <DIR>\lle_opz.wav --offline
 
 ymfm の描画は模型 `ymfm` と、LLE の描画は模型 `lle` と、35 区間すべてで合うこと（OPM は `opmkey.json` を `opzrender.exe OPM` で描き、
 模型 `opm` と合うこと）。2 つを一緒に渡すと、最後の「回をまとめて」に、記号が違う区間が 33 出る。
+
+## OPZ の周波数の試験
+
+OPZ の倍率のモード（MUL・FINE・DT2）と固定周波数のモード（FXR・FXF・FINE）で鳴る周波数を測り、YM2414-LLE の読みと
+Undocumented Sound Chips の式の 2 つの見込みと比べる（`patches/opzfreq.json`。値は `mkopz.py` の `FREQ_RATIO`・`FREQ_FIXED`・
+`freq_predict()`）。どの区間も CH0 の C2 だけを正弦波で鳴らし、KC は 4Ah。固定周波数は、録音の経路の低域で削られないよう
+250Hz 以上の設定にしてある。
+
+```powershell
+py mkhw.py <RUN_DIR> --port COMn --interface SPFM_LIGHT --module RE1-YM2151 --chip OPZ --test OPZFREQ
+# いつもどおり鳴らして録る。判定は opzfreq.py
+py opzfreq.py patches\opzfreq.json <録音.wav> [<録音2.wav> ...]
+```
+
+`opzfreq.py` は区間ごとに、測った周波数、2 つの見込みとの比、判定（`LLE`・`page`・`both`・`neither`。許容は ±0.1%）を出す。
+チップと録音機のクロックの比は MARK1・MARK2 で取って見込みに掛ける。位置合わせは `opzkey.py` と同じ。
+
+確かめたこと（2026-11-29。`../plan.md` の経緯）：
+- 判別力：YM2414-LLE の描画は、21 区間すべてで LLE の見込みに合う（16 区間は LLE だけ、5 区間は両方の見込みが同じ値）。
+  ymfm の描画は、MUL = 0・FINE = 8 と FXF = 0・FINE = 8 の 2 区間だけ `neither`
+- 実機の OPZ（3 回）：21 区間すべてで LLE の見込みに合い、判定は 3 回とも同じ
 
 ## 耳で聞き比べる
 

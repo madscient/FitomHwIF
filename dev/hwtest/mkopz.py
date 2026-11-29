@@ -1,6 +1,10 @@
-"""OPZ（YM2414）のキーオンの方式・左右の出力・打ち直しのダンプを実機で見分けるパッチを作る。
+"""OPZ（YM2414）のキーオンの方式・左右の出力・打ち直しのダンプを実機で見分けるパッチと、周波数の試験のパッチを作る。
 
     py mkopz.py
+
+patches/opzfreq.json（試験 OPZFREQ）は、倍率のモードの MUL・FINE・DT2 と、固定周波数のモードの FXR・FXF・FINE の
+組み合わせを 1 区間ずつ鳴らす。区間ごとに、YM2414-LLE の読みの周波数と Undocumented Sound Chips の式の周波数を
+"_opzfreq" に書く（判定は opzfreq.py）。以下は OPZKEY・OPMKEY の説明。
 
 patches/opzkey.json（チップ OPZ。SPFM Light の RE1-YM2151 に載せた YM2414 で鳴らす）と、同じ書き込みを OPM で鳴らす
 patches/opmkey.json（チップ OPM。本物の YM2151 を載せた RE1-YM2151 で鳴らす）を書く。OPM は振る舞いがデータシートで
@@ -140,19 +144,7 @@ def sections():
 
 
 def patch(chip):
-    silent = []
-    for ch in range(8):
-        for off in OP_OFFSETS:
-            silent += [w(0x60 + ch + off, 0x7F), w(0x80 + ch + off, 0x00), w(0xE0 + ch + off, 0x0F)]
-        silent += [w(0x08, ch), w(0x20 + ch, 0x07), w(0x38 + ch, 0x00), w(0x38 + ch, 0x84), w(0x30 + ch, 0x00)]
-    lfo = [w(0x0F, 0x00), w(0x14, 0x70), w(0x18, 0x00), w(0x19, 0x00), w(0x19, 0x80), w(0x1B, 0x00)]
-    if chip == 'OPZ':
-        init = ([w(0x09, 0x00), w(0x0A, TX81Z[0]), w(0x15, TX81Z[1]), w(0x1C, 0x00), w(0x1E, 0x00),
-                 w(0x16, 0x00), w(0x17, 0x00), w(0x17, 0x80)] + lfo + [w(ch, 0x10) for ch in range(8)] + silent)
-        what = "初期化は TX81Z と同じ（sr4 の解析）。LFO を止め、00h〜07h に 10h、全チャンネルを鳴らさない状態にする"
-    else:
-        init = [w(0x01, 0x00)] + lfo + silent
-        what = "OPM の対照。01h = 00h、LFO を止め、全チャンネルを鳴らさない状態にする。OPZ にしか無いレジスタは書かない"
+    chip_init, chip_what = chip_init_regs(chip)
     channels = [{"ch": 99, "_comment": "lead (silence)", "init": [], "key_on": [], "key_off": [],
                  "note_ms": 200, "rest_ms": 0}]
     expect = []
@@ -173,11 +165,96 @@ def patch(chip):
         "sample_rate": 48000,
         "global": {"note_ms": 600, "rest_ms": 400},
         "chips": {chip: {
-            "_comment": what,
+            "_comment": chip_what,
             "clock": CLOCK,
-            "init": init,
+            "init": chip_init,
             "channels": channels,
         }},
+    }
+
+
+def chip_init_regs(chip):
+    """(チップの初期化の書き込み, 説明)"""
+    silent = []
+    for ch in range(8):
+        for off in OP_OFFSETS:
+            silent += [w(0x60 + ch + off, 0x7F), w(0x80 + ch + off, 0x00), w(0xE0 + ch + off, 0x0F)]
+        silent += [w(0x08, ch), w(0x20 + ch, 0x07), w(0x38 + ch, 0x00), w(0x38 + ch, 0x84), w(0x30 + ch, 0x00)]
+    lfo = [w(0x0F, 0x00), w(0x14, 0x70), w(0x18, 0x00), w(0x19, 0x00), w(0x19, 0x80), w(0x1B, 0x00)]
+    if chip == 'OPZ':
+        return ([w(0x09, 0x00), w(0x0A, TX81Z[0]), w(0x15, TX81Z[1]), w(0x1C, 0x00), w(0x1E, 0x00),
+                 w(0x16, 0x00), w(0x17, 0x00), w(0x17, 0x80)] + lfo + [w(ch, 0x10) for ch in range(8)] + silent,
+                "初期化は TX81Z と同じ（sr4 の解析）。LFO を止め、00h〜07h に 10h、全チャンネルを鳴らさない状態にする")
+    return ([w(0x01, 0x00)] + lfo + silent,
+            "OPM の対照。01h = 00h、LFO を止め、全チャンネルを鳴らさない状態にする。OPZ にしか無いレジスタは書かない")
+
+
+# ---- 周波数の試験（OPZFREQ） ----------------------------------------------------------------------
+# 倍率のモード（80h の bit5 = 0）：(MUL, FINE, DT2)。KC は 4Ah（A4）
+FREQ_RATIO = [(1, 1, 0), (1, 8, 0), (1, 15, 0), (2, 0, 0), (2, 4, 0), (2, 8, 0), (3, 8, 0), (0, 0, 0), (0, 8, 0),
+              (1, 0, 1), (1, 8, 1), (1, 8, 3), (2, 8, 2)]
+# 固定周波数のモード（80h の bit5 = 1）：(FXR, FXF, FINE)。録音の経路の低域で削られないよう 250Hz 以上にする
+FREQ_FIXED = [(4, 1, 0), (4, 1, 8), (5, 2, 4), (3, 4, 0), (3, 4, 4), (6, 1, 4), (5, 0, 0), (5, 0, 8)]
+DT2_CENTS = [0, 384, 500, 608]          # 1/768 オクターブ。OPM の DT2 と同じ
+PAGE_FT_STEP = [64, 88, 106, 118]        # Undocumented Sound Chips の表の FT の刻み（2^(n/768) − 1）
+BASE_HZ = 439.94                         # KC = 4Ah の ymfm の表の値（3.579545MHz）
+
+
+def freq_predict(kind, a, b, c):
+    """(LLE の読みの周波数, Undocumented Sound Chips の式の周波数)。3.579545MHz のとき"""
+    if kind == 'ratio':
+        mul, ft, dt2 = a, b, c
+        m = mul if mul else 0.5
+        d = 2 ** (DT2_CENTS[dt2] / 768)
+        return BASE_HZ * d * (m + ft / 16), BASE_HZ * m * (d + ft * (2 ** (PAGE_FT_STEP[dt2] / 768) - 1))
+    fxr, fxf, ft = a, b, c
+    m = fxf if fxf else 0.5
+    return CLOCK / 64 * 300 * 2 ** fxr * (m + ft / 16) / 2 ** 20, 2 ** fxr * fxf * 16 + ft
+
+
+def freq_section(kind, a, b, c):
+    """CH0 の C2 を鳴らす区間の (init, key_on, key_off)。キーオンは 08h と 20h の bit6 の両方（ymfm でも鳴るように）"""
+    s = SOUND_OP
+    init = [w(0x0A, TX81Z[0]), w(0x15, TX81Z[1]), w(0x08, CH), w(0x20 + CH, 0x87)]
+    for off in OP_OFFSETS[:3]:
+        init += [w(0x60 + CH + off, 0x7F), w(0x80 + CH + off, 0x00), w(0xE0 + CH + off, 0x0F)]
+    if kind == 'ratio':
+        init += [w(0x40 + s, 0x80 | b), w(0x40 + s, a), w(0x80 + s, 0x1F), w(0xC0 + s, c << 6)]
+    else:
+        init += [w(0x40 + s, 0x80 | c), w(0x40 + s, (a << 4) | b), w(0x80 + s, 0x3F), w(0xC0 + s, 0x00)]
+    init += [w(0xC0 + s, 0x20), w(0x60 + s, TL), w(0xA0 + s, 0x00), w(0xE0 + s, 0x0F),
+             w(0x38 + CH, 0x00), w(0x38 + CH, 0x84), w(0x28 + CH, MARK_KC), w(0x30 + CH, 0x01)]
+    on = [w(0x08, 0x78 | CH), w(0xE0 + s, 0x0F), w(0x20 + CH, 0xC7)]
+    off = [w(0x08, CH), w(0xE0 + s, 0x0F), w(0x20 + CH, 0x87)]
+    return init, on, off
+
+
+def freq_patch():
+    cases = ([('MARK', 'MARK1', 'ratio', (1, 0, 0))]
+             + [('F', f"F{i + 1:02d}", 'ratio', p) for i, p in enumerate(FREQ_RATIO)]
+             + [('F', f"F{len(FREQ_RATIO) + i + 1:02d}", 'fixed', p) for i, p in enumerate(FREQ_FIXED)]
+             + [('MARK', 'MARK2', 'ratio', (1, 0, 0))])
+    channels = [{"ch": 99, "_comment": "lead (silence)", "init": [], "key_on": [], "key_off": [],
+                 "note_ms": 200, "rest_ms": 0}]
+    expect = []
+    for group, name, kind, p in cases:
+        lle, page = freq_predict(kind, *p)
+        what = (f"ratio MUL={p[0]} FINE={p[1]} DT2={p[2]}" if kind == 'ratio'
+                else f"fixed FXR={p[0]} FXF={p[1]} FINE={p[2]}")
+        label = f"{lle:.1f}Hz {name} {what}"
+        init, on, off = freq_section(kind, *p)
+        channels.append({"ch": CH, "_comment": label, "init": init, "key_on": on, "key_off": off,
+                         "note_ms": 600, "rest_ms": 200})
+        expect.append({"label": label, "group": group, "name": name, "kind": kind, "params": list(p),
+                       "hz": round(lle, 3), "lle_hz": round(lle, 3), "page_hz": round(page, 3)})
+    chip_init, chip_what = chip_init_regs('OPZ')
+    return {
+        "_comment": ["FitomHwIF の実機の試験用。mkopz.py で作る。OPZ の倍率（MUL・FINE・DT2）と固定周波数（FXR・FXF・FINE）で鳴る周波数を見る",
+                     "CH0 の C2 だけを正弦波で鳴らす。見込みは YM2414-LLE の読みと Undocumented Sound Chips の式の 2 つ（_opzfreq）"],
+        "_opzfreq": expect,
+        "sample_rate": 48000,
+        "global": {"note_ms": 600, "rest_ms": 200},
+        "chips": {"OPZ": {"_comment": chip_what, "clock": CLOCK, "init": chip_init, "channels": channels}},
     }
 
 
@@ -186,6 +263,9 @@ def main():
         path = HERE / "patches" / f"{name}.json"
         path.write_text(json.dumps(patch(chip), ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
         print("wrote", path)
+    path = HERE / "patches" / "opzfreq.json"
+    path.write_text(json.dumps(freq_patch(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    print("wrote", path)
 
 
 if __name__ == "__main__":

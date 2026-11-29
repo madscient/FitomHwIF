@@ -1,0 +1,4114 @@
+{
+  "_comment": [
+    "FitomHwIF の実機の試験用。mkopz.py で作る。OPZ の倍率（MUL・FINE・DT2）と固定周波数（FXR・FXF・FINE）で鳴る周波数を見る",
+    "CH0 の C2 だけを正弦波で鳴らす。見込みは YM2414-LLE の読みと Undocumented Sound Chips の式の 2 つ（_opzfreq）"
+  ],
+  "_opzfreq": [
+    {
+      "label": "439.9Hz MARK1 ratio MUL=1 FINE=0 DT2=0",
+      "group": "MARK",
+      "name": "MARK1",
+      "kind": "ratio",
+      "params": [
+        1,
+        0,
+        0
+      ],
+      "hz": 439.94,
+      "lle_hz": 439.94,
+      "page_hz": 439.94
+    },
+    {
+      "label": "467.4Hz F01 ratio MUL=1 FINE=1 DT2=0",
+      "group": "F",
+      "name": "F01",
+      "kind": "ratio",
+      "params": [
+        1,
+        1,
+        0
+      ],
+      "hz": 467.436,
+      "lle_hz": 467.436,
+      "page_hz": 466.1
+    },
+    {
+      "label": "659.9Hz F02 ratio MUL=1 FINE=8 DT2=0",
+      "group": "F",
+      "name": "F02",
+      "kind": "ratio",
+      "params": [
+        1,
+        8,
+        0
+      ],
+      "hz": 659.91,
+      "lle_hz": 659.91,
+      "page_hz": 649.222
+    },
+    {
+      "label": "852.4Hz F03 ratio MUL=1 FINE=15 DT2=0",
+      "group": "F",
+      "name": "F03",
+      "kind": "ratio",
+      "params": [
+        1,
+        15,
+        0
+      ],
+      "hz": 852.384,
+      "lle_hz": 852.384,
+      "page_hz": 832.343
+    },
+    {
+      "label": "879.9Hz F04 ratio MUL=2 FINE=0 DT2=0",
+      "group": "F",
+      "name": "F04",
+      "kind": "ratio",
+      "params": [
+        2,
+        0,
+        0
+      ],
+      "hz": 879.88,
+      "lle_hz": 879.88,
+      "page_hz": 879.88
+    },
+    {
+      "label": "989.9Hz F05 ratio MUL=2 FINE=4 DT2=0",
+      "group": "F",
+      "name": "F05",
+      "kind": "ratio",
+      "params": [
+        2,
+        4,
+        0
+      ],
+      "hz": 989.865,
+      "lle_hz": 989.865,
+      "page_hz": 1089.162
+    },
+    {
+      "label": "1099.8Hz F06 ratio MUL=2 FINE=8 DT2=0",
+      "group": "F",
+      "name": "F06",
+      "kind": "ratio",
+      "params": [
+        2,
+        8,
+        0
+      ],
+      "hz": 1099.85,
+      "lle_hz": 1099.85,
+      "page_hz": 1298.443
+    },
+    {
+      "label": "1539.8Hz F07 ratio MUL=3 FINE=8 DT2=0",
+      "group": "F",
+      "name": "F07",
+      "kind": "ratio",
+      "params": [
+        3,
+        8,
+        0
+      ],
+      "hz": 1539.79,
+      "lle_hz": 1539.79,
+      "page_hz": 1947.665
+    },
+    {
+      "label": "220.0Hz F08 ratio MUL=0 FINE=0 DT2=0",
+      "group": "F",
+      "name": "F08",
+      "kind": "ratio",
+      "params": [
+        0,
+        0,
+        0
+      ],
+      "hz": 219.97,
+      "lle_hz": 219.97,
+      "page_hz": 219.97
+    },
+    {
+      "label": "439.9Hz F09 ratio MUL=0 FINE=8 DT2=0",
+      "group": "F",
+      "name": "F09",
+      "kind": "ratio",
+      "params": [
+        0,
+        8,
+        0
+      ],
+      "hz": 439.94,
+      "lle_hz": 439.94,
+      "page_hz": 324.611
+    },
+    {
+      "label": "622.2Hz F10 ratio MUL=1 FINE=0 DT2=1",
+      "group": "F",
+      "name": "F10",
+      "kind": "ratio",
+      "params": [
+        1,
+        0,
+        1
+      ],
+      "hz": 622.169,
+      "lle_hz": 622.169,
+      "page_hz": 622.169
+    },
+    {
+      "label": "933.3Hz F11 ratio MUL=1 FINE=8 DT2=1",
+      "group": "F",
+      "name": "F11",
+      "kind": "ratio",
+      "params": [
+        1,
+        8,
+        1
+      ],
+      "hz": 933.254,
+      "lle_hz": 933.254,
+      "page_hz": 913.101
+    },
+    {
+      "label": "1142.4Hz F12 ratio MUL=1 FINE=8 DT2=3",
+      "group": "F",
+      "name": "F12",
+      "kind": "ratio",
+      "params": [
+        1,
+        8,
+        3
+      ],
+      "hz": 1142.352,
+      "lle_hz": 1142.352,
+      "page_hz": 1157.081
+    },
+    {
+      "label": "1727.1Hz F13 ratio MUL=2 FINE=8 DT2=2",
+      "group": "F",
+      "name": "F13",
+      "kind": "ratio",
+      "params": [
+        2,
+        8,
+        2
+      ],
+      "hz": 1727.096,
+      "lle_hz": 1727.096,
+      "page_hz": 2088.358
+    },
+    {
+      "label": "256.0Hz F14 fixed FXR=4 FXF=1 FINE=0",
+      "group": "F",
+      "name": "F14",
+      "kind": "fixed",
+      "params": [
+        4,
+        1,
+        0
+      ],
+      "hz": 256.029,
+      "lle_hz": 256.029,
+      "page_hz": 256
+    },
+    {
+      "label": "384.0Hz F15 fixed FXR=4 FXF=1 FINE=8",
+      "group": "F",
+      "name": "F15",
+      "kind": "fixed",
+      "params": [
+        4,
+        1,
+        8
+      ],
+      "hz": 384.044,
+      "lle_hz": 384.044,
+      "page_hz": 264
+    },
+    {
+      "label": "1152.1Hz F16 fixed FXR=5 FXF=2 FINE=4",
+      "group": "F",
+      "name": "F16",
+      "kind": "fixed",
+      "params": [
+        5,
+        2,
+        4
+      ],
+      "hz": 1152.131,
+      "lle_hz": 1152.131,
+      "page_hz": 1028
+    },
+    {
+      "label": "512.1Hz F17 fixed FXR=3 FXF=4 FINE=0",
+      "group": "F",
+      "name": "F17",
+      "kind": "fixed",
+      "params": [
+        3,
+        4,
+        0
+      ],
+      "hz": 512.058,
+      "lle_hz": 512.058,
+      "page_hz": 512
+    },
+    {
+      "label": "544.1Hz F18 fixed FXR=3 FXF=4 FINE=4",
+      "group": "F",
+      "name": "F18",
+      "kind": "fixed",
+      "params": [
+        3,
+        4,
+        4
+      ],
+      "hz": 544.062,
+      "lle_hz": 544.062,
+      "page_hz": 516
+    },
+    {
+      "label": "1280.1Hz F19 fixed FXR=6 FXF=1 FINE=4",
+      "group": "F",
+      "name": "F19",
+      "kind": "fixed",
+      "params": [
+        6,
+        1,
+        4
+      ],
+      "hz": 1280.145,
+      "lle_hz": 1280.145,
+      "page_hz": 1028
+    },
+    {
+      "label": "256.0Hz F20 fixed FXR=5 FXF=0 FINE=0",
+      "group": "F",
+      "name": "F20",
+      "kind": "fixed",
+      "params": [
+        5,
+        0,
+        0
+      ],
+      "hz": 256.029,
+      "lle_hz": 256.029,
+      "page_hz": 0
+    },
+    {
+      "label": "512.1Hz F21 fixed FXR=5 FXF=0 FINE=8",
+      "group": "F",
+      "name": "F21",
+      "kind": "fixed",
+      "params": [
+        5,
+        0,
+        8
+      ],
+      "hz": 512.058,
+      "lle_hz": 512.058,
+      "page_hz": 8
+    },
+    {
+      "label": "439.9Hz MARK2 ratio MUL=1 FINE=0 DT2=0",
+      "group": "MARK",
+      "name": "MARK2",
+      "kind": "ratio",
+      "params": [
+        1,
+        0,
+        0
+      ],
+      "hz": 439.94,
+      "lle_hz": 439.94,
+      "page_hz": 439.94
+    }
+  ],
+  "sample_rate": 48000,
+  "global": {
+    "note_ms": 600,
+    "rest_ms": 200
+  },
+  "chips": {
+    "OPZ": {
+      "_comment": "初期化は TX81Z と同じ（sr4 の解析）。LFO を止め、00h〜07h に 10h、全チャンネルを鳴らさない状態にする",
+      "clock": 3579545,
+      "init": [
+        {
+          "reg": "0x09",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x0A",
+          "val": "0x04"
+        },
+        {
+          "reg": "0x15",
+          "val": "0x01"
+        },
+        {
+          "reg": "0x1C",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x1E",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x16",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x17",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x17",
+          "val": "0x80"
+        },
+        {
+          "reg": "0x0F",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x14",
+          "val": "0x70"
+        },
+        {
+          "reg": "0x18",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x19",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x19",
+          "val": "0x80"
+        },
+        {
+          "reg": "0x1B",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x00",
+          "val": "0x10"
+        },
+        {
+          "reg": "0x01",
+          "val": "0x10"
+        },
+        {
+          "reg": "0x02",
+          "val": "0x10"
+        },
+        {
+          "reg": "0x03",
+          "val": "0x10"
+        },
+        {
+          "reg": "0x04",
+          "val": "0x10"
+        },
+        {
+          "reg": "0x05",
+          "val": "0x10"
+        },
+        {
+          "reg": "0x06",
+          "val": "0x10"
+        },
+        {
+          "reg": "0x07",
+          "val": "0x10"
+        },
+        {
+          "reg": "0x60",
+          "val": "0x7F"
+        },
+        {
+          "reg": "0x80",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xE0",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0x68",
+          "val": "0x7F"
+        },
+        {
+          "reg": "0x88",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xE8",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0x70",
+          "val": "0x7F"
+        },
+        {
+          "reg": "0x90",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xF0",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0x78",
+          "val": "0x7F"
+        },
+        {
+          "reg": "0x98",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xF8",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0x08",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x20",
+          "val": "0x07"
+        },
+        {
+          "reg": "0x38",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x38",
+          "val": "0x84"
+        },
+        {
+          "reg": "0x30",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x61",
+          "val": "0x7F"
+        },
+        {
+          "reg": "0x81",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xE1",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0x69",
+          "val": "0x7F"
+        },
+        {
+          "reg": "0x89",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xE9",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0x71",
+          "val": "0x7F"
+        },
+        {
+          "reg": "0x91",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xF1",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0x79",
+          "val": "0x7F"
+        },
+        {
+          "reg": "0x99",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xF9",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0x08",
+          "val": "0x01"
+        },
+        {
+          "reg": "0x21",
+          "val": "0x07"
+        },
+        {
+          "reg": "0x39",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x39",
+          "val": "0x84"
+        },
+        {
+          "reg": "0x31",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x62",
+          "val": "0x7F"
+        },
+        {
+          "reg": "0x82",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xE2",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0x6A",
+          "val": "0x7F"
+        },
+        {
+          "reg": "0x8A",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xEA",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0x72",
+          "val": "0x7F"
+        },
+        {
+          "reg": "0x92",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xF2",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0x7A",
+          "val": "0x7F"
+        },
+        {
+          "reg": "0x9A",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xFA",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0x08",
+          "val": "0x02"
+        },
+        {
+          "reg": "0x22",
+          "val": "0x07"
+        },
+        {
+          "reg": "0x3A",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x3A",
+          "val": "0x84"
+        },
+        {
+          "reg": "0x32",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x63",
+          "val": "0x7F"
+        },
+        {
+          "reg": "0x83",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xE3",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0x6B",
+          "val": "0x7F"
+        },
+        {
+          "reg": "0x8B",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xEB",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0x73",
+          "val": "0x7F"
+        },
+        {
+          "reg": "0x93",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xF3",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0x7B",
+          "val": "0x7F"
+        },
+        {
+          "reg": "0x9B",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xFB",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0x08",
+          "val": "0x03"
+        },
+        {
+          "reg": "0x23",
+          "val": "0x07"
+        },
+        {
+          "reg": "0x3B",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x3B",
+          "val": "0x84"
+        },
+        {
+          "reg": "0x33",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x64",
+          "val": "0x7F"
+        },
+        {
+          "reg": "0x84",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xE4",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0x6C",
+          "val": "0x7F"
+        },
+        {
+          "reg": "0x8C",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xEC",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0x74",
+          "val": "0x7F"
+        },
+        {
+          "reg": "0x94",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xF4",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0x7C",
+          "val": "0x7F"
+        },
+        {
+          "reg": "0x9C",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xFC",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0x08",
+          "val": "0x04"
+        },
+        {
+          "reg": "0x24",
+          "val": "0x07"
+        },
+        {
+          "reg": "0x3C",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x3C",
+          "val": "0x84"
+        },
+        {
+          "reg": "0x34",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x65",
+          "val": "0x7F"
+        },
+        {
+          "reg": "0x85",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xE5",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0x6D",
+          "val": "0x7F"
+        },
+        {
+          "reg": "0x8D",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xED",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0x75",
+          "val": "0x7F"
+        },
+        {
+          "reg": "0x95",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xF5",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0x7D",
+          "val": "0x7F"
+        },
+        {
+          "reg": "0x9D",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xFD",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0x08",
+          "val": "0x05"
+        },
+        {
+          "reg": "0x25",
+          "val": "0x07"
+        },
+        {
+          "reg": "0x3D",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x3D",
+          "val": "0x84"
+        },
+        {
+          "reg": "0x35",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x66",
+          "val": "0x7F"
+        },
+        {
+          "reg": "0x86",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xE6",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0x6E",
+          "val": "0x7F"
+        },
+        {
+          "reg": "0x8E",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xEE",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0x76",
+          "val": "0x7F"
+        },
+        {
+          "reg": "0x96",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xF6",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0x7E",
+          "val": "0x7F"
+        },
+        {
+          "reg": "0x9E",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xFE",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0x08",
+          "val": "0x06"
+        },
+        {
+          "reg": "0x26",
+          "val": "0x07"
+        },
+        {
+          "reg": "0x3E",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x3E",
+          "val": "0x84"
+        },
+        {
+          "reg": "0x36",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x67",
+          "val": "0x7F"
+        },
+        {
+          "reg": "0x87",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xE7",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0x6F",
+          "val": "0x7F"
+        },
+        {
+          "reg": "0x8F",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xEF",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0x77",
+          "val": "0x7F"
+        },
+        {
+          "reg": "0x97",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xF7",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0x7F",
+          "val": "0x7F"
+        },
+        {
+          "reg": "0x9F",
+          "val": "0x00"
+        },
+        {
+          "reg": "0xFF",
+          "val": "0x0F"
+        },
+        {
+          "reg": "0x08",
+          "val": "0x07"
+        },
+        {
+          "reg": "0x27",
+          "val": "0x07"
+        },
+        {
+          "reg": "0x3F",
+          "val": "0x00"
+        },
+        {
+          "reg": "0x3F",
+          "val": "0x84"
+        },
+        {
+          "reg": "0x37",
+          "val": "0x00"
+        }
+      ],
+      "channels": [
+        {
+          "ch": 99,
+          "_comment": "lead (silence)",
+          "init": [],
+          "key_on": [],
+          "key_off": [],
+          "note_ms": 200,
+          "rest_ms": 0
+        },
+        {
+          "ch": 0,
+          "_comment": "439.9Hz MARK1 ratio MUL=1 FINE=0 DT2=0",
+          "init": [
+            {
+              "reg": "0x0A",
+              "val": "0x04"
+            },
+            {
+              "reg": "0x15",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x68",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x88",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x70",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x90",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x80"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x98",
+              "val": "0x1F"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x78",
+              "val": "0x08"
+            },
+            {
+              "reg": "0xB8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x84"
+            },
+            {
+              "reg": "0x28",
+              "val": "0x4A"
+            },
+            {
+              "reg": "0x30",
+              "val": "0x01"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0x08",
+              "val": "0x78"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0xC7"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            }
+          ],
+          "note_ms": 600,
+          "rest_ms": 200
+        },
+        {
+          "ch": 0,
+          "_comment": "467.4Hz F01 ratio MUL=1 FINE=1 DT2=0",
+          "init": [
+            {
+              "reg": "0x0A",
+              "val": "0x04"
+            },
+            {
+              "reg": "0x15",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x68",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x88",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x70",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x90",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x81"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x98",
+              "val": "0x1F"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x78",
+              "val": "0x08"
+            },
+            {
+              "reg": "0xB8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x84"
+            },
+            {
+              "reg": "0x28",
+              "val": "0x4A"
+            },
+            {
+              "reg": "0x30",
+              "val": "0x01"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0x08",
+              "val": "0x78"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0xC7"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            }
+          ],
+          "note_ms": 600,
+          "rest_ms": 200
+        },
+        {
+          "ch": 0,
+          "_comment": "659.9Hz F02 ratio MUL=1 FINE=8 DT2=0",
+          "init": [
+            {
+              "reg": "0x0A",
+              "val": "0x04"
+            },
+            {
+              "reg": "0x15",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x68",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x88",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x70",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x90",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x88"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x98",
+              "val": "0x1F"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x78",
+              "val": "0x08"
+            },
+            {
+              "reg": "0xB8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x84"
+            },
+            {
+              "reg": "0x28",
+              "val": "0x4A"
+            },
+            {
+              "reg": "0x30",
+              "val": "0x01"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0x08",
+              "val": "0x78"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0xC7"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            }
+          ],
+          "note_ms": 600,
+          "rest_ms": 200
+        },
+        {
+          "ch": 0,
+          "_comment": "852.4Hz F03 ratio MUL=1 FINE=15 DT2=0",
+          "init": [
+            {
+              "reg": "0x0A",
+              "val": "0x04"
+            },
+            {
+              "reg": "0x15",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x68",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x88",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x70",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x90",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x8F"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x98",
+              "val": "0x1F"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x78",
+              "val": "0x08"
+            },
+            {
+              "reg": "0xB8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x84"
+            },
+            {
+              "reg": "0x28",
+              "val": "0x4A"
+            },
+            {
+              "reg": "0x30",
+              "val": "0x01"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0x08",
+              "val": "0x78"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0xC7"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            }
+          ],
+          "note_ms": 600,
+          "rest_ms": 200
+        },
+        {
+          "ch": 0,
+          "_comment": "879.9Hz F04 ratio MUL=2 FINE=0 DT2=0",
+          "init": [
+            {
+              "reg": "0x0A",
+              "val": "0x04"
+            },
+            {
+              "reg": "0x15",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x68",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x88",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x70",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x90",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x80"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x02"
+            },
+            {
+              "reg": "0x98",
+              "val": "0x1F"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x78",
+              "val": "0x08"
+            },
+            {
+              "reg": "0xB8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x84"
+            },
+            {
+              "reg": "0x28",
+              "val": "0x4A"
+            },
+            {
+              "reg": "0x30",
+              "val": "0x01"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0x08",
+              "val": "0x78"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0xC7"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            }
+          ],
+          "note_ms": 600,
+          "rest_ms": 200
+        },
+        {
+          "ch": 0,
+          "_comment": "989.9Hz F05 ratio MUL=2 FINE=4 DT2=0",
+          "init": [
+            {
+              "reg": "0x0A",
+              "val": "0x04"
+            },
+            {
+              "reg": "0x15",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x68",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x88",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x70",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x90",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x84"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x02"
+            },
+            {
+              "reg": "0x98",
+              "val": "0x1F"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x78",
+              "val": "0x08"
+            },
+            {
+              "reg": "0xB8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x84"
+            },
+            {
+              "reg": "0x28",
+              "val": "0x4A"
+            },
+            {
+              "reg": "0x30",
+              "val": "0x01"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0x08",
+              "val": "0x78"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0xC7"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            }
+          ],
+          "note_ms": 600,
+          "rest_ms": 200
+        },
+        {
+          "ch": 0,
+          "_comment": "1099.8Hz F06 ratio MUL=2 FINE=8 DT2=0",
+          "init": [
+            {
+              "reg": "0x0A",
+              "val": "0x04"
+            },
+            {
+              "reg": "0x15",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x68",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x88",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x70",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x90",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x88"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x02"
+            },
+            {
+              "reg": "0x98",
+              "val": "0x1F"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x78",
+              "val": "0x08"
+            },
+            {
+              "reg": "0xB8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x84"
+            },
+            {
+              "reg": "0x28",
+              "val": "0x4A"
+            },
+            {
+              "reg": "0x30",
+              "val": "0x01"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0x08",
+              "val": "0x78"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0xC7"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            }
+          ],
+          "note_ms": 600,
+          "rest_ms": 200
+        },
+        {
+          "ch": 0,
+          "_comment": "1539.8Hz F07 ratio MUL=3 FINE=8 DT2=0",
+          "init": [
+            {
+              "reg": "0x0A",
+              "val": "0x04"
+            },
+            {
+              "reg": "0x15",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x68",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x88",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x70",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x90",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x88"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x03"
+            },
+            {
+              "reg": "0x98",
+              "val": "0x1F"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x78",
+              "val": "0x08"
+            },
+            {
+              "reg": "0xB8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x84"
+            },
+            {
+              "reg": "0x28",
+              "val": "0x4A"
+            },
+            {
+              "reg": "0x30",
+              "val": "0x01"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0x08",
+              "val": "0x78"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0xC7"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            }
+          ],
+          "note_ms": 600,
+          "rest_ms": 200
+        },
+        {
+          "ch": 0,
+          "_comment": "220.0Hz F08 ratio MUL=0 FINE=0 DT2=0",
+          "init": [
+            {
+              "reg": "0x0A",
+              "val": "0x04"
+            },
+            {
+              "reg": "0x15",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x68",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x88",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x70",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x90",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x80"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x98",
+              "val": "0x1F"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x78",
+              "val": "0x08"
+            },
+            {
+              "reg": "0xB8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x84"
+            },
+            {
+              "reg": "0x28",
+              "val": "0x4A"
+            },
+            {
+              "reg": "0x30",
+              "val": "0x01"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0x08",
+              "val": "0x78"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0xC7"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            }
+          ],
+          "note_ms": 600,
+          "rest_ms": 200
+        },
+        {
+          "ch": 0,
+          "_comment": "439.9Hz F09 ratio MUL=0 FINE=8 DT2=0",
+          "init": [
+            {
+              "reg": "0x0A",
+              "val": "0x04"
+            },
+            {
+              "reg": "0x15",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x68",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x88",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x70",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x90",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x88"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x98",
+              "val": "0x1F"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x78",
+              "val": "0x08"
+            },
+            {
+              "reg": "0xB8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x84"
+            },
+            {
+              "reg": "0x28",
+              "val": "0x4A"
+            },
+            {
+              "reg": "0x30",
+              "val": "0x01"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0x08",
+              "val": "0x78"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0xC7"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            }
+          ],
+          "note_ms": 600,
+          "rest_ms": 200
+        },
+        {
+          "ch": 0,
+          "_comment": "622.2Hz F10 ratio MUL=1 FINE=0 DT2=1",
+          "init": [
+            {
+              "reg": "0x0A",
+              "val": "0x04"
+            },
+            {
+              "reg": "0x15",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x68",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x88",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x70",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x90",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x80"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x98",
+              "val": "0x1F"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x40"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x78",
+              "val": "0x08"
+            },
+            {
+              "reg": "0xB8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x84"
+            },
+            {
+              "reg": "0x28",
+              "val": "0x4A"
+            },
+            {
+              "reg": "0x30",
+              "val": "0x01"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0x08",
+              "val": "0x78"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0xC7"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            }
+          ],
+          "note_ms": 600,
+          "rest_ms": 200
+        },
+        {
+          "ch": 0,
+          "_comment": "933.3Hz F11 ratio MUL=1 FINE=8 DT2=1",
+          "init": [
+            {
+              "reg": "0x0A",
+              "val": "0x04"
+            },
+            {
+              "reg": "0x15",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x68",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x88",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x70",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x90",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x88"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x98",
+              "val": "0x1F"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x40"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x78",
+              "val": "0x08"
+            },
+            {
+              "reg": "0xB8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x84"
+            },
+            {
+              "reg": "0x28",
+              "val": "0x4A"
+            },
+            {
+              "reg": "0x30",
+              "val": "0x01"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0x08",
+              "val": "0x78"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0xC7"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            }
+          ],
+          "note_ms": 600,
+          "rest_ms": 200
+        },
+        {
+          "ch": 0,
+          "_comment": "1142.4Hz F12 ratio MUL=1 FINE=8 DT2=3",
+          "init": [
+            {
+              "reg": "0x0A",
+              "val": "0x04"
+            },
+            {
+              "reg": "0x15",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x68",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x88",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x70",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x90",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x88"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x98",
+              "val": "0x1F"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0xC0"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x78",
+              "val": "0x08"
+            },
+            {
+              "reg": "0xB8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x84"
+            },
+            {
+              "reg": "0x28",
+              "val": "0x4A"
+            },
+            {
+              "reg": "0x30",
+              "val": "0x01"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0x08",
+              "val": "0x78"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0xC7"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            }
+          ],
+          "note_ms": 600,
+          "rest_ms": 200
+        },
+        {
+          "ch": 0,
+          "_comment": "1727.1Hz F13 ratio MUL=2 FINE=8 DT2=2",
+          "init": [
+            {
+              "reg": "0x0A",
+              "val": "0x04"
+            },
+            {
+              "reg": "0x15",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x68",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x88",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x70",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x90",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x88"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x02"
+            },
+            {
+              "reg": "0x98",
+              "val": "0x1F"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x80"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x78",
+              "val": "0x08"
+            },
+            {
+              "reg": "0xB8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x84"
+            },
+            {
+              "reg": "0x28",
+              "val": "0x4A"
+            },
+            {
+              "reg": "0x30",
+              "val": "0x01"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0x08",
+              "val": "0x78"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0xC7"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            }
+          ],
+          "note_ms": 600,
+          "rest_ms": 200
+        },
+        {
+          "ch": 0,
+          "_comment": "256.0Hz F14 fixed FXR=4 FXF=1 FINE=0",
+          "init": [
+            {
+              "reg": "0x0A",
+              "val": "0x04"
+            },
+            {
+              "reg": "0x15",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x68",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x88",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x70",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x90",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x80"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x41"
+            },
+            {
+              "reg": "0x98",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x78",
+              "val": "0x08"
+            },
+            {
+              "reg": "0xB8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x84"
+            },
+            {
+              "reg": "0x28",
+              "val": "0x4A"
+            },
+            {
+              "reg": "0x30",
+              "val": "0x01"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0x08",
+              "val": "0x78"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0xC7"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            }
+          ],
+          "note_ms": 600,
+          "rest_ms": 200
+        },
+        {
+          "ch": 0,
+          "_comment": "384.0Hz F15 fixed FXR=4 FXF=1 FINE=8",
+          "init": [
+            {
+              "reg": "0x0A",
+              "val": "0x04"
+            },
+            {
+              "reg": "0x15",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x68",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x88",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x70",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x90",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x88"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x41"
+            },
+            {
+              "reg": "0x98",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x78",
+              "val": "0x08"
+            },
+            {
+              "reg": "0xB8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x84"
+            },
+            {
+              "reg": "0x28",
+              "val": "0x4A"
+            },
+            {
+              "reg": "0x30",
+              "val": "0x01"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0x08",
+              "val": "0x78"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0xC7"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            }
+          ],
+          "note_ms": 600,
+          "rest_ms": 200
+        },
+        {
+          "ch": 0,
+          "_comment": "1152.1Hz F16 fixed FXR=5 FXF=2 FINE=4",
+          "init": [
+            {
+              "reg": "0x0A",
+              "val": "0x04"
+            },
+            {
+              "reg": "0x15",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x68",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x88",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x70",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x90",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x84"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x52"
+            },
+            {
+              "reg": "0x98",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x78",
+              "val": "0x08"
+            },
+            {
+              "reg": "0xB8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x84"
+            },
+            {
+              "reg": "0x28",
+              "val": "0x4A"
+            },
+            {
+              "reg": "0x30",
+              "val": "0x01"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0x08",
+              "val": "0x78"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0xC7"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            }
+          ],
+          "note_ms": 600,
+          "rest_ms": 200
+        },
+        {
+          "ch": 0,
+          "_comment": "512.1Hz F17 fixed FXR=3 FXF=4 FINE=0",
+          "init": [
+            {
+              "reg": "0x0A",
+              "val": "0x04"
+            },
+            {
+              "reg": "0x15",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x68",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x88",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x70",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x90",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x80"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x34"
+            },
+            {
+              "reg": "0x98",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x78",
+              "val": "0x08"
+            },
+            {
+              "reg": "0xB8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x84"
+            },
+            {
+              "reg": "0x28",
+              "val": "0x4A"
+            },
+            {
+              "reg": "0x30",
+              "val": "0x01"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0x08",
+              "val": "0x78"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0xC7"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            }
+          ],
+          "note_ms": 600,
+          "rest_ms": 200
+        },
+        {
+          "ch": 0,
+          "_comment": "544.1Hz F18 fixed FXR=3 FXF=4 FINE=4",
+          "init": [
+            {
+              "reg": "0x0A",
+              "val": "0x04"
+            },
+            {
+              "reg": "0x15",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x68",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x88",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x70",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x90",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x84"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x34"
+            },
+            {
+              "reg": "0x98",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x78",
+              "val": "0x08"
+            },
+            {
+              "reg": "0xB8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x84"
+            },
+            {
+              "reg": "0x28",
+              "val": "0x4A"
+            },
+            {
+              "reg": "0x30",
+              "val": "0x01"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0x08",
+              "val": "0x78"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0xC7"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            }
+          ],
+          "note_ms": 600,
+          "rest_ms": 200
+        },
+        {
+          "ch": 0,
+          "_comment": "1280.1Hz F19 fixed FXR=6 FXF=1 FINE=4",
+          "init": [
+            {
+              "reg": "0x0A",
+              "val": "0x04"
+            },
+            {
+              "reg": "0x15",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x68",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x88",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x70",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x90",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x84"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x61"
+            },
+            {
+              "reg": "0x98",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x78",
+              "val": "0x08"
+            },
+            {
+              "reg": "0xB8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x84"
+            },
+            {
+              "reg": "0x28",
+              "val": "0x4A"
+            },
+            {
+              "reg": "0x30",
+              "val": "0x01"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0x08",
+              "val": "0x78"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0xC7"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            }
+          ],
+          "note_ms": 600,
+          "rest_ms": 200
+        },
+        {
+          "ch": 0,
+          "_comment": "256.0Hz F20 fixed FXR=5 FXF=0 FINE=0",
+          "init": [
+            {
+              "reg": "0x0A",
+              "val": "0x04"
+            },
+            {
+              "reg": "0x15",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x68",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x88",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x70",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x90",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x80"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x50"
+            },
+            {
+              "reg": "0x98",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x78",
+              "val": "0x08"
+            },
+            {
+              "reg": "0xB8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x84"
+            },
+            {
+              "reg": "0x28",
+              "val": "0x4A"
+            },
+            {
+              "reg": "0x30",
+              "val": "0x01"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0x08",
+              "val": "0x78"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0xC7"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            }
+          ],
+          "note_ms": 600,
+          "rest_ms": 200
+        },
+        {
+          "ch": 0,
+          "_comment": "512.1Hz F21 fixed FXR=5 FXF=0 FINE=8",
+          "init": [
+            {
+              "reg": "0x0A",
+              "val": "0x04"
+            },
+            {
+              "reg": "0x15",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x68",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x88",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x70",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x90",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x88"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x50"
+            },
+            {
+              "reg": "0x98",
+              "val": "0x3F"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x78",
+              "val": "0x08"
+            },
+            {
+              "reg": "0xB8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x84"
+            },
+            {
+              "reg": "0x28",
+              "val": "0x4A"
+            },
+            {
+              "reg": "0x30",
+              "val": "0x01"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0x08",
+              "val": "0x78"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0xC7"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            }
+          ],
+          "note_ms": 600,
+          "rest_ms": 200
+        },
+        {
+          "ch": 0,
+          "_comment": "439.9Hz MARK2 ratio MUL=1 FINE=0 DT2=0",
+          "init": [
+            {
+              "reg": "0x0A",
+              "val": "0x04"
+            },
+            {
+              "reg": "0x15",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            },
+            {
+              "reg": "0x60",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x80",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x68",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x88",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xE8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x70",
+              "val": "0x7F"
+            },
+            {
+              "reg": "0x90",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF0",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x80"
+            },
+            {
+              "reg": "0x58",
+              "val": "0x01"
+            },
+            {
+              "reg": "0x98",
+              "val": "0x1F"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xD8",
+              "val": "0x20"
+            },
+            {
+              "reg": "0x78",
+              "val": "0x08"
+            },
+            {
+              "reg": "0xB8",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x00"
+            },
+            {
+              "reg": "0x38",
+              "val": "0x84"
+            },
+            {
+              "reg": "0x28",
+              "val": "0x4A"
+            },
+            {
+              "reg": "0x30",
+              "val": "0x01"
+            }
+          ],
+          "key_on": [
+            {
+              "reg": "0x08",
+              "val": "0x78"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0xC7"
+            }
+          ],
+          "key_off": [
+            {
+              "reg": "0x08",
+              "val": "0x00"
+            },
+            {
+              "reg": "0xF8",
+              "val": "0x0F"
+            },
+            {
+              "reg": "0x20",
+              "val": "0x87"
+            }
+          ],
+          "note_ms": 600,
+          "rest_ms": 200
+        }
+      ]
+    }
+  }
+}

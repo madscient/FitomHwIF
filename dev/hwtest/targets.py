@@ -34,6 +34,8 @@ TARGETS = {
     # ymfm の出力のうち片側（data[0]）しか出さないので、OPZKEY の対照の R は ymfm の答えではない
     'OPZKEY': ('opzkey', None, ['YMFMEngine']),
     'OPMKEY': ('opmkey', None, ['YMFMEngine']),
+    # OPZ の倍率（MUL・FINE・DT2）と固定周波数（FXR・FXF・FINE）の周波数を見る（mkopz.py。判定は opzfreq.py）
+    'OPZFREQ': ('opzfreq', None, ['YMFMEngine']),
     # RE:Birth のモジュール (RE1・RE4・SPFM Light)
     'OPN_8M':  ('opn_8m',  'opn',  ['YMFMEngine', 'FmGenEngine']),
     'OPN_4M':  ('opn_4m',  'opn',  ['YMFMEngine', 'FmGenEngine']),
@@ -57,6 +59,7 @@ PATCH_CHIP = {
     'OPL2EXCHVOL': 'OPL2EX',   # 同じく Y8960 の OPL2EX
     'OPZKEY': 'OPZ',   # OPZ の試験は今これだけだが、後から足す音の試験と名前を分けておく
     'OPMKEY': 'OPM',   # OPZKEY の対照。音の試験 (OPM) とパッチを分ける
+    'OPZFREQ': 'OPZ',  # OPZ の周波数の試験
     'OPN_8M': 'OPN',    # RE1-YM2203 のオシレータ (利用者の情報)
     'OPN_4M': 'OPN',    # 同じモジュールのオシレータを 4MHz に替えたとき (替えられる、という利用者の情報)
     'OPN2_8M': 'OPN2',  # RE1-YM2612/3438 と、RE1-YMF288M+ に載せた OPN2L (利用者の情報)
