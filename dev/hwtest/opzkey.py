@@ -39,7 +39,8 @@ D の B の区間の dip の見込みは、ymfm と opm が continuous、lle が
 アタックする）、tweet（OPZ はキーオンのたびにゼロから立ち上がる、という X の投稿の観察）が DAMP。
 
 見込みの記号：発音の間は LR・L・R・-（鳴らない）、鍵の後は stop・cont。合えば =、違えば x、見込みが無ければ ?。
-WAV を複数渡すと、録音ごとに表を出す。
+WAV を複数渡すと、録音ごとに表を出し、最後に、区間ごとの記号が回ごとに違う区間を出す。
+描画で確かめるときの道具（ymfm と YM2414-LLE を直接回す）は opzref/ にある（README の「OPZ のキーオン・出力・打ち直しの試験」）。
 """
 import argparse, json, sys
 from pathlib import Path
@@ -347,12 +348,14 @@ def main():
     hyps = HYPOTHESES[chip]
     preds = {h: predict(a.patch, h) for h in hyps}
     damp_pred = {'ymfm': 'continuous', 'opm': 'continuous', 'lle': 'DAMP', 'oyk': None, 'page': None}
+    takes = []
     for wav in a.wavs:
         print(f"== {wav}")
         result, why, w = judge_wav(a.patch, wav, a.offline)
         if why:
             print(f"  {why}。この録音の判定は使わない")
             continue
+        takes.append({r['name']: (r.get('during'), r.get('after'), r.get('damp')) for r in result})
         if not a.offline:
             print(f"  書き込み 1 件の時間（MARK1 と MARK2 の間隔から）：{w:.3f}ms")
         head = '  '.join(f"{h:>12s}" for h in hyps)
@@ -384,6 +387,12 @@ def main():
                       f"（見込み {dp}、tweet: DAMP）")
         print("  合った区間 / 違った区間（MARK と S を除く。? は数えない）：" +
               '、'.join(f"{h} {s[0]}/{s[1]}" for h, s in score.items()))
+    if len(takes) > 1:
+        print(f"== 回をまとめて（判定を使えた {len(takes)} 回）")
+        diff = [n for n in takes[0] if len({t.get(n) for t in takes}) > 1]
+        print(f"  区間ごとの記号（発音・鍵の後・打ち直し）が回ごとに違う区間：{len(diff)}")
+        for n in diff:
+            print(f"  {n:6s} " + '  '.join('/'.join(str(v) for v in t.get(n, ())) for t in takes))
 
 
 if __name__ == '__main__':

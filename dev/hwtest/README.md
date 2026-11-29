@@ -56,6 +56,7 @@
 | `chvol.py` | チャンネルの音量の試験を、鳴らした WAV から判定する（`compare.py` の代わり。下の「OPL2 のチャンネルの音量の試験」） |
 | `mkopz.py` | `patches/opzkey.json`（OPZ）と `patches/opmkey.json`（OPM の対照）を作る。OPZ のキーオンの方式・左右の出力・打ち直しの落ち込みを見る試験 |
 | `opzkey.py` | OPZ の試験を、鳴らした WAV から測り、仮説ごとの見込みと並べる（`compare.py` の代わり。下の「OPZ のキーオン・出力・打ち直しの試験」） |
+| `opzref/` | OPZ の試験の判定を描画で確かめる道具。ymfm を直接回すもの（`opzrender.cpp`）と、YM2414-LLE を回して SO・SH1・SH2 を WAV に解くもの（`lle_render.c`・`lle_decode.py`）、パッチを書き込みの時刻表にするもの（`timeline.py`）。組み方は各ファイルの頭 |
 | `sccprobe.ps1` | MGA に 1 命令ずつ送り、Konami SCC のカートリッジの ROM の頭と SCC の窓（波形の RAM）を読み戻す。カートリッジに読み書きが届いているかを見る。実機に送るので、走らせる前に利用者に一声かける |
 | `mkadpcm.py` | `patches/y8950adpcm.json`（Y8950 の ADPCM）を作る。`--image DIR` で、ADPCM の RAM に書く像（正弦波）とカタログを DIR に書く（像はリポジトリに置かない） |
 | `adpcmrb.ps1` | MGA に 1 命令ずつ送り、Y8950 の ADPCM の RAM に像の頭を書いて読み戻す（`-Mode` で書き方を選ぶ。`MSE+FS-CA1`・`MSE+AudioWave` の構成で、スロットは `-Slot`）。実機に送るので、走らせる前に利用者に一声かける |
@@ -461,6 +462,20 @@ py opzkey.py patches\opmkey.json <録音.wav> [<録音2.wav> ...]
 - 実機の OPZ（3 回）：区間ごとの記号は 3 回とも同じ。キーオン（K）と打ち直し（D）は `lle` と合い、`ymfm` と違う。出力（P）は、
   L と R を入れ替えると `lle` と合う（`../plan.md` の未決事項）
 - 鳴らない録音（台の別の端子から録ったもの）は、「最初の目印（MARK1）の音が見つからない」と出して判定を使わない
+
+判定の道具や模型を変えたら、描画で確かめ直す。`opzref/` の道具を組み（各ファイルの頭。YMEngine と YM2414-LLE をこのリポジトリの
+隣に置く。YM2414-LLE は GPL-2.0 なので、このリポジトリには入れない）、作業用のディレクトリで：
+
+```powershell
+py opzref\timeline.py patches\opzkey.json <DIR>\opz.txt      # 最後の区間の終わり（ms）を出す。描く長さはそれに 500ms 足す
+<DIR>\opzrender.exe OPZ <DIR>\opz.txt <DIR>\ymfm_opz.wav <長さ ms>
+<DIR>\lle_render.exe <DIR>\opz.txt <DIR>\lle_opz.bin <長さ ms>   # 実時間の約 3 倍かかる
+py opzref\lle_decode.py <DIR>\lle_opz.bin <DIR>\lle_opz.wav
+py opzkey.py patches\opzkey.json <DIR>\ymfm_opz.wav <DIR>\lle_opz.wav --offline
+```
+
+ymfm の描画は模型 `ymfm` と、LLE の描画は模型 `lle` と、35 区間すべてで合うこと（OPM は `opmkey.json` を `opzrender.exe OPM` で描き、
+模型 `opm` と合うこと）。2 つを一緒に渡すと、最後の「回をまとめて」に、記号が違う区間が 33 出る。
 
 ## 耳で聞き比べる
 
