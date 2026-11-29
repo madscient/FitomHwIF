@@ -3,6 +3,11 @@
 この文書は、作業の計画、決めたこと（理由と前提）、見送った案、未決事項、経緯を持つ。
 読者は、このリポジトリで作業する開発者と AI。経緯はこの文書にだけ書く。
 
+実機の試験の道具（`dev/hwtest/`）は、2026-11-30 に FMEngineTest の `dev/hwtest/` に移した（「MSXGCA の実機の試験」の
+決めたことの 18）。この文書に出てくる `dev/hwtest/` と道具の名前は、このリポジトリの `7afb26c` の時点のものを指す。同じパスで
+FMEngineTest の `40a85ed` に写してある（中身は同じ。移した先で直したのは `fe580e5`）。新しい測定の記録と、チップの測定の
+未決事項は、FMEngineTest の `dev/hwtest/plan.md` に書く。
+
 ## 確度
 
 事実の主張には確度を添える。
@@ -549,8 +554,8 @@ Makoto、SFG-01/05 とそれらの互換機。続く指示で SCC と SCC+（SNA
 - [x] 偽の MGA と試験
 - [x] 文書（`docs/profile-reference.md`、`docs/api-reference.md`、`README.md`・`docs/README.md`、`CLAUDE.md`）
 - [x] FMEngineTest の IHWPlugin の層（FMEngineTest `8428ab3`。経緯は FMEngineTest の `docs/CHANGELOG.md`）
-- [x] 実機の試験の対照と測る道具（`dev/hwtest/`。下の「MSXGCA の実機の試験」）
-- [ ] もう一方のマシンでの実機の試験（手順は `dev/hwtest/README.md`）。Makoto は実物が手元に無いので後に回す
+- [x] 実機の試験の対照と測る道具（`dev/hwtest/`。下の「MSXGCA の実機の試験」。2026-11-30 に FMEngineTest に移した）
+- [ ] もう一方のマシンでの実機の試験（手順は FMEngineTest の `dev/hwtest/README.md`）。Makoto は実物が手元に無いので後に回す
 - [x] 開くときの `SRST`（決めたことの 14）
 - [x] MSE の組み合わせのプリセットと、MSE のクロックの指定。単体で使えない定義を外す（決めたことの 12・13）
 - [x] `dev/hwtest/README.md` の手順と `mkhw.py` を、MSE を挟む構成に合わせる
@@ -625,11 +630,11 @@ Makoto、SFG-01/05 とそれらの互換機。続く指示で SCC と SCC+（SNA
 ### 目的
 
 MSXGCA に挿したカートリッジを FMEngineTest で鳴らした録音を、エミュレータで鳴らした対照と比べる。
-対照は実機の試験より先に、このマシンで作る（利用者、2026-11-05）。手順は `dev/hwtest/README.md`。
+対照は実機の試験より先に、このマシンで作る（利用者、2026-11-05）。手順は FMEngineTest の `dev/hwtest/README.md`。
 
 ### 決めたこと
 
-1. **道具と対照の値は `dev/hwtest/` に置く**（利用者の決定）。前提：実機の試験をするマシンが、このリポジトリを
+1. **道具と対照の値は `dev/hwtest/` に置く**（利用者の決定。18 で覆した）。前提：実機の試験をするマシンが、このリポジトリを
    pull すれば揃うこと
 2. **試験用のパッチは、試験の都合で作ってよい。作ったパッチはこのリポジトリに置く**（利用者の決定）。
    FMEngineTest のパッチから `mkpatches.py` で作り、元からの変更は次のものだけにする
@@ -750,7 +755,7 @@ MSXGCA に挿したカートリッジを FMEngineTest で鳴らした録音を�
     前提：MSXBlaster の波形 ROM が、対照に渡す ROM と同じ中身であること（利用者の情報、2026-11-10）。FITOM_X が AWM を ROM の音色
     だけで使うこと（`COPL4AWM` の注記）。変える値段：試験の名前を変えるなら `targets.py`、`control/` の 2 本、README、この項
 18. **実チップを測る道具は FMEngineTest に移す。移すのは道具だけで、過去の記録はこの文書に残す**（2026-11-17。利用者の決定。
-    まだ移していない）。決めたことの 1 と、見送った案の「道具を FMEngineTest の `scripts/` に置く案」を覆す。理由：この道具は、
+    `dev/hwtest/` は 2026-11-30 に移した。openMSX_Y8960 の `level/` はまだ）。決めたことの 1 と、見送った案の「道具を FMEngineTest の `scripts/` に置く案」を覆す。理由：この道具は、
     このリポジトリのプラグインの確かめの外の測定（emu2212 の SCC のミラー、jtopl の EG とチャンネルの音量）に使われるように
     なり、決めたことの 1 の前提（実機の試験はこのリポジトリの残りの作業）が当てはまらなくなった。このリポジトリの道具と設定は、
     本来このリポジトリ自身の動作確認のため（利用者）。FMEngineTest は、同じパッチを実機のプラグインとエミュレータのプラグインで
@@ -767,6 +772,11 @@ MSXGCA に挿したカートリッジを FMEngineTest で鳴らした録音を�
       ほかの道具は、置き場の深さを今と同じにすれば、隣のリポジトリを指すパスは変わらない。`hwtest/README.md` はこの文書を
       16 か所指しているので、移す先で書き直す。git の履歴は移らない（このリポジトリに残る）
     前提：FMEngineTest が公開・MIT のままであること
+    → 2026-11-30：`dev/hwtest/` の 131 本を FMEngineTest の `dev/hwtest/` に移した。FMEngineTest のクロコが `40a85ed` で手を入れずに
+    写し（確認済み：blob とパスの 131 行が `7afb26c` と同じ）、`fe580e5` で直した。その後に、このリポジトリから消した。置き場の名前、
+    新しい記録の置き場（FMEngineTest の `dev/hwtest/plan.md`）、README の参照の直し方は利用者が決めた（FMEngineTest のクロコを
+    通して受けた。決めたことと理由は移した先の plan.md）。openMSX_Y8960 の `level/` は今回は移さない。先にこのリポジトリを済ませ、
+    次に FMEngineTest のクロコが `level/` の分類表を出して利用者が決める（同じく利用者）。git の履歴は移っていない
 
 ### 見送った案
 
@@ -912,6 +922,7 @@ MSXGCA に挿したカートリッジを FMEngineTest で鳴らした録音を�
 - **`control.py --out` は、エンジンの DLL が HEAD より古くても止まらない。** 2026-11-16 に、11-09 に組んだ DSAemuEngine.dll で
   対照を描くと、`binaries.txt` には HEAD（`3f3999b`）が書かれた（`mkhw.py` の古さの検査に当たるものが無い）。対照を `control/` に
   足すときは、組み直してから描く
+  → 2026-11-30：FMEngineTest の `dev/hwtest/plan.md` の未決事項に写した。以後はそちらで扱う
 - Makoto の実機の試験。実物が手元に無いので、すぐには行えない（利用者、2026-11-05）
 - 直挿しの `MoonSound` の定義を残すか。上の「MSXGCA（MSXPLAYer Game Cartridge Adapter）対応」の決めたことの 12（単体で使えない
   カートリッジの定義を置かない）が拠った同じ節の 11 の表の「直挿し 可」は、使用電力を考えていない（11 の追記）。直挿しで動くかを
@@ -1011,14 +1022,17 @@ MSXGCA に挿したカートリッジを FMEngineTest で鳴らした録音を�
   Y8960 が YM3812 より 1.2・2.8・4.5dB 低く、TT は 0.6dB、BD は 0.1dB。低さの順が音の高さの順（HH > CY > SD > TT > BD）に並ぶので、
   Y8960 の出口の LPF という利用者の見立てと形が合う（推測：録音の経路が違う。Y8960 は自分の出力、YM3812 は台の出力）。候補 (1) の
   リズムの 2 倍なら、打楽器の高さによらず同じだけずれる見込み（推測）。決め手は、2 つの録音の高域を `bands.py` で並べること
+  → 2026-11-30：FMEngineTest の `dev/hwtest/plan.md` の未決事項に写した。以後はそちらで扱う
 - **FITOM で使うときの Y8960 のミキサーの値。** リセットの値（最大）のままだと、OPM は OPLL・OPL2・SCC の約 4 倍（+12dB）で出る
   （兄弟の実測、v0.9.10。`implementation-plan.md` の「音源どうしの音量比」）。今夜の試験は OPM のときだけ `init` で 7FFDh = 20h に
   した。プリセットに入れるか、部位ごとのゲイン（「MSXGCA 対応」の未決事項）で扱うかは決めていない。ミキサーの 1〜127 の曲線は
   作者の回答に無く、兄弟の openMSX は「値 / 128」と仮定している（実機では測っていない）
 - 録音の道具。候補は `openMSX_Y8960` の `doc/fork/y8960/level/tones-mga.ps1`（`389df58d0`）の `-RecordOnly`
+  → 2026-11-30：FMEngineTest の `dev/hwtest/plan.md` の未決事項に写した。以後はそちらで扱う
 - 雑音の床を取る区間を、`SPON` の後の空白に限るか（`notes.py`）。今は最初の音の直前 3 秒で、待ちが 0 だと床が `SPON` の前の値に
   なって楽観的になる。直すと `control/` の CSV には影響しない（対照は録音ではない）が、`checkjudge.py` の模型（`SPON` の前後の
   違いを持たない）と README の説明に及ぶ
+  → 2026-11-30：FMEngineTest の `dev/hwtest/plan.md` の未決事項に写した。以後はそちらで扱う
 
 ### 経緯
 
@@ -2405,6 +2419,8 @@ bit3-2・1Ch・1Eh・30h の bit1-0 の書き込みを許す。15h が 3 のと�
 
 1. **道具と記録は、このリポジトリの `dev/hwtest/` とこの節に置く**（利用者、2026-11-29）。「MSXGCA の実機の試験」の決めたことの 18
    （FMEngineTest へ移す）のときに一緒に移す。前提：その引っ越しがまだであること
+   → 2026-11-30 に移した。道具（`opzref/` を含む）は FMEngineTest の `dev/hwtest/`、この節の未決事項のうち測定のものは同じ所の
+   `plan.md` に写した。この節の記録はここに残す
 2. **FMEngineTest の `opz.json` は使わない。** OPN のレジスタの形（A0h・A4h の F-Number、28h のキーオン、port 0/1）で書かれていて、
    OPZ のレジスタではない（確認済み：パッチを読んだ）。`mkopz.py` でパッチを作る（`mksccmirror.py` と同じ扱い）
 3. **見込みは、パッチの書き込みを仮説ごとの模型に通して出す**（`opzkey.py` の `Model`）。区間ごとに見込みを手で書くと、書き方と
@@ -2437,10 +2453,13 @@ bit3-2・1Ch・1Eh・30h の bit1-0 の書き込みを許す。15h が 3 のと�
   鳴らしていない）。このモジュールの結果（bit7 が L）とは、モジュールの YM3012 の CH1 が R の端子に行くなら合う。sr4 の
   「RまたはL+R出力の場合は bit7 に 1」の R が OUT II のことなら逆になる。決め手の候補：`RE1-YM2151` の YM3012 の CH1（9 番）が
   どちらの端子に行くか、TX81Z の OUTPUT ASSIGN の I・II と sr4 の L・R の対応
+  → 2026-11-30：FMEngineTest の `dev/hwtest/plan.md` の未決事項に写した。以後はそちらで扱う
 - ymfm への報告（上流の issue）を出すか。キーオンの方式、20h の bit6、08h のプリセット、出力、30h の bit1-0、キーオンのときの
   EG の 6 点が、実測と LLE の両方で ymfm と違う。YMEngine の `doc/UPSTREAM.md` で扱う
 - 次の試験の候補（まだ作っていない）：00h〜07h（旧 FITOM は 10h を書く。LLE では `reg_ch00`）、波形（40h〜5Fh の裏）、固定周波数
   （80h の bit5）、FINE、DT2、EG のシフト・リバーブ（C0h〜DFh の裏）、第 2 の LFO、ノイズ、30h の bit1-0 の音程の量、EG の割り込み
+  → 2026-11-30：固定周波数・FINE・DT2 は、経緯の OPZFREQ で測った。残りを FMEngineTest の `dev/hwtest/plan.md` の未決事項に写した。
+  以後はそちらで扱う
 
 ### 経緯
 
