@@ -194,6 +194,8 @@ MSXGCA の作りの要点 (理由と前提は `dev/plan.md` の「決めたこ�
   送ったスクリプトがすべて終わったら 0 に戻す
 - `HWPlugin_Shutdown` は遅延送出スレッドを止めた後、`MSXGCAController::shutdown()` で送受信スレッドを
   止めて `SPOFF` を送る
+- 開くとき `HVER` に答えなければ、前の実行が送りかけた `BRCV` の本体の残りを MGA が待っているとみて、LF を
+  最大 `kRegionSize` + 64 バイト流して埋め、`HVER` を送り直す (決めたことの 24)
 
 共通例外: `hw::HWError` (`std::runtime_error` 継承)
 
@@ -451,6 +453,11 @@ FITOM_X はチップのメモリに波形を書かない (FITOM_X の `core/src/
     MGA が書き込みを断った (確認済み: 1 回。MGA の供給能力が足りない、という利用者の見立てと合う。外部電源では OK)。
     `FMEngineTest` は `HWPlugin_Write` の戻り値を見ないので、`0 failed` は書き込みの成功を意味しない。実機の試験は
     録音で確かめる
+- MGA は、鳴らしている途中で USB の受信を止めることがある (確認済み: このマシンの実機で、約 8 分の書き込みを 6 回流して 1 回。
+  別のリポジトリの実機の測定でも 5 回)。書き込みが 5 秒で時間切れ (Win32 error 121) になり、以後の `HWPlugin_Write` は `HW_ERR_IO`。
+  原因は未確認 (`dev/plan.md` の「MSXGCA 対応」の未決事項)。止まった MGA は、送りかけた `BRCV` の本体の残りを待ったまま残り、次の
+  `HWPlugin_Init` の `HVER` を食べる。開くときに LF で埋めて戻す (決めたことの 24)。偽の MGA の試験と、同じ手順の使い捨ての道具で
+  実機の 1 回を戻したことは確認済み。プラグインの経路で実機の固まった MGA から開けるかは未検証
 - FM-PAC (`MSE+FM-PAC`) は、電源を入れてから約 1.5 秒 (推定。実機 1 台での観測) は書き込みが効かない。プラグインは待たず、
   FMEngineTest の `dev/hwtest/mkhw.py` が試験用パッチの先頭の空きを延ばして吸収する。理由と前提は `dev/plan.md` の「MSXGCA の実機の試験」の
   決めたこと 12。`HWPlugin_Reset` の後に同じ間があるかは確かめていない

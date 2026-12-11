@@ -21,6 +21,7 @@
 #include <deque>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -101,9 +102,11 @@ private:
 
     // 同期の手続き（スレッドを動かす前と止めた後だけ使う）
     void sendLine(const std::string& line);
+    std::optional<std::string> tryReadLine(std::chrono::milliseconds timeout);
     std::string readLine(std::chrono::milliseconds timeout);
     std::vector<std::string> command(const std::string& line);
     void resync();
+    void fillPendingBody();
     void checkCartridges();
     void sendInitWrites();
 

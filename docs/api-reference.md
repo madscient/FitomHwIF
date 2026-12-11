@@ -305,6 +305,8 @@ MGA を開き、カートリッジの有無を確かめ (`SCHK`。カートリ�
 カートリッジ定義に `power_on_wait_ms` があれば、`SPON` と `SRST` の間、`SRST` と `init` の間で、それぞれその時間待つ (同じ MGA の定義のうち最大の値)。
 `port` が空なら USB の ID (VID:PID = 0B49:26D2) で MGA を探し、1 台だけ見つかったときに使う。
 `port` を指定しても、USB の ID が MGA でなければ開かずに `hw::HWError` を送出する。
+開くときに MGA が `HVER` に答えなければ、前の実行が送信の途中で止まり、MGA が `BRCV` の本体の残りを待っているとみなす。
+改行 (LF) を最大 `kRegionSize` + 64 バイト送って埋めてから、`HVER` を送り直す。それでも答えなければ、スロットの電源を入れずに `hw::HWError` を送出する。
 
 ```cpp
 struct MSXGCASlotConfig {

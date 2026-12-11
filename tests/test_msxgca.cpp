@@ -5,7 +5,11 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
 #include <filesystem>
+#include <initializer_list>
 #include <memory>
 #include <string>
 #include <tuple>
@@ -418,6 +422,76 @@ TEST_CASE("open: resync, check cartridge, power on, init writes; close: power of
     auto lk = f->lock();
     CHECK_FALSE(f->powered);
     CHECK(f->commands.back() == "SPOFF");
+}
+
+namespace {
+
+// 前の実行が BRCV の本体の途中で書けなくなった MGA。本体の残りを待ち、届いたものを本体として食べる
+void leaveWaitingForBody(FakeMga& f, unsigned length, std::size_t sent)
+{
+    char head[32];
+    std::snprintf(head, sizeof(head), "BRCV,0,%X\r\n", length);
+    f.write(reinterpret_cast<const uint8_t*>(head), std::strlen(head));
+    const std::vector<uint8_t> body(sent, 0x04);
+    if (!body.empty()) f.write(body.data(), body.size());
+}
+
+bool inOrder(const std::vector<std::string>& v, std::initializer_list<const char*> want)
+{
+    auto it = v.begin();
+    for (const char* w : want) {
+        it = std::find(it, v.end(), w);
+        if (it == v.end()) return false;
+        ++it;
+    }
+    return true;
+}
+
+} // namespace
+
+TEST_CASE("open: an MGA waiting for the rest of a BRCV body is filled and opens")
+{
+    CartridgeCatalog cat = presets();
+    SECTION("part of the body arrived")
+    {
+        auto f = std::make_shared<FakeMga>();
+        leaveWaitingForBody(*f, 0x200, 100);
+        auto c = open(f, {slotOf(cat, "MSE", "MSE/OPLL")});
+        CHECK(c->isOpen());
+        auto lk = f->lock();
+        CHECK(inOrder(f->commands, {"BRCV,0,200", "HVER", "SPON", "SRST"}));
+        CHECK(f->powered);
+    }
+    SECTION("the largest leftover the plugin can leave: a whole region")
+    {
+        auto f = std::make_shared<FakeMga>();
+        leaveWaitingForBody(*f, MSXGCAController::kRegionSize, 0);
+        auto c = open(f, {slotOf(cat, "MSE", "MSE/OPLL")});
+        CHECK(c->isOpen());
+        auto lk = f->lock();
+        CHECK(inOrder(f->commands, {"BRCV,0,800", "HVER", "SPON"}));
+    }
+}
+
+TEST_CASE("open: an MGA that does not answer even after the fill fails before power on")
+{
+    CartridgeCatalog cat = presets();
+    SECTION("a leftover larger than a region")
+    {
+        auto f = std::make_shared<FakeMga>();
+        leaveWaitingForBody(*f, 0x1000, 0);
+        CHECK_THROWS_AS(open(f, {slotOf(cat, "MSE", "MSE/OPLL")}), hw::HWError);
+        auto lk = f->lock();
+        CHECK(std::find(f->commands.begin(), f->commands.end(), "SPON") == f->commands.end());
+    }
+    SECTION("no answer at all")
+    {
+        auto f = std::make_shared<FakeMga>();
+        f->respond = false;
+        CHECK_THROWS_AS(open(f, {slotOf(cat, "MSE", "MSE/OPLL")}), hw::HWError);
+        auto lk = f->lock();
+        CHECK(f->commands.empty());
+    }
 }
 
 TEST_CASE("open: missing cartridge stops before power on")

@@ -33,6 +33,12 @@ Term terminatorOf(const std::string& line)
 // 1 回の書き込みで足す命令の上限：ビジーの読み直し 3 ＋ 待ち 1 ＋ 書き込み 1 ＋ 待ち 1 ＋ 書き込み 1
 constexpr std::size_t kMaxBytesPerWrite = 7 * MgaScript::kInstructionSize;
 
+// fillPendingBody が埋める残りは、このコントローラが送る束の本体 (kRegionSize まで) に限る。
+// BRCV の行の CR が USB のパケットの境目に来ると、ファームは続く LF を 1 バイト読み飛ばすので、1 塊ぶん余らせる
+constexpr std::size_t kFillChunk = 64;
+constexpr std::size_t kFillMax   = MSXGCAController::kRegionSize + kFillChunk;
+constexpr auto        kFillPoll  = 20ms;
+
 } // namespace
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -171,7 +177,7 @@ void MSXGCAController::sendLine(const std::string& line)
     port_->write(reinterpret_cast<const uint8_t*>(s.data()), s.size());
 }
 
-std::string MSXGCAController::readLine(std::chrono::milliseconds timeout)
+std::optional<std::string> MSXGCAController::tryReadLine(std::chrono::milliseconds timeout)
 {
     const auto deadline = std::chrono::steady_clock::now() + timeout;
     for (;;) {
@@ -183,12 +189,18 @@ std::string MSXGCAController::readLine(std::chrono::milliseconds timeout)
             return line;
         }
         auto now = std::chrono::steady_clock::now();
-        if (now >= deadline) throw HWError("MSXGCA: timed out waiting for a response");
+        if (now >= deadline) return std::nullopt;
         uint8_t buf[512];
         auto left = std::chrono::duration_cast<std::chrono::milliseconds>(deadline - now);
         std::size_t n = port_->read(buf, sizeof(buf), std::max(left, 1ms));
         rx_.insert(rx_.end(), buf, buf + n);
     }
+}
+
+std::string MSXGCAController::readLine(std::chrono::milliseconds timeout)
+{
+    if (auto line = tryReadLine(timeout)) return *line;
+    throw HWError("MSXGCA: timed out waiting for a response");
 }
 
 std::vector<std::string> MSXGCAController::command(const std::string& line)
@@ -205,7 +217,9 @@ std::vector<std::string> MSXGCAController::command(const std::string& line)
 }
 
 // 前回の実行の残りが届くことがある。残りの末尾の OK を HVER の応答と取り違えないよう、
-// 読み捨てが 0 になるまで繰り返す（mgadump の Mga::resync() と同じ形）
+// 読み捨てが 0 になるまで繰り返す（mgadump の Mga::resync() と同じ形）。
+// HVER に答えなければ、前回の実行が BRCV の本体の途中で書けなくなり、MGA が本体の残りを待って
+// 届いたもの (HVER も) を本体として食べているとみて、一度だけ埋めてから送り直す
 void MSXGCAController::resync()
 {
     auto drain = [this]() {
@@ -222,14 +236,44 @@ void MSXGCAController::resync()
         }
     };
     (void)drain();
+    bool filled = false;
     for (int i = 0; i < 3; ++i) {
         sendLine("HVER");
-        for (;;) {
-            if (terminatorOf(readLine(options_.responseTimeout)) != Term::None) break;
+        bool answered = false;
+        while (auto line = tryReadLine(options_.responseTimeout)) {
+            if (terminatorOf(*line) != Term::None) {
+                answered = true;
+                break;
+            }
+        }
+        if (!answered) {
+            if (filled)
+                throw HWError("MSXGCA: MGA does not answer HVER, even after " + std::to_string(kFillMax) +
+                              " bytes of LF; unplug and replug the MGA");
+            fillPendingBody();
+            filled = true;
+            (void)drain();
+            continue;
         }
         if (drain() == 0) return;
     }
     throw HWError("MSXGCA: cannot resync with MGA");
+}
+
+// 本体を待つ間の LF は本体として数えられ (バッファに書かれるだけ)、待ち終えた後の LF は空行として捨てられる。
+// どちらでもコマンドにならないので、返事 (BRCV の OK) が来るまで流してよい
+void MSXGCAController::fillPendingBody()
+{
+    const std::vector<uint8_t> lf(kFillChunk, static_cast<uint8_t>('\n'));
+    uint8_t buf[256];
+    for (std::size_t sent = 0; sent < kFillMax; sent += lf.size()) {
+        port_->write(lf.data(), lf.size());
+        const std::size_t n = port_->read(buf, sizeof(buf), kFillPoll);
+        if (n > 0) {
+            rx_.insert(rx_.end(), buf, buf + n);
+            return;
+        }
+    }
 }
 
 // SCHK の応答は SLOT3〜SLOT0 の順の "0010" の形で、挿してあるスロットが 1。
