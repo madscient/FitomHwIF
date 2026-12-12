@@ -32,6 +32,7 @@ MSXGCA (MSXPLAYer Game Cartridge Adapter。以下 MGA) に挿した MSX 用の�
 | `dev/plan.md` | AI・開発者 |
 | `README.md`・`docs/README.md` (同じ内容。片方を直したら写す) | 開発者・エンドユーザー |
 | `docs/api-reference.md`・`docs/profile-reference.md` | 開発者・エンドユーザー |
+| `tools/mga_stall_repro/README.md` | MGA のファームの作者 (MGA が受信を止める現象の再現) |
 | `CLAUDE.md` | AI |
 
 `README.md` と `docs/` には、経緯や `dev/` への参照を書かない。
@@ -100,6 +101,8 @@ FitomHwIF/
 │   ├── msxgca/                     # MSXGCA の実装 (静的ライブラリ msxgca)
 │   └── rebirth/                    # RE:Birth のモジュール定義の実装 (静的ライブラリ rebirth)
 ├── tests/                          # 試験 (Catch2)。fake/ に MGA の偽物
+├── tools/
+│   └── mga_stall_repro/            # MGA が USB の受信を止める現象の再現プログラム (単体。ビルドには入れていない)
 ├── dev/
 │   └── plan.md                     # 作業計画と経緯
 ├── msxgca_cartridges.json          # MSXGCA のカートリッジ定義 (プリセット)。ビルドで DLL の隣に写す
