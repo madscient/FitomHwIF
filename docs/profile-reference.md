@@ -89,7 +89,11 @@ serial が指定されている → openBySerial()
 index で識別 → openByIndex()
 ```
 
-`description` は `ftdi_usb_open_desc` の前方一致でマッチする。複数の RE1/RE4 が接続されている場合はデスクリプションで区別するのが最も確実。デスクリプションの書き込みには **FT_Prog** (Windows) または **ftdi_eeprom** (Linux) を使用する。
+`description` と `serial` は、EEPROM に書いた文字列と完全一致でマッチする。RE4 (FT2232D) にはチャンネルの文字を付けずに書く。複数の RE1/RE4 が接続されている場合はデスクリプションで区別するのが最も確実。デスクリプションの書き込みには **FT_Prog** (Windows) または **ftdi_eeprom** (Linux) を使用する。
+
+`description` も `serial` も書かないときは、`index` を、同じ VID/PID のデバイスの中での順番として使って開く。SPFM なども FTDI の同じ VID/PID を使うので、ほかの FTDI のデバイスをつなぐときは `description` か `serial` で書く。
+
+Windows では、RE1/RE4 を FTDI のドライバのまま使う (D2XX で開く)。ほかのプログラムが開いているデバイス (COM ポートとして開いているものを含む) は開けない。
 
 ### SPFM_TOWER / SPFM_LIGHT 固有フィールド
 

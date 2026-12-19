@@ -179,9 +179,10 @@ TEST_CASE("re1: padding bytes latch nothing")
     CHECK_FALSE(board.raceSeen);
 }
 
-// 1 バイトの間隔は AN232R-01 の 2 章 (クロックはボーレートの 16 倍) と libftdi の 4 倍から 1µs
+// 1 バイトの間隔は AN232R-01 の 2 章 (クロックはボーレートの 16 倍) と 62500 baud から 1µs
 TEST_CASE("re1: padding covers the requested time at 1 byte per microsecond")
 {
+    CHECK(static_cast<uint64_t>(hw::RE1_BITBANG_BAUD) * 16u * hw::RE1_BYTE_NS == 1000000000u);
     CHECK(RE1Controller::bytesToUs(1000) == 1000);
     for (unsigned us : { 0u, 1u, 12u, 72u, 999u }) {
         INFO("us " << us);

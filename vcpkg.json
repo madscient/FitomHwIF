@@ -3,7 +3,10 @@
   "name": "re1controller",
   "version": "1.0.0",
   "dependencies": [
-    "libftdi1",
+    {
+      "name": "libftdi1",
+      "platform": "!windows"
+    },
     "boost-asio",
     "boost-system",
     "catch2"

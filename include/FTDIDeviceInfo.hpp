@@ -6,38 +6,35 @@
  *
  * 使用例:
  *   auto list = hw::ftdiEnumerate();
- *   for (auto& d : list) {
- *       std::cout << d.description << " [" << d.serial << "]\n";
- *   }
+ *   hw::ftdiPrintDevices(list);
  *
- *   // シリアル番号で開く
+ *   // デスクリプションで開く
  *   hw::RE1Controller re1;
- *   re1.open("FT245R", "ABCD1234");
- *
- *   hw::RE4Controller ft;
- *   ft.open("FT2232H", "EFGH5678");
+ *   re1.openByDescription(list[0].description);
  */
 
 #include "HWControllerBase.hpp"
+#include "FtdiPort.hpp"
 
-#include <libusb-1.0/libusb.h>
-#include <ftdi.h>
+#include <cstdio>
 #include <string>
 #include <vector>
-#include <memory>
+
+#if !defined(_WIN32)
+#  include <libusb-1.0/libusb.h>
+#endif
 
 namespace hw {
 
 // ─── デバイス情報構造体 ──────────────────────────────────────────────────────
 
 struct FTDIDeviceInfo {
-    int         vid;
-    int         pid;
-    std::string manufacturer;
-    std::string description;
+    int         vid = 0;
+    int         pid = 0;
+    std::string manufacturer; ///< Windows (D2XX の一覧) では取れないので空
+    std::string description;  ///< 2 チャネルのチップは、Windows ではチャネルごとに並び、末尾にチャネルの文字が付く
     std::string serial;       ///< シリアル番号 (EEPROMに書き込まれていない場合は空)
-    uint8_t     usbBus;       ///< USBバス番号
-    uint8_t     usbAddr;      ///< USBデバイスアドレス
+    bool        opened = false; ///< Windows: ほかで開かれている。名前もシリアル番号も取れない
 };
 
 // ─── デバイス列挙 ────────────────────────────────────────────────────────────
@@ -52,6 +49,20 @@ struct FTDIDeviceInfo {
 inline std::vector<FTDIDeviceInfo> ftdiEnumerate(int vid = 0, int pid = 0) {
     std::vector<FTDIDeviceInfo> result;
 
+#if defined(_WIN32)
+    const auto& api = detail::d2xxApiOrThrow("ftdiEnumerate");
+    for (const auto& e : detail::d2xxList(api, "ftdiEnumerate")) {
+        FTDIDeviceInfo info;
+        info.vid         = static_cast<int>(e.id >> 16);
+        info.pid         = static_cast<int>(e.id & 0xFFFFu);
+        info.description = e.description;
+        info.serial      = e.serial;
+        info.opened      = e.opened;
+        // ほかで開かれている装置は VID/PID も返らないので、絞り込まずに残す
+        if (!e.opened && ((vid && info.vid != vid) || (pid && info.pid != pid))) continue;
+        result.push_back(std::move(info));
+    }
+#else
     ftdi_context* ctx = ftdi_new();
     if (!ctx) throw HWError("ftdiEnumerate: ftdi_new() failed");
 
@@ -73,7 +84,6 @@ inline std::vector<FTDIDeviceInfo> ftdiEnumerate(int vid = 0, int pid = 0) {
     for (ftdi_device_list* node = g.list; node; node = node->next) {
         FTDIDeviceInfo info{};
 
-        // Manufacturer / Description / Serial を取得
         int ret = ftdi_usb_get_strings(ctx, node->dev,
             manufacturer, sizeof(manufacturer),
             description,  sizeof(description),
@@ -85,20 +95,15 @@ inline std::vector<FTDIDeviceInfo> ftdiEnumerate(int vid = 0, int pid = 0) {
             info.serial       = serial;
         }
 
-        // VID / PID / USBバスアドレスを取得
-        libusb_device* dev = node->dev;
-        info.usbBus  = libusb_get_bus_number(dev);
-        info.usbAddr = libusb_get_device_address(dev);
-
-        // VID/PID は libusb から直接取得
         libusb_device_descriptor desc{};
-        if (libusb_get_device_descriptor(dev, &desc) == 0) {
+        if (libusb_get_device_descriptor(node->dev, &desc) == 0) {
             info.vid = desc.idVendor;
             info.pid = desc.idProduct;
         }
 
         result.push_back(std::move(info));
     }
+#endif
 
     return result;
 }
@@ -113,9 +118,12 @@ inline void ftdiPrintDevices(const std::vector<FTDIDeviceInfo>& devices) {
     }
     int i = 0;
     for (const auto& d : devices) {
-        std::printf("[%d] %04x:%04x  Bus=%03d Addr=%03d  %-20s  serial=\"%s\"\n",
-            i++, d.vid, d.pid, d.usbBus, d.usbAddr,
-            d.description.c_str(), d.serial.c_str());
+        if (d.opened) {
+            std::printf("[%d] (ほかで開かれている)\n", i++);
+            continue;
+        }
+        std::printf("[%d] %04x:%04x  %-20s  serial=\"%s\"\n",
+            i++, d.vid, d.pid, d.description.c_str(), d.serial.c_str());
     }
 }
 

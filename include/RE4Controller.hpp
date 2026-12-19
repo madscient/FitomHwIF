@@ -28,24 +28,11 @@
  */
 
 #include "HWControllerBase.hpp"
+#include "FtdiPort.hpp"
 
 #include <array>
 #include <chrono>
 #include <thread>
-
-// ftdi.h が取り込む libusb.h が windows.h を取り込む。ftdi.h は struct timeval を使うが、
-// WIN32_LEAN_AND_MEAN の windows.h はそれを定義しないので winsock2.h を先に取り込む
-#if defined(_WIN32)
-#  ifndef WIN32_LEAN_AND_MEAN
-#    define WIN32_LEAN_AND_MEAN
-#  endif
-#  ifndef NOMINMAX
-#    define NOMINMAX
-#  endif
-#  include <winsock2.h>
-#endif
-
-#include <ftdi.h>
 
 namespace hw {
 
@@ -73,63 +60,46 @@ static constexpr unsigned int RE4_IC_MIN_PULSE_US = 1000u;
 class RE4Controller final : public HWControllerBase {
 public:
 
-    RE4Controller() : ctx_(nullptr), isOpen_(false) {
-        ctx_ = ftdi_new();
-        if (!ctx_)
-            throw HWError("RE4Controller: ftdi_new() failed: out of memory");
-    }
+    RE4Controller() : port_("RE4Controller") {}
 
-    ~RE4Controller() override {
-        close();
-        if (ctx_) { ftdi_free(ctx_); ctx_ = nullptr; }
-    }
+    ~RE4Controller() override { close(); }
 
-    RE4Controller(RE4Controller&& o) noexcept
-        : ctx_(o.ctx_), isOpen_(o.isOpen_)
-    { o.ctx_ = nullptr; o.isOpen_ = false; }
+    RE4Controller(RE4Controller&& o) noexcept : port_(std::move(o.port_)) {}
 
     /** @brief VID/PID で開く (同種のデバイスが 1 台のとき) */
     void open(int vid = RE4_VID, int pid = RE4_PID) {
-        if (isOpen_) return;
-        openDevice([&] { return ftdi_usb_open_desc_index(ctx_, vid, pid, nullptr, nullptr, 0); });
+        openDevice(vid, pid, FtdiSelector{});
     }
 
-    /** @brief EEPROM のデスクリプションで開く */
+    /** @brief EEPROM のデスクリプションで開く (完全一致。チャネルの文字は付けない) */
     void openByDescription(const std::string& description,
                            int vid = RE4_VID, int pid = RE4_PID) {
-        if (isOpen_) return;
-        openDevice([&] { return ftdi_usb_open_desc(ctx_, vid, pid, description.c_str(), nullptr); });
+        FtdiSelector sel;
+        sel.description = description;
+        openDevice(vid, pid, sel);
     }
 
-    /** @brief シリアル番号で開く */
+    /** @brief シリアル番号で開く (チャネルの文字は付けない) */
     void openBySerial(const std::string& serial,
                       int vid = RE4_VID, int pid = RE4_PID) {
-        if (isOpen_) return;
-        openDevice([&] { return ftdi_usb_open_desc(ctx_, vid, pid, nullptr, serial.c_str()); });
+        FtdiSelector sel;
+        sel.serial = serial;
+        openDevice(vid, pid, sel);
     }
 
     /** @brief 同じ VID/PID の中での順番 (0 始まり) で開く */
     void openByIndex(unsigned int index,
                      int vid = RE4_VID, int pid = RE4_PID) {
-        if (isOpen_) return;
-        openDevice([&] { return ftdi_usb_open_desc_index(ctx_, vid, pid, nullptr, nullptr, index); });
-    }
-
-    /** @brief USB のバス番号とデバイスアドレスで開く */
-    void openByBusAddr(uint8_t bus, uint8_t addr) {
-        if (isOpen_) return;
-        openDevice([&] { return ftdi_usb_open_bus_addr(ctx_, bus, addr); });
+        FtdiSelector sel;
+        sel.index = index;
+        openDevice(vid, pid, sel);
     }
 
     // MCU モードのまま閉じる。モードを戻すと BC3 (/WR) などがシリアルの役目に戻り、チップに余計な
     // 書き込みが入りうるため
-    void close() noexcept {
-        if (!isOpen_) return;
-        if (ctx_) ftdi_usb_close(ctx_);
-        isOpen_ = false;
-    }
+    void close() noexcept { port_.close(); }
 
-    [[nodiscard]] bool isOpen() const noexcept override { return isOpen_; }
+    [[nodiscard]] bool isOpen() const noexcept override { return port_.isOpen(); }
 
     /** @note a_high は使わない */
     void write(uint8_t slot, uint8_t addr, uint8_t data,
@@ -172,28 +142,24 @@ public:
 
 private:
 
-    template <class OpenFn>
-    void openDevice(OpenFn openFn) {
-        if (ftdi_set_interface(ctx_, INTERFACE_A) < 0)
-            fail("set_interface");
-        if (openFn() < 0)
-            fail("open");
+    void openDevice(int vid, int pid, const FtdiSelector& sel) {
+        if (port_.isOpen()) return;
+        port_.open(vid, pid, FtdiChannel::A, sel);
         try {
             configure();
         } catch (...) {
-            ftdi_usb_close(ctx_);
+            port_.close();
             throw;
         }
-        isOpen_ = true;
     }
 
     // 手順は AN_108 の 1 章 (MCU モードに入る前にフロー制御を設定する) と 3.1 節 (不正なコマンドへの応答)
     void configure() {
-        if (ftdi_usb_reset(ctx_) < 0)                          fail("usb_reset");
-        if (ftdi_tcioflush(ctx_) < 0)                          fail("tcioflush");
-        if (ftdi_setflowctrl(ctx_, SIO_RTS_CTS_HS) < 0)        fail("setflowctrl");
-        if (ftdi_set_bitmode(ctx_, 0x00, BITMODE_RESET) < 0)   fail("set_bitmode(RESET)");
-        if (ftdi_set_bitmode(ctx_, 0x00, BITMODE_MCU) < 0)     fail("set_bitmode(MCU)");
+        port_.resetDevice();
+        port_.purge();
+        port_.setFlowRtsCts();
+        port_.setBitMode(0x00, FTDI_MODE_RESET);
+        port_.setBitMode(0x00, FTDI_MODE_MCU_HOST);
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
         verifyCommandProcessor();
         send(icCommand(true), "init");
@@ -207,11 +173,10 @@ private:
         send(probe, "probe");
 
         uint8_t reply[2] = {};
-        int got = 0;
+        std::size_t got = 0;
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
         while (got < 2 && std::chrono::steady_clock::now() < deadline) {
-            const int r = ftdi_read_data(ctx_, reply + got, 2 - got);
-            if (r < 0) fail("probe read");
+            const std::size_t r = port_.read(reply + got, 2 - got, "probe read");
             got += r;
             if (r == 0) std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
@@ -221,23 +186,14 @@ private:
 
     template <std::size_t N>
     void send(const std::array<uint8_t, N>& bytes, const char* label) {
-        const int ret = ftdi_write_data(ctx_, bytes.data(), static_cast<int>(N));
-        if (ret < 0)                       fail(label);
-        if (ret != static_cast<int>(N))
-            throw HWError(std::string("RE4Controller: ") + label + ": incomplete write");
-    }
-
-    [[noreturn]] void fail(const char* label) const {
-        const char* s = ftdi_get_error_string(ctx_);
-        throw HWError(std::string("RE4Controller: ") + label + " failed: " + (s ? s : "(unknown)"));
+        port_.write(bytes.data(), N, label);
     }
 
     void assertOpen() const {
-        if (!isOpen_) throw HWError("RE4Controller: device is not open");
+        if (!port_.isOpen()) throw HWError("RE4Controller: device is not open");
     }
 
-    ftdi_context* ctx_;
-    bool          isOpen_;
+    FtdiPort port_;
 };
 
 } // namespace hw

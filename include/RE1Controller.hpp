@@ -29,23 +29,10 @@
  */
 
 #include "HWControllerBase.hpp"
+#include "FtdiPort.hpp"
 
 #include <array>
 #include <vector>
-
-// ftdi.h が取り込む libusb.h が windows.h を取り込む。ftdi.h は struct timeval を使うが、
-// WIN32_LEAN_AND_MEAN の windows.h はそれを定義しないので winsock2.h を先に取り込む
-#if defined(_WIN32)
-#  ifndef WIN32_LEAN_AND_MEAN
-#    define WIN32_LEAN_AND_MEAN
-#  endif
-#  ifndef NOMINMAX
-#    define NOMINMAX
-#  endif
-#  include <winsock2.h>
-#endif
-
-#include <ftdi.h>
 
 namespace hw {
 
@@ -67,10 +54,9 @@ static constexpr uint8_t RE1_CTRL_BSEL = 0x8u;
 static constexpr uint8_t RE1_CTRL_IDLE = 0xFu;
 
 // 1 バイトがピンに出る間隔。AN232R-01 (Version 2.03) の 2 章: 非同期ビットバングのクロックは
-// 設定したボーレートの 16 倍。libftdi はビットバングのとき指定の値を 4 倍してからボーレートを決める
-// (libftdi 1.5 の ftdi_set_baudrate) ので、15625 を渡すと 62500 baud、1,000,000 バイト/秒になる。
-// 1µs あれば、/WR の幅 (2 バイト) は資料を見たチップの最小 380ns を満たす
-static constexpr int      RE1_BITBANG_BAUD = 15625;
+// 設定したボーレートの 16 倍なので、62500 baud で 1,000,000 バイト/秒になる (62500 の分周比は
+// 48 ちょうどで誤差が無い)。1µs あれば、/WR の幅 (2 バイト) は資料を見たチップの最小 380ns を満たす
+static constexpr int      RE1_BITBANG_BAUD = 62500;
 static constexpr uint64_t RE1_BYTE_NS      = 1000u;
 
 // /IC の幅の下限。RE4_IC_MIN_PULSE_US と同じ根拠 (YM2608 の 24µs ほか) で、リセットは初期化の
@@ -82,62 +68,46 @@ static constexpr unsigned int RE1_IC_MIN_PULSE_US = 1000u;
 class RE1Controller final : public HWControllerBase {
 public:
 
-    RE1Controller() : ctx_(nullptr), isOpen_(false) {
-        ctx_ = ftdi_new();
-        if (!ctx_)
-            throw HWError("RE1Controller: ftdi_new() failed: out of memory");
-    }
+    RE1Controller() : port_("RE1Controller") {}
 
-    ~RE1Controller() override {
-        close();
-        if (ctx_) { ftdi_free(ctx_); ctx_ = nullptr; }
-    }
+    ~RE1Controller() override { close(); }
 
     RE1Controller(RE1Controller&& o) noexcept
-        : ctx_(o.ctx_), isOpen_(o.isOpen_), bytesSent_(o.bytesSent_)
-    { o.ctx_ = nullptr; o.isOpen_ = false; }
+        : port_(std::move(o.port_)), bytesSent_(o.bytesSent_) {}
 
     /** @brief VID/PID で開く (同種のデバイスが 1 台のとき) */
     void open(int vid = RE1_VID, int pid = RE1_PID) {
-        if (isOpen_) return;
-        openDevice([&] { return ftdi_usb_open_desc_index(ctx_, vid, pid, nullptr, nullptr, 0); });
+        openDevice(vid, pid, FtdiSelector{});
     }
 
-    /** @brief EEPROM のデスクリプションで開く (前方一致) */
+    /** @brief EEPROM のデスクリプションで開く (完全一致) */
     void openByDescription(const std::string& description,
                            int vid = RE1_VID, int pid = RE1_PID) {
-        if (isOpen_) return;
-        openDevice([&] { return ftdi_usb_open_desc(ctx_, vid, pid, description.c_str(), nullptr); });
+        FtdiSelector sel;
+        sel.description = description;
+        openDevice(vid, pid, sel);
     }
 
     /** @brief シリアル番号で開く */
     void openBySerial(const std::string& serial,
                       int vid = RE1_VID, int pid = RE1_PID) {
-        if (isOpen_) return;
-        openDevice([&] { return ftdi_usb_open_desc(ctx_, vid, pid, nullptr, serial.c_str()); });
+        FtdiSelector sel;
+        sel.serial = serial;
+        openDevice(vid, pid, sel);
     }
 
     /** @brief 同じ VID/PID の中での順番 (0 始まり) で開く */
     void openByIndex(unsigned int index,
                      int vid = RE1_VID, int pid = RE1_PID) {
-        if (isOpen_) return;
-        openDevice([&] { return ftdi_usb_open_desc_index(ctx_, vid, pid, nullptr, nullptr, index); });
-    }
-
-    /** @brief USB のバス番号とデバイスアドレスで開く */
-    void openByBusAddr(uint8_t bus, uint8_t addr) {
-        if (isOpen_) return;
-        openDevice([&] { return ftdi_usb_open_bus_addr(ctx_, bus, addr); });
+        FtdiSelector sel;
+        sel.index = index;
+        openDevice(vid, pid, sel);
     }
 
     // ビットバングのまま閉じる。ピンは最後の値 (クロックは High、制御は /WR・/IC・/BSEL とも High) を保つ
-    void close() noexcept {
-        if (!isOpen_) return;
-        if (ctx_) ftdi_usb_close(ctx_);
-        isOpen_ = false;
-    }
+    void close() noexcept { port_.close(); }
 
-    [[nodiscard]] bool isOpen() const noexcept override { return isOpen_; }
+    [[nodiscard]] bool isOpen() const noexcept override { return port_.isOpen(); }
 
     /** @note a_high は使わない */
     void write(uint8_t slot, uint8_t addr, uint8_t data,
@@ -227,49 +197,39 @@ public:
 
 private:
 
-    template <class OpenFn>
-    void openDevice(OpenFn openFn) {
-        if (openFn() < 0)
-            fail("open");
+    void openDevice(int vid, int pid, const FtdiSelector& sel) {
+        if (port_.isOpen()) return;
+        port_.open(vid, pid, FtdiChannel::Single, sel);
         try {
             configure();
         } catch (...) {
-            ftdi_usb_close(ctx_);
+            port_.close();
             throw;
         }
-        isOpen_ = true;
     }
 
-    // ボーレートはビットバングに入った後で決める。libftdi が 4 倍するのはビットバングの間だけ
+    // ボーレートはビットバングに入った後で決める。libftdi の裏側がボーレートを読み替えるのは
+    // ビットバングの間だけ (FtdiPort::setBitbangBaud)
     void configure() {
-        if (ftdi_set_bitmode(ctx_, 0x00, BITMODE_RESET) < 0)   fail("set_bitmode(RESET)");
-        if (ftdi_tcioflush(ctx_) < 0)                          fail("tcioflush");
-        if (ftdi_set_bitmode(ctx_, 0xFF, BITMODE_BITBANG) < 0) fail("set_bitmode(BITBANG)");
-        if (ftdi_set_baudrate(ctx_, RE1_BITBANG_BAUD) < 0)     fail("set_baudrate");
+        port_.setBitMode(0x00, FTDI_MODE_RESET);
+        port_.purge();
+        port_.setBitMode(0xFF, FTDI_MODE_ASYNC_BITBANG);
+        port_.setBitbangBaud(RE1_BITBANG_BAUD);
         const auto idle = idleSequence();
         send(idle.data(), idle.size(), "init");
     }
 
     void send(const uint8_t* bytes, std::size_t len, const char* label) {
-        const int ret = ftdi_write_data(ctx_, bytes, static_cast<int>(len));
-        if (ret < 0)                         fail(label);
-        if (ret != static_cast<int>(len))
-            throw HWError(std::string("RE1Controller: ") + label + ": incomplete write");
+        port_.write(bytes, len, label);
         bytesSent_ += len;
     }
 
-    [[noreturn]] void fail(const char* label) const {
-        const char* s = ftdi_get_error_string(ctx_);
-        throw HWError(std::string("RE1Controller: ") + label + " failed: " + (s ? s : "(unknown)"));
-    }
-
     void assertOpen() const {
-        if (!isOpen_) throw HWError("RE1Controller: device is not open");
+        if (!port_.isOpen()) throw HWError("RE1Controller: device is not open");
     }
 
-    ftdi_context* ctx_;
-    bool          isOpen_;
-    uint64_t      bytesSent_ = 0;
+    FtdiPort port_;
+    uint64_t bytesSent_ = 0;
 };
 
 } // namespace hw

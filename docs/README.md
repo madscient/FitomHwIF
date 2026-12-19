@@ -57,6 +57,7 @@ FitomHwIF/
 │   ├── RE1Controller.hpp           # FT245R (RE1MB00GS) コントローラ
 │   ├── RE4Controller.hpp           # FT2232D HBE (RE4) コントローラ
 │   ├── SPFMController.hpp          # SPFM Tower / SPFM Light コントローラ
+│   ├── FtdiPort.hpp                # RE1 / RE4 の FTDI の口 (Windows は D2XX、ほかは libftdi1)
 │   ├── FTDIDeviceInfo.hpp          # FTDIデバイス列挙ユーティリティ
 │   ├── AdpcmLoader.hpp             # ADPCM メモリローダー (PCM カタログ連携)
 │   ├── ChipWaits.hpp               # チップの書き込みの後の待ち
@@ -94,10 +95,16 @@ FitomHwIF/
 
 | ライブラリ | 用途 | 取得方法 |
 |---|---|---|
-| libftdi1 | RE1 / RE4 の USB 通信 | vcpkg / apt / brew |
+| FTDI D2XX (`ftd2xx.h`) | RE1 / RE4 の USB 通信 (Windows) | FTDI の公式サイトの D2XX ドライバのパッケージ (Windows 用の zip) |
+| libftdi1 | RE1 / RE4 の USB 通信 (Linux / macOS) | apt / brew |
 | Boost.Asio | SPFM 系のシリアル通信 | vcpkg / apt / brew |
 | nlohmann/json | プロファイル・JSON パラメータ解析 | git submodule (`extern/nlohmann_json`) |
 | Catch2 3 | 試験 (無ければ試験を組まない) | vcpkg / apt |
+
+Windows では、ビルドに D2XX のパッケージの `ftd2xx.h` だけを使い、`ftd2xx.lib` はリンクしない。
+`ftd2xx.dll` は RE1 / RE4 を開くときに読み込む。FTDI のドライバを入れると `ftd2xx.dll` も入る。
+RE1 / RE4 の装置には FTDI のドライバを付けたまま使う。WinUSB などに替えると、D2XX から開けない。
+RE1 / RE4 を使わないなら、実行時に `ftd2xx.dll` は要らない。
 
 ---
 
@@ -119,9 +126,12 @@ git submodule update --init
 
 ```powershell
 cmake -B build -G "Visual Studio 17 2022" `
-      -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake
+      -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake `
+      -DFTD2XX_DIR=<D2XX のパッケージを展開したディレクトリ>
 cmake --build build
 ```
+
+`FTD2XX_DIR` は `ftd2xx.h` のあるディレクトリ。環境変数 `FTD2XX_DIR` に置いてもよい (プリセットはこちらを使う)。
 
 プリセットを使う場合:
 

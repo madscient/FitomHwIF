@@ -147,6 +147,7 @@ FMEngineTest の `40a85ed` に写してある（中身は同じ。移した先�
       libftdi はビットバングのとき指定の値を 4 倍してからボーレートを決める（libftdi 1.5 の `ftdi_set_baudrate`）。
       15625 を渡して 62500 baud、1,000,000 バイト/秒。62500 baud の分周比は 48 ちょうどで、誤差が無い。AN232R-01 は 1MBaud 未満を
       勧める（WR# のストローブの都合。RE1 では WR# を使わない）
+      → 2026-12-19 に、Windows の口を D2XX に移し、62500 を直接渡すようにした（分周比は同じ 48。「RE1・RE4 の FTDI の口」）
   - 決めたこと：
     - 1 回のバスの書き込みは 16 バイト。A0〜A3 → /EXSEL0〜3（IC7）、D0〜D3 → D4〜D7（IC3）を詰め、/BSEL を下げ、
       /WR を下げて上げ、/BSEL を上げる（IC2）。どのラッチも「データを置いて CLK を Low」「データはそのままで CLK を High」の
@@ -2634,3 +2635,82 @@ bit3-2・1Ch・1Eh・30h の bit1-0 の書き込みを許す。15h が 3 のと�
   倍率は「DT2 multiplier × (MUL + FT / 16)」（MUL = 0 は 0.5）、DT2 の表から FT の刻みの 2 列を外して小見出しを「DT2 multiplier」に、
   固定周波数は「2^DT1 × (ML × 16 + FT)」（ML = 0 は 0.5、φM = 3.579545MHz のとき）。式に † を付けた。利用者の情報：元の式は
   TX81Z の設定画面を見ながら作ったので、ファームの変換が混じっていた可能性がある
+
+---
+
+## RE1・RE4 の FTDI の口（Windows は D2XX）
+
+### 目的
+
+Windows で、RE1・RE4 を FTDI の標準のドライバのまま開けるようにする。RE1 のマザーを実機で初めて開く準備。
+
+出所：利用者の依頼（2026-12-19 のチャット）「RE1のテストを始めたい」。スロット 0 に YM3812、スロット 1 に Y8950
+（RE1-EXT400 の CN3・CN4。マザーの CN1 は空）、マザーのクロックは 3.579545MHz。
+
+### 分かったこと（2026-12-19）
+
+- RE1 のマザーの FT245R（EEPROM のデスクリプション "RE:birth MB1.3"）と SPFM は、どちらも VID:PID が 0403:6001 で、
+  FTDI の標準のドライバ（FTDIBUS と VCP）が付いていた（確認済み：OS の装置の一覧）
+- libusb 1.0.30 の Windows の裏側が開けるのは、WinUSB・libusbK・libusb0 の付いた装置だけ（未検証：vcpkg の libusb のソースの
+  `windows_winusb.c` の `winusbx_driver_names` と、対応外のドライバの裏側の `open` が NULL であることを読んだ。走らせていない）。
+  libftdi の `RE1Controller` は、標準のドライバの RE1 を開けない見込みだった
+- libftdi 1.5 の `ftdi_usb_open_desc_index` は、同じ VID:PID の装置を順に `libusb_open` し、1 台でも開けないとその場で -4 を
+  返す（未検証：ソースの読解）。RE1 だけを WinUSB に替えても、標準のドライバの SPFM が先に並べば開けない
+- libftdi のデスクリプションとシリアル番号の照合は `strncmp(…, 256)` の完全一致（未検証：ソースの読解）。`RE1Controller` の
+  コメントと `docs/profile-reference.md` の「前方一致」は誤りだった。直した
+
+### 決めたこと
+
+1. **Windows の RE1・RE4 の口を FTDI の D2XX にする**（利用者の選択、2026-12-19。もう一方の案は見送った案の 1）。ほかの OS は
+   libftdi1 のまま。口は `include/FtdiPort.hpp` の `hw::FtdiPort` にまとめ、`RE1Controller`・`RE4Controller`・`ftdiEnumerate` が使う。
+   前提：Windows で RE:Birth を使う人が、FTDI の標準のドライバのまま使っていること（SCCI など、D2XX を使うソフトと同じ）
+2. **`ftd2xx.dll` はリンクせず、初めて開くときに `LoadLibraryW` で読み込む。** 関数の型は SDK の `ftd2xx.h` から `decltype` で
+   取る（私の判断）。理由：FTDI のドライバの無いマシン（MGA だけを使う人）でも `fitom_hw.dll` を読み込めるように。ビルドには
+   `ftd2xx.h` だけが要る（CMake の `FTD2XX_DIR` か、同じ名前の環境変数）。前提：FTDI のドライバが System32 に `ftd2xx.dll` を
+   入れること（確認済み：このマシンの System32 の `ftd2xx.dll` が、ドライバのパッケージ 2.12.36.20 の 64 ビットの DLL と同じ大きさ）
+3. **装置は D2XX の一覧（`FT_GetDeviceInfoList`）から自前で選び、Location ID で開く**（Location ID が無ければシリアル番号）。
+   プロファイルの意味（description > serial > index、完全一致、index は同じ VID/PID の中の順番）は変えない。ほかのプロセスが
+   開いている装置は、D2XX が名前を返さない（`ftd2xx.h` の `FT_GetDeviceInfoList` の注記）ので、どの選び方でも選ばない。
+   見つからないときの例外のメッセージに、同じ VID/PID で見えた装置と、ほかで開かれている装置の数を入れる。
+   RE4（FT2232D）は、D2XX の一覧にチャネルごとに並ぶので、チャネル A の行を選ぶ：シリアル番号の末尾の A（`ftd2xx.h` の
+   シリアル番号の長さの注記）か、デスクリプションの末尾の " A"（推測：D2XX の慣習の私の記憶。資料では確かめていない）
+4. **ボーレートは、チップの分周が libftdi のときと同じになる値にする。** D2XX には 62500 を渡す（libftdi には 15625 を渡し、
+   libftdi がビットバングの間 4 倍していた。未検証：libftdi 1.5 の `ftdi_set_baudrate` の読解）。どちらも分周比は 48。ピンに
+   出る速さ（1µs/バイト）の見込みは変わらない（AN232R-01 の 16 倍の読みのまま。未検証）
+5. **`openByBusAddr` と、`FTDIDeviceInfo` のバス番号・アドレスを外した。** D2XX は返さない。プラグインは使っていなかった
+6. **`vcpkg.json` の libftdi1 は `!windows`。** Windows の成果物から `ftdi1.dll`・`libusb-1.0.dll` が無くなる
+
+### 見送った案
+
+1. **RE1 のドライバを WinUSB に替え、libftdi のまま使う。** 見送った理由：利用者が D2XX を選んだ。替えている間は、SCCI など
+   D2XX を使うソフトから RE1 を使えない。libftdi 1.5 は同じ VID:PID の開けない装置に当たると止まる（分かったことの 3 つ目）ので、
+   SPFM を抜くか、プラグインの開き方を直す必要もあった
+2. **SDK の `ftd2xx.lib` をリンクする（遅延読み込みを含む）。** 見送った理由：決めたことの 2
+
+### 確かめたこと（2026-12-19）
+
+- 試験 87 件が通る（確認済み：VS2026 の Release、`ctest`）。足した試験：`tests/test_ftdiport.cpp`（D2XX の一覧からの選び方。
+  RE1 の前に同じ VID:PID の SPFM が並ぶ形を含む）と、`tests/test_re1.cpp` のボーレートと 1µs/バイトの整合
+- 判別力：6 通りの改変（ほかで開かれた行も選ぶ、チャネル A の文字を足さない、index で B も数える、VID/PID を見ない、前方一致、
+  15625 に戻す）が、それぞれ狙った試験で落ちる（確認済み）
+- 新しい `fitom_hw.dll` は、取り込み表に `ftdi1.dll` も `ftd2xx.dll` も持たない（確認済み：dumpbin の `/dependents`）
+- 実機の RE1 のマザー：`HWPlugin_Init`（RE1、description "RE:birth MB1.3"、スロット 0 に `RE1-YM3812_3526`）・`HWPlugin_Open`・
+  `HWPlugin_Reset`（1000µs）が HW_OK（確認済み：1 回。FMEngineTest の `dev/hwtest/plugreset.py`）。SPFM はほかのプロセスが
+  COM ポートとして開いていて、その中で RE1 を選べた。バスの書き込みがチップに届くかは、ここでは確かめていない
+- 未検証：Linux の libftdi の経路（組んでいない）。RE4 の D2XX の経路（RE4 の実機で開いていない。チャネル A の選び方は
+  推測を含む）。`ftd2xx.dll` の無いマシンで、RE1・RE4 を開くと例外になり、ほかのインターフェースは動くこと
+
+### 残りの作業
+
+- RE1 のマザーの YM3812（スロット 0）と Y8950（スロット 1）を鳴らして録る（FMEngineTest の `dev/hwtest/`。`mkhw.py` に
+  `--interface RE1` を足した）
+- 共有の `build/` を組み直す。2026-12-19 は、ほかのセッションが `build/Release/fitom_hw.dll` を読み込んで実機を鳴らしていたので、
+  `build/d2xx` で組んだ。`build/` は新しい `CMakeLists.txt` で構成し直してあるが、DLL のリンクは読み込まれていて失敗し、
+  `build/Release` の DLL は 2026-12-12 の版のまま
+
+### 経緯
+
+- 2026-12-19：利用者の依頼で RE1 の試験の準備を始めた。RE1 は実機で動かした実績が無い（利用者の情報。この文書の記録とも合う）。
+  RE1 に FTDI の標準のドライバが付いていて libftdi から開けない見込みと、SPFM が同じ VID:PID であることを示し、WinUSB に替える案と
+  D2XX に移す案を並べた。利用者が D2XX を選び、SDK の場所を渡した。決めたことの 1〜6 を実装し、RE1 を開いてリセットするまでを
+  実機で通した

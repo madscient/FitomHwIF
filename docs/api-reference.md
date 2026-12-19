@@ -76,14 +76,14 @@ virtual void writeBlock(uint8_t slot, uint8_t startAddr,
 ### `hw::RE1Controller`
 
 **ヘッダ:** `RE1Controller.hpp`  
-**依存:** libftdi1  
+**依存:** Windows は FTDI D2XX (`ftd2xx.h`。実行時に `ftd2xx.dll`)、ほかは libftdi1 (`FtdiPort.hpp` 経由)  
 **対象ハードウェア:** RE1MB00GS / RE1-EXT400 (FT245R)
 
 `HWControllerBase` を継承。コピー不可、ムーブ可。
 
 #### ピン接続
 
-FT245R を非同期ビットバングモード (`BITMODE_BITBANG`、8 本とも出力) で使う。D0-D7 は 3 つの 74HC574 につながる。
+FT245R を非同期ビットバングモード (8 本とも出力) で使う。D0-D7 は 3 つの 74HC574 につながる。
 
 | ピン | RE1 での役目 |
 |---|---|
@@ -105,7 +105,8 @@ RE1-EXT400 はこれをデコードして各スロットのモジュールを選
 ```cpp
 RE1Controller();
 ```
-コンテキストを初期化する。デバイスはまだオープンしない。
+デバイスはまだオープンしない。Windows では、`ftd2xx.dll` はオープンするときに読み込む。読み込めなければオープンが
+`hw::HWError` を投げる。
 
 ```cpp
 void open(int vid = 0x0403, int pid = 0x6001);
@@ -116,7 +117,7 @@ VID/PID でデバイスをオープンする。同種デバイスが 1 台のみ
 void openByDescription(const std::string& description,
                        int vid = 0x0403, int pid = 0x6001);
 ```
-EEPROM に書き込まれたデスクリプション文字列 (前方一致) でデバイスを識別してオープンする。
+EEPROM に書き込まれたデスクリプション文字列 (完全一致) でデバイスを識別してオープンする。
 
 ```cpp
 void openBySerial(const std::string& serial,
@@ -128,12 +129,12 @@ void openBySerial(const std::string& serial,
 void openByIndex(unsigned int index,
                  int vid = 0x0403, int pid = 0x6001);
 ```
-接続順インデックス (0始まり) でオープンする。シリアル番号未設定時に使用する。接続順は USB 抜き差しで変わる点に注意。
+同じ VID/PID のデバイスの中での順番 (0始まり) でオープンする。シリアル番号未設定時に使用する。順番は USB 抜き差しで変わる点に注意。
+FT232R を使う SPFM なども同じ VID/PID なので、ほかの FTDI のデバイスがつながっているときは使わない。
 
-```cpp
-void openByBusAddr(uint8_t bus, uint8_t addr);
-```
-USB バス番号とデバイスアドレスでオープンする。`hw::ftdiEnumerate()` で確認した値を使用する。物理ポートを固定して運用する場合に適している。
+Windows では、ほかのプログラムが開いているデバイス (COM ポートとして開いているものを含む) は、デスクリプションでも
+シリアル番号でも見つからず、順番にも数えない。見つからないときの `hw::HWError` のメッセージに、同じ VID/PID で
+見えたデバイスのデスクリプションとシリアル番号と、ほかで開かれているデバイスの数が入る。
 
 ```cpp
 void close() noexcept;
@@ -145,14 +146,14 @@ void close() noexcept;
 ### `hw::RE4Controller`
 
 **ヘッダ:** `RE4Controller.hpp`  
-**依存:** libftdi1  
+**依存:** Windows は FTDI D2XX (`ftd2xx.h`。実行時に `ftd2xx.dll`)、ほかは libftdi1 (`FtdiPort.hpp` 経由)  
 **対象ハードウェア:** RE4 (FT2232D)
 
 `HWControllerBase` を継承。コピー不可、ムーブ可。
 
 #### ピン接続
 
-FT2232D を MCU Host Bus Emulation モード (`BITMODE_MCU`) で使う。このモードは両方のチャンネルのピンを使い、
+FT2232D を MCU Host Bus Emulation モードで使う。このモードは両方のチャンネルのピンを使い、
 コマンドはチャンネル A で受ける。
 
 | ピン | MCU モードでの役目 | RE4 での信号 |
@@ -172,7 +173,9 @@ FT2232D を MCU Host Bus Emulation モード (`BITMODE_MCU`) で使う。この�
 
 #### メンバ関数
 
-`RE1Controller` と同一のシグネチャで `open()` / `openByDescription()` / `openBySerial()` / `openByIndex()` / `openByBusAddr()` / `close()` を提供する。デフォルト VID/PID は `0x0403` / `0x6010`。
+`RE1Controller` と同一のシグネチャで `open()` / `openByDescription()` / `openBySerial()` / `openByIndex()` / `close()` を提供する。デフォルト VID/PID は `0x0403` / `0x6010`。
+デスクリプションとシリアル番号は EEPROM に書いたもの (チャンネルの文字を付けない) を渡す。Windows の D2XX はチャンネルごとに
+デバイスを並べ、シリアル番号の末尾にチャンネルの文字 (A、B) を付ける。`RE4Controller` はチャンネル A を選ぶ。
 
 ---
 
@@ -493,17 +496,16 @@ MemoryPath memoryPath(const std::string& ifType, const std::string& chip, const 
 ### `hw::FTDIDeviceInfo` と `hw::ftdiEnumerate()`
 
 **ヘッダ:** `FTDIDeviceInfo.hpp`  
-**依存:** libftdi1、libusb-1.0
+**依存:** Windows は FTDI D2XX (`ftd2xx.h`。実行時に `ftd2xx.dll`)、ほかは libftdi1、libusb-1.0
 
 ```cpp
 struct FTDIDeviceInfo {
     int         vid;
     int         pid;
-    std::string manufacturer;
+    std::string manufacturer; // Windows では空
     std::string description;
-    std::string serial;    // EEPROM 未設定の場合は空
-    uint8_t     usbBus;
-    uint8_t     usbAddr;
+    std::string serial;       // EEPROM 未設定の場合は空
+    bool        opened;       // Windows: ほかのプログラムが開いている
 };
 
 std::vector<FTDIDeviceInfo> ftdiEnumerate(int vid = 0, int pid = 0);
@@ -512,14 +514,17 @@ void ftdiPrintDevices(const std::vector<FTDIDeviceInfo>& devices);
 
 接続中の FTDI デバイスを列挙する。`vid` / `pid` で絞り込める (0 = すべて)。`ftdiPrintDevices()` はデバッグ用の標準出力への一覧表示。
 
+Windows では D2XX の一覧から作る。2 チャンネルのチップはチャンネルごとに並び、シリアル番号の末尾にチャンネルの文字が付く。
+ほかのプログラムが開いているデバイスは `opened` だけが立ち、VID/PID・デスクリプション・シリアル番号は取れない
+(`vid` / `pid` で絞り込んでも残る)。
+
 **使用例:**
 ```cpp
 #include "FTDIDeviceInfo.hpp"
 
 auto devices = hw::ftdiEnumerate();
 hw::ftdiPrintDevices(devices);
-// [0] 0403:6001  Bus=001 Addr=003  FT245R USB FIFO     serial="ABCD1234"
-// [1] 0403:6010  Bus=001 Addr=005  FT2232H MiniModule  serial="EFGH5678"
+// [0] 0403:6001  FT245R USB FIFO       serial="ABCD1234"
 
 hw::RE1Controller re1;
 re1.openBySerial(devices[0].serial);

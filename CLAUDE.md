@@ -85,6 +85,7 @@ FitomHwIF/
 │   ├── RE1Controller.hpp           # FT245R (RE1MB00GS) コントローラ (hw::RE1Controller)
 │   ├── RE4Controller.hpp           # FT2232D HBE (RE4) コントローラ (hw::RE4Controller)
 │   ├── SPFMController.hpp          # SPFM Tower/Light (hw::SPFMTower, hw::SPFMLight, hw::SPFMBase)
+│   ├── FtdiPort.hpp                # RE1・RE4 の FTDI の口 (hw::FtdiPort)。Windows は D2XX (ftd2xx.dll を実行時に読む)、ほかは libftdi1
 │   ├── FTDIDeviceInfo.hpp          # FTDI デバイス列挙 (hw::ftdiEnumerate, hw::FTDIDeviceInfo)
 │   ├── AdpcmLoader.hpp             # ADPCM メモリローダー (hw::loadAdpcmDelta 等)
 │   ├── ChipWaits.hpp               # チップの書き込みの後の待ち (hw::ChipWaitCatalog, hw::ChipWaitTable)
@@ -130,7 +131,8 @@ FitomHwIF/
 
 | ライブラリ | 取得方法 |
 |---|---|
-| libftdi1 | `vcpkg install libftdi1` / `apt install libftdi1-dev` |
+| FTDI D2XX の `ftd2xx.h` (Windows) | FTDI の D2XX ドライバのパッケージ。展開したディレクトリを `-DFTD2XX_DIR` か環境変数 `FTD2XX_DIR` で渡す。`ftd2xx.dll` はリンクせず、RE1・RE4 を開くときに読み込む |
+| libftdi1 (Linux・macOS) | `apt install libftdi1-dev`。Windows では使わない (`vcpkg.json` で `!windows`) |
 | Boost.Asio, Boost.System | `vcpkg install boost-asio boost-system` / `apt install libboost-dev` |
 | nlohmann/json | `git submodule update --init` (extern/nlohmann_json) |
 | Catch2 3 | `vcpkg.json` に入っている。無ければ試験を組まない |
@@ -155,9 +157,14 @@ cmake --build --preset linux-system
 
 ```powershell
 cmake -B build -G "Visual Studio 17 2022" `
-      -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake
+      -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake `
+      -DFTD2XX_DIR=<D2XX のパッケージを展開したディレクトリ>
 cmake --build build
 ```
+
+`build/Release/fitom_hw.dll` は、ほかのリポジトリのセッション (FMEngineTest の `mkhw.py` など) が
+そのまま読み込んで実機を鳴らしていることがある。組み直す前に、読み込んでいるプロセスが無いかを見る。いるなら別の
+ディレクトリ (`build/` の下なら git の対象外) で組む。
 
 ### ビルド成果物
 
@@ -395,6 +402,10 @@ FITOM_X はチップのメモリに波形を書かない (FITOM_X の `core/src/
 - `RE1Controller` は RE1-MB00(GS) Rev.1.3 と RE1-EXT400 Rev.1.2 の回路図、FT245RN のデータシートと AN232R-01 に照らして書いた。
   試験は、回路図の配線を写したラッチの模型にバイト列を流して見ている。実機で確かめていないもの (未検証) と根拠は
   `dev/plan.md` の「試験のときに疑う範囲」の RE1 の項
+- RE1・RE4 の FTDI の口は `hw::FtdiPort` (`include/FtdiPort.hpp`)。Windows は D2XX で、装置は FTDI の標準のドライバのまま使う。
+  実機の RE1 のマザーを、ほかのプロセスが SPFM を開いている中で開いてリセットできた (確認済み：1 回)。確かめていないもの
+  (未検証)：RE4 の D2XX の経路 (チャネル A の選び方は推測を含む)、Linux の libftdi の経路 (組んでいない)。
+  理由と前提は `dev/plan.md` の「RE1・RE4 の FTDI の口」
 - ADPCM 転送失敗は現在 `catch (...) {}` で無視している。
   ロギング機構が用意されたらここで出力する。
 - `HWPlugin_Enumerate` はプロファイルに定義されたインターフェースだけを返す

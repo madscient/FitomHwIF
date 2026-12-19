@@ -12,6 +12,7 @@ add_executable(fitomhwif_tests
     test_rebirth.cpp
     test_re1.cpp
     test_re4.cpp
+    test_ftdiport.cpp
     test_chipwaits.cpp
     test_spfm.cpp
 )

@@ -11,7 +11,26 @@ if(MSVC)
     add_compile_definitions(_WIN32_WINNT=0x0A00)
 endif()
 
-# ─── libftdi1 の検出 ────────────────────────────────────────────────────────
+# ─── RE1・RE4 の FTDI の口 (include/FtdiPort.hpp) ───────────────────────────
+# Windows は FTDI の D2XX。ヘッダ ftd2xx.h だけを使い、ftd2xx.dll は実行時に読み込む (リンクしない)。
+# ほかは libftdi1
+add_library(ftdi_backend INTERFACE)
+
+if(WIN32)
+
+set(FTD2XX_DIR "$ENV{FTD2XX_DIR}" CACHE PATH
+    "ftd2xx.h のあるディレクトリ (FTDI の D2XX ドライバのパッケージ)")
+find_path(FTD2XX_INCLUDE_DIR ftd2xx.h PATHS "${FTD2XX_DIR}" NO_DEFAULT_PATH)
+if(NOT FTD2XX_INCLUDE_DIR)
+    message(FATAL_ERROR
+        "ftd2xx.h が見つかりません。FTDI の D2XX ドライバのパッケージを展開したディレクトリを\n"
+        "  -DFTD2XX_DIR=<ディレクトリ> か環境変数 FTD2XX_DIR で渡してください。")
+endif()
+message(STATUS "ftd2xx.h found in ${FTD2XX_INCLUDE_DIR}")
+target_include_directories(ftdi_backend INTERFACE "${FTD2XX_INCLUDE_DIR}")
+
+else()
+
 set(_FTDI_FOUND FALSE)
 
 find_package(libftdi1 CONFIG QUIET)
@@ -41,7 +60,6 @@ endif()
 if(NOT _FTDI_FOUND)
     message(FATAL_ERROR
         "libftdi1 が見つかりません。\n"
-        "  Windows: vcpkg install libftdi1\n"
         "  Linux  : apt install libftdi1-dev\n"
         "  macOS  : brew install libftdi")
 endif()
@@ -68,6 +86,10 @@ if(PkgConfig_FOUND)
     endif()
 endif()
 
+target_link_libraries(ftdi_backend INTERFACE libftdi1::ftdi1)
+
+endif()
+
 # ─── Boost の検出 ───────────────────────────────────────────────────────────
 # vcpkg: vcpkg install boost-asio boost-system
 # apt  : apt install libboost-dev
@@ -78,12 +100,12 @@ message(STATUS "Boost ${Boost_VERSION} found")
 add_library(RE1Controller INTERFACE)
 target_include_directories(RE1Controller INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(RE1Controller INTERFACE libftdi1::ftdi1)
+target_link_libraries(RE1Controller INTERFACE ftdi_backend)
 
 add_library(RE4Controller INTERFACE)
 target_include_directories(RE4Controller INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(RE4Controller INTERFACE libftdi1::ftdi1)
+target_link_libraries(RE4Controller INTERFACE ftdi_backend)
 
 add_library(SPFMController INTERFACE)
 target_include_directories(SPFMController INTERFACE
@@ -93,7 +115,7 @@ target_link_libraries(SPFMController INTERFACE Boost::system)
 add_library(FTDIDeviceInfo INTERFACE)
 target_include_directories(FTDIDeviceInfo INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/include)
-target_link_libraries(FTDIDeviceInfo INTERFACE libftdi1::ftdi1)
+target_link_libraries(FTDIDeviceInfo INTERFACE ftdi_backend)
 
 # ─── サンプル実行ファイル ───────────────────────────────────────────────────
 add_executable(fitomhwif_example examples/example.cpp)

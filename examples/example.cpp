@@ -62,17 +62,6 @@ void exampleOpenByIndex() {
     std::cout << "[RE1] インデックス指定オープン成功\n";
 }
 
-// ─── USBバスアドレスで識別して開く (物理ポート固定運用) ─────────────────────
-
-void exampleOpenByBusAddr() {
-    hw::RE1Controller re1;
-    re1.openByBusAddr(1, 3);    // Bus=001 Addr=003
-    re1.reset(10);
-    re1.write(0, 0x00, 0x55);
-    re1.close();
-    std::cout << "[RE1] バスアドレス指定オープン成功\n";
-}
-
 // ─── 各デバイスの基本使用例 ──────────────────────────────────────────────────
 
 void exampleRE1() {
@@ -122,7 +111,6 @@ int main() {
 
     run(exampleOpenBySerial,  "OpenBySerial");
     run(exampleOpenByIndex,   "OpenByIndex");
-    run(exampleOpenByBusAddr, "OpenByBusAddr");
     run(exampleRE1,           "RE1");
     run(exampleRE4,           "RE4");
     run(exampleSPFMLight,     "SPFMLight");
