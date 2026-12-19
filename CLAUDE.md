@@ -63,7 +63,8 @@ ctest --test-dir build -C Release
   未決事項) と、同じ台の `RE1-YM2151` に載せた YM2151 (スロット 1) と YM2414 (スロット 0) (OPZ のキーオン・出力・
   打ち直しの試験 `OPMKEY`・`OPZKEY` だけ。録音で確認。各 3 回。`dev/plan.md` の「OPZ（YM2414）の実チップの試験」) と、
   RE1-MB00 のマザー (RE1-EXT400 につないだもの。Windows の D2XX) の `RE1-YM3812_3526` の YM3812 (スロット 0) と `RE1-Y8950` の
-  Y8950 の FM 部と ADPCM (スロット 1) (録音で確認。各 3 回。`dev/plan.md` の「RE1・RE4 の FTDI の口」) だけ。
+  Y8950 の FM 部と ADPCM (スロット 1) と、`RE1-YM2413` に載せた YM2423 (`OPLLX`。スロット 2) (録音で確認。各 3 回。
+  `dev/plan.md` の「RE1・RE4 の FTDI の口」) だけ。
   ほかのインターフェースとカートリッジは実機で試験したことが無く、
   FITOM_X 本体と接続した実績も無い。**
   実機や FITOM_X で動かないときは、既存の部分も同じ重さで疑う。疑う範囲と候補は `dev/plan.md` の
