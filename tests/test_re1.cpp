@@ -13,7 +13,7 @@ namespace {
 // 74HC574 の CLK の立ち上がりで取り込む。Q の bit0 が 1Q、bit7 が 8Q
 //   DB0-3 → 3 つのラッチの 5D-8D。DB4 → IC3 の CLK、DB5 → IC7 の CLK、DB6 → IC2 の CLK、DB7 → LED1 (Low で点く)
 //   IC7・IC3: 1D-4D ← 自分の 5Q-8Q。IC2: 1D-4D ← GND
-//   IC7: 1Q-4Q = A0-A3、5Q-8Q = /EXSEL0-3。IC3: 1Q-8Q = D0-D7。IC2: 5Q = /WR、7Q = /IC、8Q = /BSEL
+//   IC7: 1Q-4Q = A0-A3、5Q-8Q = /EXSEL0-3。IC3: 1Q-8Q = D0-D7。IC2: 5Q = /WR、6Q = /RD、7Q = /IC、8Q = /BSEL
 // RE1-EXT400 Rev.1.2 は /EXSEL0-3 を 2 bit ずつ 74HC139 でデコードするので、選ばれるモジュールは
 // /EXSEL0-3 を High = 1 の 2 進で読んだ番号
 struct Board {
@@ -29,8 +29,10 @@ struct Board {
     bool raceSeen = false;       // CLK の立ち上がりと同じバイトでデータの 4 bit が変わった
     bool busChangedWhileWrLow = false;
     bool wrLowWithoutBsel = false;
+    bool rdLowSeen = false;      // /RD が Low になった (RE1-EXT400 のデータの 74HC245 の向きが変わる)
 
     bool wr()   const { return ic2 & 0x10; }
+    bool rd()   const { return ic2 & 0x20; }
     bool ic()   const { return ic2 & 0x40; }
     bool bsel() const { return ic2 & 0x80; }
     bool ledOn() const { return !(pins & 0x80); }
@@ -51,6 +53,7 @@ struct Board {
         if (rose(0x20)) ic7 = shift(ic7, nibble);
         if (rose(0x40)) ic2 = static_cast<uint8_t>(nibble << 4);
         pins = b;
+        if (!rd()) rdLowSeen = true;
 
         if (!wr()) {
             if (wasWr) {
@@ -92,6 +95,7 @@ TEST_CASE("re1: one bus write reaches the module selected by the slot number, wi
         CHECK_FALSE(board.wrLowWithoutBsel);
         CHECK_FALSE(board.busChangedWhileWrLow);
         CHECK_FALSE(board.raceSeen);
+        CHECK_FALSE(board.rdLowSeen);
         // 書き終わりは /WR・/BSEL・/IC とも High で、ランプは消えている
         CHECK(board.wr());
         CHECK(board.bsel());
@@ -204,6 +208,7 @@ TEST_CASE("re1: reset holds /IC low for at least the floor without writing, then
         CHECK(board.bsel());
         CHECK(board.writes.empty());
         CHECK_FALSE(board.raceSeen);
+        CHECK_FALSE(board.rdLowSeen);
         CHECK_FALSE(board.ledOn());
         const unsigned want = pulse < 24u ? 24u : pulse;
         CHECK(RE1Controller::bytesToUs(static_cast<uint64_t>(board.maxIcLowBytes)) >= want);

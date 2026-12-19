@@ -8,9 +8,12 @@
  *   DB0-DB3 : 3 つの 74HC574 (IC2・IC7・IC3) の 5D-8D に共通の 4 bit
  *   DB4     : IC3 の CLK。IC3 の 1Q-8Q が D0-D7
  *   DB5     : IC7 の CLK。IC7 の 1Q-4Q が A0-A3、5Q-8Q が /EXSEL0-3
- *   DB6     : IC2 の CLK。IC2 の 5Q が /WR、7Q が /IC、8Q が /BSEL (6Q はどこにもつながらない)
+ *   DB6     : IC2 の CLK。IC2 の 5Q が /WR、6Q が /RD、7Q が /IC、8Q が /BSEL
  *   DB7     : LED1 (Low で点く)。書き込みの間だけ点ける
- *   FT245R の RD#・WR は配線されていないので、FIFO のモードではバスに何も出ない。/RD は +5V に固定
+ *   FT245R の RD#・WR は配線されていないので、FIFO のモードではバスに何も出ない
+ *
+ * /RD は常に High に保つ。RE1-EXT400 では /RD がデータの 74HC245 の DIR になり、Low だとモジュールの側から
+ * マザーの側へ向きが変わって、IC3 の出力とぶつかる
  *
  * IC7 と IC3 は 1D-4D に自分の 5Q-8Q を戻してあり、CLK の立ち上がりごとに 4 bit ずつ送り込む。
  * 2 回目の CLK の後、1 回目に送ったニブルが 1Q-4Q (A0-A3 / D0-D3)、2 回目が 5Q-8Q
@@ -47,7 +50,7 @@ static constexpr uint8_t RE1_DB_CLK_ADDR = 0x20u;  // DB5 → IC7
 static constexpr uint8_t RE1_DB_CLK_CTRL = 0x40u;  // DB6 → IC2
 static constexpr uint8_t RE1_DB_LED_OFF  = 0x80u;  // DB7
 
-// IC2 に送るニブル。bit1 は 6Q (どこにもつながらない) に入る
+// IC2 に送るニブル。bit1 は 6Q (/RD) に入り、どのニブルでも 1 のまま
 static constexpr uint8_t RE1_CTRL_WR   = 0x1u;
 static constexpr uint8_t RE1_CTRL_IC   = 0x4u;
 static constexpr uint8_t RE1_CTRL_BSEL = 0x8u;
