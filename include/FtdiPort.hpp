@@ -317,7 +317,8 @@ public:
 
     /**
      * @brief ビットバングの間に、チップのボーレートの分周を baud で決める
-     * @note 非同期ビットバングでピンにバイトが出る速さは、このボーレートの 16 倍 (AN232R-01 の 2 章)
+     * @note 非同期ビットバングでピンにバイトが出る速さは、AN232R-01 の 2 章ではこのボーレートの 16 倍。
+     *       FT245R で測った値は 4 倍ほど (RE1_BYTE_NS)
      */
     void setBitbangBaud(int baud) {
 #if defined(_WIN32)
@@ -358,6 +359,25 @@ public:
         const int r = ftdi_read_data(ctx_, buf, static_cast<int>(len));
         if (r < 0) fail(label);
         return static_cast<std::size_t>(r);
+#endif
+    }
+
+    /** @brief PC に届いて溜まっているバイトを捨てる。新しく届くのは待たない */
+    void discardInput() {
+#if defined(_WIN32)
+        uint8_t junk[16384];
+        DWORD queued = 0;
+        check(api().GetQueueStatus(handle_, &queued), "discard_input");
+        while (queued > 0) {
+            const DWORD want = queued < sizeof(junk) ? queued : static_cast<DWORD>(sizeof(junk));
+            DWORD got = 0;
+            check(api().Read(handle_, junk, want, &got), "discard_input");
+            if (got == 0) break;
+            queued -= got;
+        }
+#else
+        // libftdi は読みに行ったときだけ受信するので、PC の側に溜まる列が無い。ここで読みに行くと、
+        // ビットバングの間は返ってくるバイトが尽きないので、読む量だけ待たされる
 #endif
     }
 

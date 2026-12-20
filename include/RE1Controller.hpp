@@ -56,9 +56,10 @@ static constexpr uint8_t RE1_CTRL_IC   = 0x4u;
 static constexpr uint8_t RE1_CTRL_BSEL = 0x8u;
 static constexpr uint8_t RE1_CTRL_IDLE = 0xFu;
 
-// 1 バイトがピンに出る間隔。AN232R-01 (Version 2.03) の 2 章: 非同期ビットバングのクロックは
-// 設定したボーレートの 16 倍なので、62500 baud で 1,000,000 バイト/秒になる (62500 の分周比は
-// 48 ちょうどで誤差が無い)。1µs あれば、/WR の幅 (2 バイト) は資料を見たチップの最小 380ns を満たす
+// 1 バイトがピンに出る間隔の下限。AN232R-01 (Version 2.03) の 2 章では、非同期ビットバングのクロックは
+// 設定したボーレートの 16 倍で、62500 baud なら 1µs になる (62500 の分周比は 48 ちょうどで誤差が無い)。
+// FT245R で測ると 4µs ほどで、16 倍ではなく 4 倍のクロックに近い。待ちの数は短い方の 1µs で数えるので、
+// 実際の待ちは指定の 4 倍ほどになる。1µs でも、/WR の幅 (2 バイト) は資料を見たチップの最小 380ns を満たす
 static constexpr int      RE1_BITBANG_BAUD = 62500;
 static constexpr uint64_t RE1_BYTE_NS      = 1000u;
 
@@ -139,6 +140,13 @@ public:
         assertOpen();
         const std::vector<uint8_t> pad(static_cast<std::size_t>(padCountFor(us)), padByte());
         send(pad.data(), pad.size(), "pad");
+    }
+
+    // 非同期ビットバングの間、FT245R はピンを読んだ値を PC に返し続ける。読まないと D2XX の受信の列 (64KB) が
+    // 0.3 秒ほどで満杯になり、その後は、書いたバイトがピンに出るまでの時間が ms の桁で揺れる
+    void discardInput() override {
+        assertOpen();
+        port_.discardInput();
     }
 
     // ─── 送るバイト列 (試験から見る) ──────────────────────────────────────────

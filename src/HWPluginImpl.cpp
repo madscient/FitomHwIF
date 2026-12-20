@@ -201,18 +201,26 @@ struct InterfaceInstance {
     InterfaceInstance(const InterfaceInstance&) = delete;
     ~InterfaceInstance() { stopFlushThread(); }
 
+    // RE1 の受信の列は 0.3 秒ほどで満杯になる。それより十分短く取る
+    static constexpr std::chrono::milliseconds kDiscardInputInterval{50};
+
     void startFlushThread() {
         flush_running = true;
         flush_thread = std::thread([this] {
             using Clock    = std::chrono::steady_clock;
             using Microsec = std::chrono::microseconds;
             const auto t0 = Clock::now();
+            auto next_discard = t0;
             while (flush_running) {
                 const uint32_t sr = sample_rate > 0 ? sample_rate : 44100u;
                 const auto elapsed_us =
                     std::chrono::duration_cast<Microsec>(Clock::now() - t0).count();
                 sample_pos.store(static_cast<uint64_t>(elapsed_us) * sr / 1'000'000ULL);
                 flushQueue();
+                if (Clock::now() >= next_discard) {
+                    discardInput();
+                    next_discard = Clock::now() + kDiscardInputInterval;
+                }
                 std::this_thread::sleep_for(Microsec(100));
             }
             sample_pos.store(UINT64_MAX);
@@ -225,6 +233,14 @@ struct InterfaceInstance {
             flush_running = false;
             if (flush_thread.joinable()) flush_thread.join();
         }
+    }
+
+    // 装置が外れたことは、次の書き込みが呼び出し元に返す
+    void discardInput() {
+        try {
+            std::lock_guard<std::mutex> lk(mtx);
+            ctrl->discardInput();
+        } catch (...) {}
     }
 
     void flushQueue() {

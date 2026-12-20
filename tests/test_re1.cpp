@@ -183,7 +183,8 @@ TEST_CASE("re1: padding bytes latch nothing")
     CHECK_FALSE(board.raceSeen);
 }
 
-// 1 バイトの間隔は AN232R-01 の 2 章 (クロックはボーレートの 16 倍) と 62500 baud から 1µs
+// 待ちを数える 1 バイトの間隔は、AN232R-01 の 2 章 (クロックはボーレートの 16 倍) と 62500 baud から 1µs。
+// 実機で測った間隔はこれより長い (4µs ほど) ので、数えた待ちは下限になる
 TEST_CASE("re1: padding covers the requested time at 1 byte per microsecond")
 {
     CHECK(static_cast<uint64_t>(hw::RE1_BITBANG_BAUD) * 16u * hw::RE1_BYTE_NS == 1000000000u);

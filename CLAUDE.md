@@ -188,7 +188,7 @@ cmake --build build
 サブ名前空間は使用しない。
 
 ```
-hw::HWControllerBase          (純粋仮想: write / reset / isOpen, 共通実装: writeBlock / streamTimeUs / padUs)
+hw::HWControllerBase          (純粋仮想: write / reset / isOpen, 共通実装: writeBlock / streamTimeUs / padUs / discardInput)
 ├── hw::RE1Controller          FT245R の非同期ビットバング — 3 つの 74HC574 に 4 bit ずつ詰め、/BSEL と /WR を動かす。1 回の書き込みは 16 バイト
 ├── hw::RE4Controller          FT2232D MCU Host Bus Emulation — チャネル A でコマンド。1 回の書き込みは 93h 1 回、/IC は 82h
 ├── hw::SPFMBase               Boost.Asio VCP シリアル
@@ -261,7 +261,8 @@ HWPlugin_Init(profile_path)
 ### スレッドモデル
 
 - **MIDI 処理スレッド**: `HWPlugin_Write` → `writeDelayed` → 即時 or キュー積み
-- **遅延送出スレッド**: `flushQueue` → `ctrl->write` (インターフェースごとに独立)
+- **遅延送出スレッド**: `flushQueue` → `ctrl->write` (インターフェースごとに独立)。50ms ごとに `ctrl->discardInput` も呼ぶ
+  (RE1 が返し続けるバイトを読み捨てる。止めると、書き込みがチップに届く時刻が ms の桁で揺れる)
 - **排他**: `InterfaceInstance::mtx` (write 排他)、`queue_mtx` (キュー操作)
 
 ### シャットダウン
@@ -519,7 +520,8 @@ FITOM_X はチップのメモリに波形を書かない (FITOM_X の `core/src/
 - チップの書き込みの後の待ち (`chip_waits.json`) で、確かめていないもの (未検証。試験は偽のコントローラと偽の MGA でだけ通している):
   - プリセットの OPM・OPL4・SSG の値 (出所の記録が無い)。資料の無いチップは既定値 (10µs・50µs) で動く
   - RE4 で、ホストで空回りした間隔がチップに届く間隔の下限になること
-  - RE1 で、1 バイトが 1µs ごとにピンに出て、詰めたバイトの数だけ間が空くこと
+  - RE1 で、詰めたバイトの数だけ間が空くこと。1 バイトの間隔は 1µs で数えるが、実測は 4µs ほど (確認済み: 長い送りにかかる
+    時間から、2 回)。待ちは指定の 4 倍ほどになる
   - SPFM Light のファームが受信に追いつき、80h を詰めた数だけ間が空くこと。アドレスと値の間の待ちは置けない
   - プラグインが、スロットのチップ名で引いた表を変換層と MSXGCA に渡すこと (プラグインの試験は装置を開く前で止まる)
   詳しくは `dev/plan.md` の「チップの書き込みの後の待ち」

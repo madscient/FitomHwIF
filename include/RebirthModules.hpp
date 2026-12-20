@@ -87,6 +87,7 @@ public:
     [[nodiscard]] bool isOpen() const noexcept override { return inner_->isOpen(); }
     [[nodiscard]] uint64_t streamTimeUs() const override { return inner_->streamTimeUs(); }
     void padUs(unsigned us) override { inner_->padUs(us); }
+    void discardInput() override { inner_->discardInput(); }
 
     HWControllerBase& inner() { return *inner_; }
 

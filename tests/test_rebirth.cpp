@@ -37,6 +37,7 @@ public:
     std::vector<Pad>* pads   = nullptr;
     int*              resets = nullptr;
     uint64_t*         now    = nullptr;  // 偽の流れの時刻。padUs だけが進める
+    int*              discards = nullptr;
 
     void write(uint8_t slot, uint8_t addr, uint8_t data, uint8_t a_high = 0) override
     {
@@ -50,6 +51,7 @@ public:
         pads->push_back({log->size(), us});
         *now += us;
     }
+    void discardInput() override { ++*discards; }
 };
 
 RebirthCatalog presets()
@@ -62,6 +64,7 @@ struct Rig {
     std::vector<Recorder::Pad>         pads;
     int                                resets = 0;
     uint64_t                           now    = 0;
+    int                                discards = 0;
     std::unique_ptr<RebirthBusAdapter> bus;
 
     Rig(RebirthBusAdapter::Mode mode, std::map<uint8_t, std::vector<hw::RebirthPort>> ports,
@@ -72,6 +75,7 @@ struct Rig {
         r->pads   = &pads;
         r->resets = &resets;
         r->now    = &now;
+        r->discards = &discards;
         bus       = std::make_unique<RebirthBusAdapter>(std::move(r), mode, std::move(ports), std::move(waits));
     }
 };
@@ -321,6 +325,17 @@ TEST_CASE("rebirth bus: reset reaches the controller")
     Rig rig(RebirthBusAdapter::Mode::Bus, {{0, portsOf(cat, "RE1-YM2151")}});
     rig.bus->reset(10);
     CHECK(rig.resets == 1);
+}
+
+// プラグインは変換層だけを見て呼ぶ。渡らないと、RE1 の受信が満杯のままになる
+TEST_CASE("rebirth bus: discarding the unread input reaches the controller")
+{
+    RebirthCatalog cat = presets();
+    Rig rig(RebirthBusAdapter::Mode::Bus, {{0, portsOf(cat, "RE1-YM2151")}});
+    rig.bus->discardInput();
+    CHECK(rig.discards == 1);
+    CHECK(rig.log.empty());
+    CHECK(rig.pads.empty());
 }
 
 // ─── プロファイルのサンプル ──────────────────────────────────────────────────

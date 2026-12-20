@@ -75,6 +75,14 @@ public:
     }
 
     /**
+     * @brief 装置から届いて溜まっている、誰も読まないバイトを捨てる
+     *
+     * 書いていない間も装置がバイトを返し続けるコントローラ (RE1) のためのもので、プラグインが一定の間隔で呼ぶ。
+     * write() などと同時に呼ばないこと。既定は何もしない
+     */
+    virtual void discardInput() {}
+
+    /**
      * @brief 連続アドレスへの複数バイト書き込み (write() による共通実装)
      */
     virtual void writeBlock(uint8_t slot, uint8_t startAddr,
