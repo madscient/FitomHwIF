@@ -55,8 +55,8 @@
     }
   ],
   "buildPresets": [
-    { "name": "windows-vs2022", "configurePreset": "windows-vs2022" },
-    { "name": "windows-vs2026", "configurePreset": "windows-vs2026" },
+    { "name": "windows-vs2022", "configurePreset": "windows-vs2022", "configuration": "Release" },
+    { "name": "windows-vs2026", "configurePreset": "windows-vs2026", "configuration": "Release" },
     { "name": "linux-vcpkg",    "configurePreset": "linux-vcpkg"   },
     { "name": "linux-system",   "configurePreset": "linux-system"  }
   ]

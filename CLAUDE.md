@@ -30,7 +30,7 @@ MSXGCA (MSXPLAYer Game Cartridge Adapter。以下 MGA) に挿した MSX 用の�
 | 文書 | 読者 |
 |---|---|
 | `dev/plan.md` | AI・開発者 |
-| `README.md`・`docs/README.md` (同じ内容。片方を直したら写す) | 開発者・エンドユーザー |
+| `README.md`・`docs/README.md` (同じ内容。片方を直したら写す。リンクは、どちらからも開けるように `/` で始まるリポジトリの根からのパスで書く) | 開発者・エンドユーザー |
 | `docs/api-reference.md`・`docs/profile-reference.md` | 開発者・エンドユーザー |
 | `tools/mga_stall_repro/README.md` | MGA のファームの作者 (MGA が受信を止める現象の再現) |
 | `CLAUDE.md` | AI |
@@ -67,6 +67,7 @@ ctest --test-dir build -C Release
   `dev/plan.md` の「RE1・RE4 の FTDI の口」) だけ。
   ほかのインターフェースとカートリッジは実機で試験したことが無く、
   FITOM_X 本体と接続した実績も無い。**
+  `README.md` の「実機での確認状況」の表は、この一覧の要約。この一覧を直したら、表も直す。
   実機や FITOM_X で動かないときは、既存の部分も同じ重さで疑う。疑う範囲と候補は `dev/plan.md` の
   「試験のときに疑う範囲」
 - MGA と実物のカートリッジは、このリポジトリを作業するもう一方のマシンにある。実機の試験はそちらで行う
@@ -162,7 +163,7 @@ cmake --build --preset linux-system
 cmake -B build -G "Visual Studio 17 2022" `
       -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake `
       -DFTD2XX_DIR=<D2XX のパッケージを展開したディレクトリ>
-cmake --build build
+cmake --build build --config Release
 ```
 
 `build/Release/fitom_hw.dll` は、ほかのリポジトリのセッション (FMEngineTest の `mkhw.py` など) が

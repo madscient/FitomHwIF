@@ -2,6 +2,7 @@
 
 // MGA（ファーム 260927、MSXPLAYer_GameAdapter の bb58f7b の FIRMWARE/main.c）の振る舞いを写した偽物。
 // 出所：madscient/Y8960upd_gca の b4efaf2 の test/fake/fake_mga.*（MIT、同じ作者）を元にした。
+// 写した元のファームは MIT License（Copyright (c) 2026 v9938）。LICENSE-MSXPLAYer_GameAdapter.txt
 //
 // ファームは受信をコア 0 で、コマンドの実行をコア 1 で行う。BRCV の本体はコア 0 が受け取った時点で
 // バッファに書く。ここでは write() がコア 0 にあたり、コマンドは read() が呼ばれたときにまとめて

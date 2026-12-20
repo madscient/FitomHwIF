@@ -128,17 +128,19 @@ git submodule update --init
 cmake -B build -G "Visual Studio 17 2022" `
       -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake `
       -DFTD2XX_DIR=<D2XX のパッケージを展開したディレクトリ>
-cmake --build build
+cmake --build build --config Release
 ```
 
 `FTD2XX_DIR` は `ftd2xx.h` のあるディレクトリ。環境変数 `FTD2XX_DIR` に置いてもよい (プリセットはこちらを使う)。
 
-プリセットを使う場合:
+プリセットを使う場合 (Release で組む):
 
 ```powershell
 cmake --preset windows-vs2022
 cmake --build --preset windows-vs2022
 ```
+
+Visual Studio 2026 では、`windows-vs2022` を `windows-vs2026` に、`Visual Studio 17 2022` を `Visual Studio 18 2026` に替える。
 
 ### 3. Linux
 
@@ -196,7 +198,7 @@ ctest --test-dir build -C Release
 }
 ```
 
-`pcm_catalog` は ADPCM を持つチップ (OPNA / Y8950 / OPNB 等) にサンプルメモリイメージを転送するための PCM カタログファイル (`pcm_image_catalog.schema.json` 準拠) へのパス。省略可 (ADPCM 転送が不要な構成では不要)。詳細は [プロファイルリファレンス](docs/profile-reference.md#pcm-カタログとの連携) を参照。
+`pcm_catalog` は ADPCM を持つチップ (OPNA / Y8950 / OPNB 等) にサンプルメモリイメージを転送するための PCM カタログファイル (`pcm_image_catalog.schema.json` 準拠) へのパス。省略可 (ADPCM 転送が不要な構成では不要)。詳細は [プロファイルリファレンス](/docs/profile-reference.md#pcm-カタログとの連携) を参照。
 
 ### 2. fitom.conf.json を設定する
 
@@ -209,29 +211,32 @@ ctest --test-dir build -C Release
 ### 3. プロファイルからデバイスを開く
 
 FITOM コアは `HWPlugin_Init()` でプロファイルを読み込ませたあと、
-`HWPlugin_Enumerate()` でスロット一覧を取得し、`HWPlugin_Open()` で各スロットをオープンする。
+`HWPlugin_Open()` で各スロットをオープンする。`HWPlugin_Enumerate()` が返すのはインターフェースの一覧だけで、
+スロットとチップは入らない。そのため FITOM_X のプロファイルでは、`auto_devices` を使わず `devices` にチップを 1 つずつ書く。
 
 ```json
 { "type": "RE1", "serial": "ABCD1234", "slot": 0 }
 ```
 
-詳細は [プロファイルリファレンス](docs/profile-reference.md) を参照。
+詳細は [プロファイルリファレンス](/docs/profile-reference.md) を参照。
 
 ---
 
 ## FitomEmuIF との互換性
 
-本ライブラリは [FitomEmuIF](https://github.com/your-org/FitomEmuIF) と同一の
+本ライブラリは [FitomEmuIF](https://github.com/madscient/FitomEmuIF) と同一の
 `IHWPlugin` C API を実装する。FITOM コアからは区別なく扱える。
 
 | | FitomHwIF | FitomEmuIF |
 |---|---|---|
-| 対象 | 物理チップ (RE1 / RE4 / SPFM) | FM エンジンエミュレーター |
-| プロファイル | `fitom_hw_profile.json` | `fmhwif_profile.json` |
-| `Enumerate` | インターフェース+スロット情報 | エンジン+チップ情報 |
+| 対象 | 物理チップ (RE1 / RE4 / SPFM / MSXGCA) | FM エンジンエミュレーター |
+| プロファイル | `fitom_hw_profile.json` | `fmemuif_profile.json` |
+| `Enumerate` | インターフェースの一覧 | エンジン+チップ情報 |
 | レイテンシ | `GetLatencySamples` = 0 | `GetLatencySamples` = `buffer_frames` |
 | `SetDelaySamples` | 遅延キューで補正 | no-op |
 | 部位ごとのゲイン | 調整できる部位なし (`GetPartCount` = 0) | FM エンジンが持つ部位を調整できる |
+| マスターボリューム (`SetMasterVolume`) | 実装しない | 出力に掛ける |
+| オフライン描画 (`InitOffline`・`Render`) | 実装しない | 対応 |
 
 ---
 
@@ -261,6 +266,22 @@ RE1・RE4・SPFM Light のスロットには、RE:Birth のモジュール規格
 
 ---
 
+## 実機での確認状況
+
+実機をつなぎ、鳴った音を録音して確かめた範囲。どれも手元の 1 台ずつで、Windows で確かめた。ここに無い組み合わせは、鳴らしたことが無い。
+
+| インターフェース | 鳴ることを確かめたもの | 確かめていないもの・鳴らなかったもの |
+|---|---|---|
+| RE1 (RE1MB00GS + RE1-EXT400) | `RE1-YM3812_3526` の YM3812、`RE1-Y8950` の FM と ADPCM、`RE1-YM2413` の YM2413 と YM2423 | ほかのモジュール。RE1-EXT400 をつながない使い方 |
+| RE4 | なし | すべて |
+| SPFM FM の塔 (3000000 bps の版) | OPNA の FM・SSG・リズム、OPM、OPNB の FM・SSG | OPNA・OPNB の ADPCM。625000 bps・1500000 bps の版 |
+| SPFM Light FM の台 | `RE1-YM2608` の FM・SSG、`RE1-YM3812_3526` の YM3812、`RE1-Y8950` の FM、`RE1-YM2151` の YM2151 と YM2414 | ほかのモジュール。`RE1-YM2608` のリズムと ADPCM。`RE1-Y8950` の ADPCM は鳴らなかった (原因は分かっていない) |
+| MSXGCA | `MSE` の OPLL、`MSE+FM-PAC` の OPLL、`MSE+FS-CA1` と `MSE+AudioWave` の Y8950 の FM、`MSE+MoonSound` の OPL4 (互換の MSXBlaster)、`Y8960` の 5 つの音源 | `MSE` の PSG、`MSE+SFG-01`、`MSE+SFG-05`、`MSE+Makoto`、`MSE+SCC+`、`MSE+Y8960`。Y8950 と `Y8960` の ADPCM。`MSE+SCC` は、電源を入れてから初期化までを 3 秒に延ばした定義でだけ鳴った |
+
+FITOM_X 本体につないだ動作と、Linux・macOS でのビルドは確かめていない。
+
+---
+
 ## ライセンス
 
-MIT License — 詳細は [LICENSE](LICENSE) を参照。
+MIT License — 詳細は [LICENSE](/LICENSE) を参照。
