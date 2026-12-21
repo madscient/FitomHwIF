@@ -256,7 +256,7 @@ Makoto、SFG-01/05 とそれらの互換機。続く指示で SCC と SCC+（SNA
 
 - MGA のファームとコマンド仕様書：[`v9938/MSXPLAYer_GameAdapter`](https://github.com/v9938/MSXPLAYer_GameAdapter)
   の `bb58f7b`（ファーム 260927）。`com_command.md`、`FIRMWARE/main.c`、`FIRMWARE/slot_bus_b2.c`
-- `../mgadump` の `7734878`：`doc/porting-notes.md`（MGA を PC から操作する作法）
+- `../mgadump` の `b86e066`：`doc/porting-notes.md`（MGA を PC から操作する作法）
 - `../y8960upd_gca` の `b4efaf2`：`doc/spec.md` の 6 章（MGA の実機で確かめたこと）、`src/serial/`、
   `src/mga/`、`test/fake/`（移植の元。同じ作者の MIT）
 - `../openMSX_Y8960` の `d95107199`：各カートリッジのレジスタの配置（`src/sound/MSXFmPac.cc`、
